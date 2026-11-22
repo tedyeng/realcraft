@@ -1,0 +1,115 @@
+# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（4K / 1080p Reels / 720p）
+
+**ReelCraft** 為 macOS Apple Silicon 專用的**智慧高光挑片、縮圖聯絡表視覺排雷、電影感調色包裝與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
+
+核心引擎與具體影片主題完全解耦：
+- **通用核心引擎**：`auto_highlight_edit.py`（階段一智慧分析與橫／直向 HDR 縮圖聯絡表）、`cinematic_render_engine.py`（階段二橫式 4K/720p 與直式 4K/1080p Reels 算圖及封面／YouTube 縮圖引擎）。
+- **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>.md` 文案紀錄檔。
+
+---
+
+## 📚 完整技術與導演經驗文件庫（`docs/`）
+
+1. **[docs/01-workflow-and-curation.md](./docs/01-workflow-and-curation.md) — 兩階段智慧挑片與視覺排雷標準流程**
+   - VideoToolbox 480p 降採樣雙指標演算法（光流穩定度 60%＋清晰度/色彩 40%）、手機 vs. 相機跨時區 UTC `creation_time` 校準鐵律、縮圖聯絡表（Contact Sheet）視覺排雷法。
+2. **[docs/02-ffmpeg9-apple-silicon-guide.md](./docs/02-ffmpeg9-apple-silicon-guide.md) — Apple Silicon 硬體加速與 FFmpeg 9.0 避坑指南**
+   - Homebrew FFmpeg 9.0+ 三大差異解法（無 `zscale` 下 iPhone HLG 轉 Rec.709 最佳公式與實測數據、無 `drawtext` 下 Pillow 4K 透明圖卡架構、移除 `-filter_complex_script` 應對）、四大 Crash 防呆鐵律與「硬切場景區塊無損秒合」高速算圖架構。
+3. **[docs/03-cinematic-design-and-editions.md](./docs/03-cinematic-design-and-editions.md) — 電影感視覺包裝、四種片長敘事架構與配樂混音設計**
+   - 2.39:1 院線遮幅濾鏡順序鐵律、片頭前 5.5s 背景微壓暗 25% 漸回、底部黑邊內置中地點小標（`y=2002`）、定點 3% 緩慢數位推進、跨設備曝光平衡、4 種標準片長版本（`short` / `A` / `B` / `C`）與配樂混音架構。
+4. **[docs/04-youtube-publishing-and-thumbnails.md](./docs/04-youtube-publishing-and-thumbnails.md) — YouTube 發布文案、自動章節與高點擊率縮圖製作指南**
+   - 自動章節時間軸（Chapters）精準計算公式、`1920×1080` 滿版 16:9 縮圖排版規範與 OpenCV `cv2.inpaint` 天空反光點無痕修除技巧。
+5. **[docs/05-prompt-templates.md](./docs/05-prompt-templates.md) — 未來新旅程「一鍵開工」萬用提示詞範本庫**
+   - 收錄「新增主題並製作 80–95 秒終極電影版」、「一鍵擴充三種長片版本（A/B/C）」、「一鍵產出 YouTube 章節文案＋專屬縮圖」與「4 秒無損換配樂」四大即貼即用範本。
+
+### 🗺 已完成之影片主題個案（`projects/` & `docs/themes/`）
+- **2026 白馬八方池賞雪／賞楓**：
+  - 腳本設定：[projects/hakuba_happo_2026.py](./projects/hakuba_happo_2026.py)
+  - 個案文件與 YouTube 四版本文案：[docs/themes/hakuba_happo_2026.md](./docs/themes/hakuba_happo_2026.md)
+- **2026 白馬大橋日出 · 白馬三山晨光鎏金**：
+  - 腳本設定：[projects/hakuba_ohashi_2026.py](./projects/hakuba_ohashi_2026.py)
+  - 個案文件與 YouTube 文案：[docs/themes/hakuba_ohashi_2026.md](./docs/themes/hakuba_ohashi_2026.md)
+- **2026 東京深大寺 · 秋日古剎（9:16 直式 Reels / Shorts）**：
+  - 腳本設定：[projects/jindaiji_2026_reel.py](./projects/jindaiji_2026_reel.py)
+  - 個案文件與 Reels / Shorts 文案：[docs/themes/jindaiji_2026_reel.md](./docs/themes/jindaiji_2026_reel.md)
+- **2026 東京神代植物公園 · 秋日玫瑰與熱帶大溫室（9:16 直式 Reels / Shorts）**：
+  - 腳本設定：[projects/jindai_botanical_2026_reel.py](./projects/jindai_botanical_2026_reel.py)
+  - 個案文件與 Reels / Shorts 文案：[docs/themes/jindai_botanical_2026_reel.md](./docs/themes/jindai_botanical_2026_reel.md)
+- **2026 國營昭和記念公園 · 金秋銀杏微電影（16:9 橫式 4K 2.0:1）**：
+  - 腳本設定：[projects/showa_kinen_2026.py](./projects/showa_kinen_2026.py)
+  - 個案文件與 YouTube 文案：[docs/themes/showa_kinen_2026.md](./docs/themes/showa_kinen_2026.md)
+- **2026 國營昭和記念公園 · 金秋銀杏（9:16 直式 Reels / Shorts）**：
+  - 腳本設定：[projects/showa_kinen_2026_reel.py](./projects/showa_kinen_2026_reel.py)
+  - 個案文件與 Reels / Shorts 文案：[docs/themes/showa_kinen_2026_reel.md](./docs/themes/showa_kinen_2026_reel.md)
+- **2026 長野戶隱神社 · 霧雨神木與手打蕎麥職人（16:9 橫式 4K 2.0:1）**：
+  - 腳本設定：[projects/togakushi_2026.py](./projects/togakushi_2026.py)
+  - 個案文件與 YouTube 文案：[docs/themes/togakushi_2026.md](./docs/themes/togakushi_2026.md)
+- **新主題起始範本**：
+  - 範本腳本：[projects/theme_template.py](./projects/theme_template.py)
+
+---
+
+## 🗂 專案目錄結構
+
+```text
+reelcraft/
+├── README.md                          # 專案總覽與快速導覽（本檔案）
+├── auto_highlight_edit.py             # 通用階段一智慧挑片、縮圖聯絡表生成與快速剪輯工具
+├── cinematic_render_engine.py         # 通用階段二多版本電影感算圖與 YouTube 縮圖 / Reels 封面引擎
+├── .venv/                             # Python 虛擬環境 (opencv-python-headless, numpy, pillow)
+├── projects/                          # 各影片主題獨立設定檔
+│   ├── theme_template.py              # 新主題複製範本
+│   ├── hakuba_happo_2026.py           # 個案：2026 白馬八方池賞雪／賞楓 (含 short / A / B / C 與縮圖)
+│   ├── hakuba_ohashi_2026.py          # 個案：2026 白馬大橋日出 · 白馬三山晨光鎏金 (2.0:1 48s 精修版)
+│   ├── togakushi_2026.py              # 個案：2026 長野戶隱神社 · 霧雨神木與手打蕎麥職人 (2.0:1 64s 雙色調版)
+│   ├── showa_kinen_2026.py            # 個案：2026 國營昭和記念公園 · 金秋銀杏微電影 (2.0:1 60s 精修版)
+│   ├── showa_kinen_2026_reel.py       # 個案：2026 國營昭和記念公園 · 金秋銀杏 (9:16 直式 Reel)
+│   ├── jindaiji_2026_reel.py          # 個案：2026 東京深大寺 · 秋日古剎 (9:16 直式 Reel)
+│   └── jindai_botanical_2026_reel.py  # 個案：2026 東京神代植物公園 · 秋日玫瑰與熱帶大溫室 (9:16 直式 Reel)
+└── docs/                              # 完整經驗知識庫
+    ├── 01-workflow-and-curation.md
+    ├── 02-ffmpeg9-apple-silicon-guide.md
+    ├── 03-cinematic-design-and-editions.md
+    ├── 04-youtube-publishing-and-thumbnails.md
+    ├── 05-prompt-templates.md
+    └── themes/                        # 各影片主題專屬文案與分鏡紀錄
+        ├── hakuba_happo_2026.md
+        ├── hakuba_ohashi_2026.md
+        ├── togakushi_2026.md
+        ├── showa_kinen_2026.md
+        ├── showa_kinen_2026_reel.md
+        ├── jindaiji_2026_reel.md
+        └── jindai_botanical_2026_reel.md
+```
+
+---
+
+## 🚀 通用執行指令參考
+
+```bash
+# 步驟 1：針對新旅程素材執行階段一智慧挑片，並產出 4x6 縮圖聯絡表供視覺排雷
+.venv/bin/python auto_highlight_edit.py --phase 1 \
+  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
+  --json "./analysis_trip.json" \
+  --contact-sheet "./contact_sheets"
+
+# （若需挖掘長片多段精華供 3~8 分鐘長版使用，加上 --multi-pool）
+.venv/bin/python auto_highlight_edit.py --phase 1 \
+  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
+  --multi-pool --json "./multi_pool_trip.json" \
+  --contact-sheet "./contact_sheets_multi"
+
+# 步驟 2：複製 projects/theme_template.py 建立新主題檔後，算圖指定版本 (4K + 720p，預設輸出至 ~/Movies/，配樂預設取自 ~/Music/audiojungle)
+.venv/bin/python projects/<theme_id>.py --edition short
+.venv/bin/python projects/<theme_id>.py --edition A --output-dir "~/Movies" --music-dir "~/Music/audiojungle"
+
+# 若不提供背景音樂（加上 --no-music、--music-dir none 或在主題檔中留空 bgm_tracks），則自動不使用背景音樂，100% 保留原始現場環境音：
+.venv/bin/python projects/<theme_id>.py --edition short --no-music
+
+# 一次算圖該主題全部版本 + 1920x1080 YouTube 縮圖（預設輸出至 ~/Movies/），並在完成後清除快取
+.venv/bin/python projects/<theme_id>.py --edition all --thumbnails --clean-cache
+
+# 僅重新生成該主題的所有 YouTube 縮圖（約 8 秒）
+.venv/bin/python projects/<theme_id>.py --only-thumbnails
+```
+
+下次開始剪輯新旅程時，請直接開啟 **[docs/05-prompt-templates.md](./docs/05-prompt-templates.md)** 複製萬用提示詞即可！

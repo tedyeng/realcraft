@@ -1,0 +1,22 @@
+# Python virtual environment & bytecode
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Intermediate video clip cache & temporary outputs
+.clip_cache/
+contact_sheets*/
+analysis_*.json
+multi_pool_*.json
+phase1_analysis.json
+*.mp4
+*.mov
+*.MOV
+*.MP4
+*.wav
+*.WAV
+
+# macOS system files
+.DS_Store
+._*
