@@ -20,3 +20,6 @@ phase1_analysis.json
 # macOS system files
 .DS_Store
 ._*
+
+# Local CodeGraph index
+.codegraph/

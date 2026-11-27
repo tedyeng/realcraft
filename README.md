@@ -20,6 +20,8 @@
    - 自動章節時間軸（Chapters）精準計算公式、`1920×1080` 滿版 16:9 縮圖排版規範與 OpenCV `cv2.inpaint` 天空反光點無痕修除技巧。
 5. **[docs/05-prompt-templates.md](./docs/05-prompt-templates.md) — 未來新旅程「一鍵開工」萬用提示詞範本庫**
    - 收錄「新增主題並製作 80–95 秒終極電影版」、「一鍵擴充三種長片版本（A/B/C）」、「一鍵產出 YouTube 章節文案＋專屬縮圖」與「4 秒無損換配樂」四大即貼即用範本。
+6. **[docs/06-v2-workflow-upgrade-plan.md](./docs/06-v2-workflow-upgrade-plan.md) — ReelCraft v2.0 六大工作流與引擎全面升級計劃書**
+   - 詳述「首/中/尾三聯格膠卷排雷」、「鼓點錨點 `beat_anchor` 自動對拍与 `--detect-beats`」、「緊密字卡裁切 (Tight Bounding-Box Overlay) 與 `--preview` 秒級預覽」、「首尾文字區背景亮度自動感知壓暗」、「分鏡 ASMR 原音權重與 BGM 自動閃避 (Auto Ducking)」及「`pan_x`/`pan_y` 連續構圖與 `--sync-doc` 章節自動同步」。
 
 ### 🗺 已完成之影片主題個案（`projects/` & `docs/themes/`）
 - **2026 白馬八方池賞雪／賞楓**：
@@ -86,7 +88,7 @@ reelcraft/
 ## 🚀 通用執行指令參考
 
 ```bash
-# 步驟 1：針對新旅程素材執行階段一智慧挑片，並產出 4x6 縮圖聯絡表供視覺排雷
+# 步驟 1：針對新旅程素材執行階段一智慧挑片，預設產出「首/中/尾三聯格膠卷 (filmstrip)」縮圖聯絡表供視覺排雷
 .venv/bin/python auto_highlight_edit.py --phase 1 \
   --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
   --json "./analysis_trip.json" \
@@ -98,8 +100,14 @@ reelcraft/
   --multi-pool --json "./multi_pool_trip.json" \
   --contact-sheet "./contact_sheets_multi"
 
-# 步驟 2：複製 projects/theme_template.py 建立新主題檔後，算圖指定版本 (4K + 720p，預設輸出至 ~/Movies/，配樂預設取自 ~/Music/audiojungle)
-.venv/bin/python projects/<theme_id>.py --edition short
+# 步驟 2（v2.0 新增）：自動分析配樂顯著鼓點與重拍秒數（供 clip(..., beat_anchor=秒數) 自動對拍使用）
+.venv/bin/python projects/<theme_id>.py --detect-beats
+
+# 步驟 3（v2.0 新增）：微調分鏡與對拍時，使用 --preview (720p 30fps 免顆粒) 極速預覽
+.venv/bin/python projects/<theme_id>.py --edition short --preview
+
+# 步驟 4：正式算圖指定版本 (4K + 720p/1080p)，並加上 --sync-doc 自動輸出精準 YouTube Chapters 時間軸文件
+.venv/bin/python projects/<theme_id>.py --edition short --thumbnails --sync-doc
 .venv/bin/python projects/<theme_id>.py --edition A --output-dir "~/Movies" --music-dir "~/Music/audiojungle"
 
 # 若不提供背景音樂（加上 --no-music、--music-dir none 或在主題檔中留空 bgm_tracks），則自動不使用背景音樂，100% 保留原始現場環境音：

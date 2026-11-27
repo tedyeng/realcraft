@@ -308,7 +308,15 @@ def select_highlights(
         vis_slice = visual[i0:i1]
         sharp_slice = sharpness[i0:i1]
         col_slice = color[i0:i1]
-        win_stab = 0.70 * float(np.mean(stab_slice)) + 0.30 * float(np.percentile(stab_slice, 15))
+        edge_k = max(1, len(stab_slice) // 5)
+        head_min = float(np.min(stab_slice[:edge_k]))
+        tail_min = float(np.min(stab_slice[-edge_k:]))
+        end_guard = 0.50 * head_min + 0.50 * tail_min
+        win_stab = (
+            0.62 * float(np.mean(stab_slice))
+            + 0.23 * float(np.percentile(stab_slice, 15))
+            + 0.15 * end_guard
+        )
         win_vis = float(np.mean(vis_slice))
         comp = WEIGHT_STABILITY * win_stab + WEIGHT_VISUAL * win_vis
         return SegmentPick(
@@ -377,8 +385,14 @@ def analyze_single_video(args_tuple) -> VideoAnalysis:
     return VideoAnalysis(**meta, segments=segments)
 
 
-def generate_contact_sheets(results: List[VideoAnalysis], out_dir: Path, cols: Optional[int] = None, per_sheet: Optional[int] = None):
-    """將所有入選片段擷取中間幀並自動依橫／直向比例與 HDR 色彩校正產出縮圖聯絡表，供視覺排雷檢查。"""
+def generate_contact_sheets(
+    results: List[VideoAnalysis],
+    out_dir: Path,
+    cols: Optional[int] = None,
+    per_sheet: Optional[int] = None,
+    mode: str = "filmstrip",
+):
+    """將所有入選片段擷取首/中/尾三聯格（filmstrip）或單張中間幀（single），自動依橫／直向比例與 HDR 色彩校正產出縮圖聯絡表，供視覺排雷檢查。"""
     out_dir.mkdir(parents=True, exist_ok=True)
     items = []
     idx = 0
@@ -392,32 +406,81 @@ def generate_contact_sheets(results: List[VideoAnalysis], out_dir: Path, cols: O
 
     vert_count = sum(1 for r in results if r.height > r.width)
     is_vertical = vert_count >= (len(results) / 2.0)
-    tile_w, tile_h = (240, 426) if is_vertical else (320, 180)
-    cols = cols or (5 if is_vertical else 4)
-    per_sheet = per_sheet or (15 if is_vertical else 24)
+    use_filmstrip = mode != "single"
+
+    if use_filmstrip:
+        sub_w, sub_h = (160, 284) if is_vertical else (240, 135)
+        header_h = 28
+        tile_w = sub_w * 3 + 4
+        tile_h = sub_h + header_h
+        cols = cols or (3 if is_vertical else 2)
+        per_sheet = per_sheet or (15 if is_vertical else 16)
+    else:
+        sub_w, sub_h = (240, 426) if is_vertical else (320, 180)
+        tile_w, tile_h = sub_w, sub_h
+        cols = cols or (5 if is_vertical else 4)
+        per_sheet = per_sheet or (15 if is_vertical else 24)
+
+    def grab_frame(filepath: str, is_hdr: bool, ts: float, tmp_jpg: Path) -> np.ndarray:
+        vf_parts = []
+        if is_hdr:
+            vf_parts.append("colorspace=all=bt709:iall=bt2020:fast=0,eq=gamma=0.92:saturation=1.10,format=rgb24")
+        vf_parts.append(
+            f"scale={sub_w}:{sub_h}:force_original_aspect_ratio=decrease,"
+            f"pad={sub_w}:{sub_h}:(ow-iw)/2:(oh-ih)/2:black"
+        )
+        subprocess.run([
+            FFMPEG_BIN, "-v", "error", "-y", "-ss", f"{max(0.0, ts):.2f}",
+            "-i", filepath, "-vframes", "1", "-vf", ",".join(vf_parts), str(tmp_jpg)
+        ], check=True)
+        im = cv2.imread(str(tmp_jpg))
+        tmp_jpg.unlink(missing_ok=True)
+        if im is None or im.shape[:2] != (sub_h, sub_w):
+            im = np.zeros((sub_h, sub_w, 3), dtype=np.uint8)
+        return im
 
     def grab_tile(item):
         i, r, seg = item
         mid = (seg.start + seg.end) / 2.0
-        tmp_jpg = out_dir / f"_tile_{i:03d}.jpg"
-        vf_parts = []
-        if r.is_hdr:
-            vf_parts.append("colorspace=all=bt709:iall=bt2020:fast=0,eq=gamma=0.92:saturation=1.10,format=rgb24")
-        vf_parts.append(
-            f"scale={tile_w}:{tile_h}:force_original_aspect_ratio=decrease,"
-            f"pad={tile_w}:{tile_h}:(ow-iw)/2:(oh-ih)/2:black"
+        if not use_filmstrip:
+            tmp_jpg = out_dir / f"_tile_{i:03d}.jpg"
+            img = grab_frame(r.filepath, r.is_hdr, mid, tmp_jpg)
+            cv2.rectangle(img, (0, 0), (tile_w, 28), (0, 0, 0), -1)
+            label = f"#{i:02d} {r.filename[:12]} {seg.start:.1f}-{seg.end:.1f}s ({seg.composite_score:.0f})"
+            font_scale = 0.36 if is_vertical else 0.42
+            cv2.putText(img, label, (4, 19), cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), 1, cv2.LINE_AA)
+            return i, img
+
+        pad_t = min(0.35, seg.duration * 0.15)
+        t_in = seg.start + pad_t
+        t_mid = mid
+        t_out = max(seg.start, seg.end - pad_t)
+        stamps = [("IN", t_in), ("MID", t_mid), ("OUT", t_out)]
+
+        sub_imgs = []
+        for s_idx, (tag, ts) in enumerate(stamps):
+            tmp_jpg = out_dir / f"_tile_{i:03d}_{s_idx}.jpg"
+            f_im = grab_frame(r.filepath, r.is_hdr, ts, tmp_jpg)
+            cv2.rectangle(f_im, (0, sub_h - 20), (88, sub_h), (12, 14, 18), -1)
+            cv2.putText(
+                f_im, f"{tag} {ts:.1f}s", (4, sub_h - 6),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.34, (220, 235, 255), 1, cv2.LINE_AA,
+            )
+            sub_imgs.append(f_im)
+
+        sep = np.full((sub_h, 2, 3), 24, dtype=np.uint8)
+        strip = np.hstack([sub_imgs[0], sep, sub_imgs[1], sep, sub_imgs[2]])
+        header = np.full((header_h, tile_w, 3), 16, dtype=np.uint8)
+        cv2.line(header, (0, header_h - 1), (tile_w, header_h - 1), (65, 75, 90), 1)
+        label = (
+            f"#{i:02d} {r.filename[:16]}  {seg.start:.1f}-{seg.end:.1f}s ({seg.duration:.1f}s) | "
+            f"Stab:{seg.stability_score:.0f} Vis:{seg.visual_score:.0f} Score:{seg.composite_score:.1f}"
         )
-        subprocess.run([
-            FFMPEG_BIN, "-v", "error", "-y", "-ss", f"{mid:.2f}",
-            "-i", r.filepath, "-vframes", "1", "-vf", ",".join(vf_parts), str(tmp_jpg)
-        ], check=True)
-        img = cv2.imread(str(tmp_jpg))
-        tmp_jpg.unlink(missing_ok=True)
-        cv2.rectangle(img, (0, 0), (tile_w, 28), (0, 0, 0), -1)
-        label = f"#{i:02d} {r.filename[:12]} {seg.start:.1f}-{seg.end:.1f}s ({seg.composite_score:.0f})"
-        font_scale = 0.36 if is_vertical else 0.42
-        cv2.putText(img, label, (4, 19), cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), 1, cv2.LINE_AA)
-        return i, img
+        font_scale = 0.36 if is_vertical else 0.43
+        cv2.putText(header, label, (6, 19), cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), 1, cv2.LINE_AA)
+        card = np.vstack([header, strip])
+        cv2.rectangle(card, (0, 0), (tile_w - 1, tile_h - 1), (45, 50, 60), 1)
+        return i, card
 
     tiles_map = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
@@ -438,7 +501,8 @@ def generate_contact_sheets(results: List[VideoAnalysis], out_dir: Path, cols: O
         cv2.imwrite(str(sp), np.vstack(rows))
         sheet_paths.append(sp)
     orient_label = "9:16 直式" if is_vertical else "16:9 橫式"
-    print(f"已產出 {len(sheet_paths)} 張 {orient_label} 縮圖聯絡表（每格 {tile_w}x{tile_h}）於：{out_dir}")
+    mode_label = "首/中/尾三聯格 (Filmstrip)" if use_filmstrip else "單張中間幀 (Single)"
+    print(f"已產出 {len(sheet_paths)} 張 {orient_label}【{mode_label}】縮圖聯絡表（每格 {tile_w}x{tile_h}）於：{out_dir}")
 
 
 def run_phase1(
@@ -448,6 +512,7 @@ def run_phase1(
     multi_pool: bool = False,
     contact_sheet_dir: Optional[Path] = None,
     window_sec: float = WINDOW_SEC,
+    contact_mode: str = "filmstrip",
 ):
     if not source_dir.exists():
         print(f"[錯誤] 找不到素材資料夾：{source_dir}", file=sys.stderr)
@@ -533,7 +598,7 @@ def run_phase1(
     print("=" * 138)
 
     if contact_sheet_dir is not None:
-        generate_contact_sheets(results, contact_sheet_dir)
+        generate_contact_sheets(results, contact_sheet_dir, mode=contact_mode)
 
 
 def create_cinematic_title_png(out_png: Path, line1: str, line2: str, width: int = 3840, height: int = 2160):
@@ -777,6 +842,7 @@ def main():
     parser.add_argument("--multi-pool", action="store_true", help="針對長片挖掘多段候選高光")
     parser.add_argument("--window-sec", type=float, default=WINDOW_SEC, help="階段一高光挑片視窗秒數（預設 3.5s，Reels 建議 2.5s）")
     parser.add_argument("--contact-sheet", type=Path, default=None, help="自動輸出縮圖聯絡表至指定資料夾供視覺排雷（自動偵測橫／直向）")
+    parser.add_argument("--contact-mode", choices=["filmstrip", "single"], default="filmstrip", help="縮圖聯絡表模式：filmstrip 為首/中/尾三聯格膠卷（預設），single 為單張中間幀")
     parser.add_argument("--format", choices=["landscape", "reel"], default="landscape", help="階段二輸出畫幅（landscape: 16:9 3840x2160, reel: 9:16 2160x3840）")
     parser.add_argument("--cinematic", action="store_true", help="啟用電影感版本 (電影調色 + 底片顆粒 + 片頭標題；橫式含 2.39:1 遮幅，直式全滿版)")
     parser.add_argument("--title-main", type=str, default="", help="電影版片頭主標題")
@@ -786,7 +852,15 @@ def main():
     if args.phase == 1:
         if not args.source:
             parser.error("--phase 1 必須指定 --source <素材資料夾路徑>")
-        run_phase1(args.source.expanduser(), args.json.expanduser(), args.tz_offset, args.multi_pool, args.contact_sheet, window_sec=args.window_sec)
+        run_phase1(
+            args.source.expanduser(),
+            args.json.expanduser(),
+            args.tz_offset,
+            args.multi_pool,
+            args.contact_sheet,
+            window_sec=args.window_sec,
+            contact_mode=args.contact_mode,
+        )
     elif args.phase == 2:
         out_path = args.output.expanduser()
         if args.output_dir is not None:
