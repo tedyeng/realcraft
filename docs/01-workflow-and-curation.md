@@ -33,12 +33,20 @@ $$\text{Composite Score} = 0.60 \times \text{Stability} + 0.40 \times \text{Visu
   - 同時提取**平移速度中位數（`mag`）**與**幀間運動向量變化率／抖動加速度（`jerk`）**：
     $$\text{shake} = 0.55 \times \text{mag} + 0.45 \times (1.8 \times \text{jerk})$$
     $$\text{stab}_i = 100 \times e^{-26 \cdot \text{shake}}$$
-  - 視窗穩定度取 `70% 均值 + 30% 第 15 百分位數（P15）`，只要視窗中間出現一瞬間猛烈晃動（如剛舉起或放下相機），P15 就會大幅拉低該視窗分數，自動避開頭尾晃動。
+  - 視窗穩定度取 `62% 均值 + 23% 第 15 百分位數（P15）+ 15% 首尾防護（前後 20% 最低穩定度平均）`，只要視窗中間或切入／切出瞬間出現猛烈晃動，就會大幅拉低該視窗分數。
 - **清晰度與色彩飽滿度（Visual，權重 40%）**：
   - **邊緣清晰度（50%）**：計算灰階 Laplacian 變異數（`cv2.Laplacian(gray, cv2.CV_64F).var()`），以對數映射 `min(100, log1p(lap_var) / log1p(1200) * 100)` 避免高反差邊緣過度支配。
   - **色彩飽滿度（50%）**：轉換至 HSV 色彩空間，取 S（飽和度）通道均值映射至 0–100 分。
 - **長片多段深度挖掘（`--multi-pool`）**：
   - 針對 2～10 分鐘以上的長片素材，加上 `--multi-pool` 參數即可依照影片長度自動挑選最多 5～12 段不重疊（最小間距 12～22 秒）的高分區間，供 3～8 分鐘長版微電影使用。
+
+### 3. 主題驅動多路高召回與 VLM 槽位策展（`--recall-pool` & `--theme`）
+為解決純靜止＋高飽和公式漏殺「霧雨／雪景低飽和、淺景深特寫、職人手作與人文互動」遺珠的問題，可改用兩階段「看菜點菜」策展管線：
+1. **Stage 1A 本地多路高召回（`--recall-pool`）**：
+   - 於 `160px` 光流場拆離外圍 20% 邊框抖動（`camera_jerk`）與中央 60% 主體活躍度（`foreground_activity`），並改用 `4×4` 網格前 25% 清晰度保護淺景深主體、移除低飽和懲罰、遮罩頭尾 `0.5s` 開關機按鍵雜音。
+   - 依啟動門檻從 `scenic_stable`（`[STAB]`）、`action_focus`（`[ACT]`）與抗風切 4Hz `audio_moment`（`[AUD]`）三通道挑選 1～4 段不重疊候選，並於 JSON 寫入 `candidate_id` 與頂層 `contact_sheets` 清單。
+2. **Stage 1B VLM 看菜開槽位（`--theme` 或獨立執行 `theme_slot_curator.py`）**：
+   - 以 `x-goog-api-key` Header 呼叫 Gemini Vision（`<= 4` 張單批、`> 4` 張自動兩階段分批摘要），先盤點實際素材再動態建立 4～6 個敘事槽位，套用原音防爆音夾限與片頭／片尾時間軸字幕保護區後，自動生成可直接 `--preview` 的 `projects/<theme_id>_draft.py`。
 
 ---
 
@@ -59,7 +67,7 @@ $$\text{Composite Score} = 0.60 \times \text{Stability} + 0.40 \times \text{Visu
 
 ## 四、縮圖聯絡表（Contact Sheet）視覺排雷法
 
-執行階段一時加上 `--contact-sheet ./contact_sheets`，腳本會自動擷取所有入選片段的正中間幀（`320×180`），於左上角壓上 `#編號 檔名 起訖秒數 (分數)`，拼成 `4×6` 的聯絡表圖片，直接檢視圖片進行篩選：
+執行階段一時加上 `--contact-sheet ./contact_sheets`，腳本會先清理目錄舊 `contact_sheet_*.jpg`，並預設擷取所有入選片段的**首／中／尾三聯格（`filmstrip`）**（亦可 `--contact-mode single` 切回單張中間幀），於頂部壓上 `#編號 [通道] 檔名 起訖秒數`（直式 9:16 自動採用精簡防溢位排版），直接檢視圖片進行篩選：
 
 | 巡檢項目 | 判斷標準 | 處理方式 |
 |---|---|---|

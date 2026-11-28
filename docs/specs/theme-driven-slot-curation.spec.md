@@ -1,6 +1,6 @@
 # Spec: Theme-Driven Inventory-Aware Slot Curation — V1 (Rev 2)
 
-- **Status:** Reviewed & Refined (Ready for Implementation)
+- **Status:** Implemented (`v2.1.0`)
 - **Source Idea:** [docs/ideas/theme-driven-slot-curation.idea.md](../ideas/theme-driven-slot-curation.idea.md)
 - **Target Version:** V1
 

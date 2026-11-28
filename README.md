@@ -1,10 +1,16 @@
-# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（4K / 1080p Reels / 720p）
+# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.1.0）
 
-**ReelCraft** 為 macOS Apple Silicon 專用的**智慧高光挑片、縮圖聯絡表視覺排雷、電影感調色包裝與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
+**ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、電影感調色包裝與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
+
+> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.1.0`）。
 
 核心引擎與具體影片主題完全解耦：
-- **通用核心引擎**：`auto_highlight_edit.py`（階段一智慧分析與橫／直向 HDR 縮圖聯絡表）、`cinematic_render_engine.py`（階段二橫式 4K/720p 與直式 4K/1080p Reels 算圖及封面／YouTube 縮圖引擎）。
-- **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>.md` 文案紀錄檔。
+- **通用核心引擎**：
+  - `auto_highlight_edit.py`（階段一多路高召回分析 `--recall-pool`、橫／直向 HDR 三聯格聯絡表與一鍵 `--theme` 策展入口）
+  - `theme_slot_curator.py`（階段 1B Gemini Vision 看菜開槽位策展與安全護欄 `_draft.py` 生成器）
+  - `cinematic_render_engine.py`（階段二橫式 4K/720p 與直式 4K/1080p Reels 算圖及封面／YouTube 縮圖引擎）
+  - `gpx_map_outro.py`（GPX 軌跡動態地圖片尾生成器）
+- **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>_timeline.md` 時間軸紀錄檔。
 
 ---
 
@@ -55,32 +61,26 @@
 ```text
 reelcraft/
 ├── README.md                          # 專案總覽與快速導覽（本檔案）
-├── auto_highlight_edit.py             # 通用階段一智慧挑片、縮圖聯絡表生成與快速剪輯工具
+├── CHANGELOG.md                       # 版本變更紀錄 (Semantic Versioning)
+├── auto_highlight_edit.py             # 通用階段一多路高召回挑片、縮圖聯絡表生成與快速剪輯工具
+├── theme_slot_curator.py              # 階段 1B：Gemini Vision 看菜開槽位策展與 _draft.py 生成器
 ├── cinematic_render_engine.py         # 通用階段二多版本電影感算圖與 YouTube 縮圖 / Reels 封面引擎
+├── gpx_map_outro.py                   # GPX 運動軌跡動態地圖片尾生成器
+├── tests/                             # Python unittest 自動化測試套件
+├── tmp/                               # 中繼分析 JSON 與聯絡表輸出目錄（已加入 .gitignore）
 ├── .venv/                             # Python 虛擬環境 (opencv-python-headless, numpy, pillow)
-├── projects/                          # 各影片主題獨立設定檔
-│   ├── theme_template.py              # 新主題複製範本
-│   ├── hakuba_happo_2026.py           # 個案：2026 白馬八方池賞雪／賞楓 (含 short / A / B / C 與縮圖)
-│   ├── hakuba_ohashi_2026.py          # 個案：2026 白馬大橋日出 · 白馬三山晨光鎏金 (2.0:1 48s 精修版)
-│   ├── togakushi_2026.py              # 個案：2026 長野戶隱神社 · 霧雨神木與手打蕎麥職人 (2.0:1 64s 雙色調版)
-│   ├── showa_kinen_2026.py            # 個案：2026 國營昭和記念公園 · 金秋銀杏微電影 (2.0:1 60s 精修版)
-│   ├── showa_kinen_2026_reel.py       # 個案：2026 國營昭和記念公園 · 金秋銀杏 (9:16 直式 Reel)
-│   ├── jindaiji_2026_reel.py          # 個案：2026 東京深大寺 · 秋日古剎 (9:16 直式 Reel)
-│   └── jindai_botanical_2026_reel.py  # 個案：2026 東京神代植物公園 · 秋日玫瑰與熱帶大溫室 (9:16 直式 Reel)
-└── docs/                              # 完整經驗知識庫
+├── projects/                          # 各影片主題獨立設定檔（含 theme_template.py）
+└── docs/                              # 完整經驗知識庫、設計規格與計畫文件
     ├── 01-workflow-and-curation.md
     ├── 02-ffmpeg9-apple-silicon-guide.md
     ├── 03-cinematic-design-and-editions.md
     ├── 04-youtube-publishing-and-thumbnails.md
     ├── 05-prompt-templates.md
-    └── themes/                        # 各影片主題專屬文案與分鏡紀錄
-        ├── hakuba_happo_2026.md
-        ├── hakuba_ohashi_2026.md
-        ├── togakushi_2026.md
-        ├── showa_kinen_2026.md
-        ├── showa_kinen_2026_reel.md
-        ├── jindaiji_2026_reel.md
-        └── jindai_botanical_2026_reel.md
+    ├── 06-v2-workflow-upgrade-plan.md
+    ├── ideas/                         # 概念發散與收斂文件 (*.idea.md)
+    ├── specs/                         # 技術規格文件 (*.spec.md)
+    ├── plans/                         # 實作計畫與任務拆解 (*.plan.md)
+    └── themes/                        # 各影片主題專屬文案與分鏡時間軸紀錄
 ```
 
 ---
@@ -91,14 +91,36 @@ reelcraft/
 # 步驟 1：針對新旅程素材執行階段一智慧挑片，預設產出「首/中/尾三聯格膠卷 (filmstrip)」縮圖聯絡表供視覺排雷
 .venv/bin/python auto_highlight_edit.py --phase 1 \
   --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
-  --json "./analysis_trip.json" \
-  --contact-sheet "./contact_sheets"
+  --json "./tmp/analysis_trip.json" \
+  --contact-sheet "./tmp/contact_sheets"
+
+# 步驟 1（主題驅動高召回槽位策展）：輸入一句主題，自動分離邊框手震與局部手作動作、救回低飽和遺珠並生成 projects/<theme_id>_draft.py
+GEMINI_API_KEY="..." .venv/bin/python auto_highlight_edit.py --phase 1 \
+  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
+  --theme "霧雨古剎、千年杉並木與手打蕎麥職人，靜謐慢節奏" \
+  --theme-id "my_trip" \
+  --format auto \
+  --json "./tmp/recall_trip.json" \
+  --contact-sheet "./tmp/contact_sheets_trip"
+
+# （或僅離線執行 --recall-pool 本地高召回，之後免重跑解碼、10 秒內更換主題詞重跑槽位策展）
+.venv/bin/python auto_highlight_edit.py --phase 1 \
+  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
+  --recall-pool --json "./tmp/recall_trip.json" \
+  --contact-sheet "./tmp/contact_sheets_trip"
+
+GEMINI_API_KEY="..." .venv/bin/python theme_slot_curator.py \
+  --json "./tmp/recall_trip.json" \
+  --contact-sheet "./tmp/contact_sheets_trip" \
+  --theme "霧雨古剎參拜與職人手打蕎麥刀工特寫" \
+  --theme-id "my_trip" \
+  --format auto
 
 # （若需挖掘長片多段精華供 3~8 分鐘長版使用，加上 --multi-pool）
 .venv/bin/python auto_highlight_edit.py --phase 1 \
   --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
-  --multi-pool --json "./multi_pool_trip.json" \
-  --contact-sheet "./contact_sheets_multi"
+  --multi-pool --json "./tmp/multi_pool_trip.json" \
+  --contact-sheet "./tmp/contact_sheets_multi"
 
 # 步驟 2（v2.0 新增）：自動分析配樂顯著鼓點與重拍秒數（供 clip(..., beat_anchor=秒數) 自動對拍使用）
 .venv/bin/python projects/<theme_id>.py --detect-beats

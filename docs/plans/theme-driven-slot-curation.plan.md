@@ -2,7 +2,7 @@
 
 - **Source Spec:** [docs/specs/theme-driven-slot-curation.spec.md](../specs/theme-driven-slot-curation.spec.md)
 - **Source Idea:** [docs/ideas/theme-driven-slot-curation.idea.md](../ideas/theme-driven-slot-curation.idea.md)
-- **Status:** Reviewed & Refined (Ready for Implementation)
+- **Status:** Implemented (`v2.1.0`)
 
 ---
 
