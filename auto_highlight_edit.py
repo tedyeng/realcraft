@@ -44,6 +44,17 @@ SECOND_SEG_MIN_SCORE = 55.0
 WEIGHT_STABILITY = 0.60
 WEIGHT_VISUAL = 0.40
 
+RECALL_EDGE_MASK_SEC = 0.5
+ACT_MIN_ACTIVITY = 28.0
+AUD_MIN_PROMINENCE = 30.0
+MIN_LANE_STABILITY = 52.0
+SCENIC_MIN_SCORE = 48.0
+LANE_BADGE_MAP = {
+    "scenic_stable": "STAB",
+    "action_focus": "ACT",
+    "audio_moment": "AUD",
+}
+
 TARGET_WIDTH = 3840
 TARGET_HEIGHT = 2160
 XFADE_DURATION = 0.6
@@ -62,6 +73,9 @@ class SegmentPick:
     sharpness_score: float
     color_score: float
     composite_score: float
+    candidate_id: int = 0
+    lane: str = "default"
+    audio_score: float = 0.0
 
 
 @dataclass
@@ -208,7 +222,146 @@ def extract_metadata(filepath: Path, tz_offset_hours: int = 9) -> dict:
     }
 
 
-def decode_and_score_frames(filepath: Path, display_w: int, display_h: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def compute_top_quartile_sharpness(gray: np.ndarray) -> float:
+    """以 4x4 網格前 25% 清晰度 (70%) + 全圖清晰度 (30%) 計算抗淺景深散景清晰度分數 (0-100)。"""
+    h, w = gray.shape[:2]
+    full_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    if h < 16 or w < 16:
+        return min(100.0, (math.log1p(full_var) / math.log1p(1200.0)) * 100.0)
+    tile_vars = []
+    rh, rw = h // 4, w // 4
+    for r in range(4):
+        y0, y1 = r * rh, (h if r == 3 else (r + 1) * rh)
+        for c in range(4):
+            x0, x1 = c * rw, (w if c == 3 else (c + 1) * rw)
+            tile_vars.append(float(cv2.Laplacian(gray[y0:y1, x0:x1], cv2.CV_64F).var()))
+    tile_vars.sort(reverse=True)
+    top_q_var = float(np.mean(tile_vars[:4]))
+    blended_var = 0.70 * top_q_var + 0.30 * full_var
+    return min(100.0, (math.log1p(blended_var) / math.log1p(1200.0)) * 100.0)
+
+
+def compute_exposure_guard(gray: np.ndarray) -> float:
+    """檢查單幀是否嚴重過曝死白或全黑遮擋，回傳 [0.25, 1.0] 安全係數。"""
+    total = float(gray.size)
+    if total <= 0:
+        return 1.0
+    over_ratio = float(np.count_nonzero(gray > 248)) / total
+    dark_ratio = float(np.count_nonzero(gray < 12)) / total
+    penalty = 1.0
+    if over_ratio > 0.35:
+        penalty = min(penalty, max(0.25, 1.0 - (over_ratio - 0.35) / 0.50))
+    if dark_ratio > 0.65:
+        penalty = min(penalty, max(0.25, 1.0 - (dark_ratio - 0.65) / 0.35))
+    return float(penalty)
+
+
+def compute_flow_border_and_center(
+    flow: np.ndarray,
+    flow_w: int,
+    prev_border_vec: Optional[np.ndarray],
+) -> Tuple[float, float, float, np.ndarray]:
+    """拆離外圍 20% 邊框光流（鏡頭抖動）與中央 60% 主體區光流（前景局部動作）。"""
+    h, w = flow.shape[:2]
+    mag = np.sqrt(flow[..., 0] ** 2 + flow[..., 1] ** 2)
+    y0, y1 = max(1, int(round(h * 0.20))), min(h - 1, int(round(h * 0.80)))
+    x0, x1 = max(1, int(round(w * 0.20))), min(w - 1, int(round(w * 0.80)))
+
+    if y1 <= y0 or x1 <= x0:
+        med_mag = float(np.median(mag)) / max(1, flow_w)
+        vec = np.array([float(np.median(flow[..., 0])), float(np.median(flow[..., 1]))]) / max(1, flow_w)
+        jerk = float(np.linalg.norm(vec - prev_border_vec)) if prev_border_vec is not None else 0.0
+        return med_mag, jerk, 0.0, vec
+
+    border_mask = np.ones((h, w), dtype=bool)
+    border_mask[y0:y1, x0:x1] = False
+
+    border_mag = float(np.median(mag[border_mask])) / max(1, flow_w)
+    border_vec = np.array([
+        float(np.median(flow[..., 0][border_mask])),
+        float(np.median(flow[..., 1][border_mask])),
+    ]) / max(1, flow_w)
+    border_jerk = float(np.linalg.norm(border_vec - prev_border_vec)) if prev_border_vec is not None else 0.0
+
+    center_mag = float(np.median(mag[y0:y1, x0:x1])) / max(1, flow_w)
+    fg_delta = max(0.0, center_mag - border_mag)
+    foreground_activity = min(100.0, (fg_delta / 0.018) * 100.0)
+    return border_mag, border_jerk, float(foreground_activity), border_vec
+
+
+def compute_recall_camera_stability(border_mags: np.ndarray, border_jerks: np.ndarray) -> np.ndarray:
+    """高召回模式鏡頭穩定度：大幅放寬平穩同向運鏡位移扣分，重罰高頻邊框抖動 jerk。"""
+    shake = 0.1925 * border_mags + 0.8075 * (border_jerks * 2.1)
+    return 100.0 * np.exp(-26.0 * shake)
+
+
+def align_series_length(series: np.ndarray, target_len: int) -> np.ndarray:
+    """將 1D 特徵序列裁切或尾端補齊至精準目標長度 target_len。"""
+    if target_len <= 0:
+        return np.array([], dtype=np.float64)
+    arr = np.asarray(series, dtype=np.float64).ravel()
+    if len(arr) == target_len:
+        return arr
+    if len(arr) == 0:
+        return np.zeros(target_len, dtype=np.float64)
+    if len(arr) > target_len:
+        return arr[:target_len]
+    pad_val = float(arr[-1])
+    return np.concatenate([arr, np.full(target_len - len(arr), pad_val, dtype=np.float64)])
+
+
+def compute_audio_prominence_from_rms(rms_4hz: np.ndarray, fps: float = ANALYSIS_FPS) -> np.ndarray:
+    """將 4Hz 音訊 RMS 轉為相對於中位數基底之突顯度 (0-100)，抑制持續恆定風切底噪並遮罩頭尾 0.5s 按鍵雜音。"""
+    rms = np.asarray(rms_4hz, dtype=np.float64).ravel()
+    n = len(rms)
+    if n == 0:
+        return np.array([], dtype=np.float64)
+    mask_k = int(round(RECALL_EDGE_MASK_SEC * fps))
+    interior = rms[mask_k: n - mask_k] if n > 2 * mask_k + 2 else rms
+    baseline = float(np.median(interior))
+    # 若全片幾乎無聲（或純底噪），避免將極微弱雜訊放大
+    floor = max(baseline, 0.015)
+    delta = np.maximum(0.0, rms - floor)
+    # 突顯倍率：相對於基底高出 1.2x 以上開始達高分，持續滿載風切聲 delta≈0 不會誤觸
+    prom = np.minimum(100.0, (delta / max(0.03, floor * 1.2)) * 100.0)
+    if n > 2 * mask_k + 2 and mask_k > 0:
+        prom[:mask_k] = 0.0
+        prom[-mask_k:] = 0.0
+    return prom
+
+
+def extract_audio_prominence_4hz(filepath: Path, target_len: int, has_audio: bool) -> np.ndarray:
+    """以極速 FFmpeg 單聲道 8kHz 串流計算 4Hz 抗風切音訊事件突顯度，並對齊至 target_len。"""
+    if not has_audio or target_len <= 0:
+        return np.zeros(max(0, target_len), dtype=np.float64)
+    sr = 8000
+    hop = int(round(sr / ANALYSIS_FPS))  # 2000 samples = 0.25s
+    cmd = [
+        FFMPEG_BIN, "-v", "error", "-vn", "-i", str(filepath),
+        "-ac", "1", "-ar", str(sr), "-f", "s16le", "-",
+    ]
+    try:
+        raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    except subprocess.CalledProcessError:
+        return np.zeros(target_len, dtype=np.float64)
+    if len(raw) < hop * 2:
+        return np.zeros(target_len, dtype=np.float64)
+    samples = np.frombuffer(raw[: (len(raw) // 2) * 2], dtype=np.int16).astype(np.float64) / 32768.0
+    n_frames = len(samples) // hop
+    if n_frames <= 0:
+        return np.zeros(target_len, dtype=np.float64)
+    chunks = samples[: n_frames * hop].reshape((n_frames, hop))
+    rms = np.sqrt(np.mean(chunks ** 2, axis=1) + 1e-12)
+    prom = compute_audio_prominence_from_rms(rms, fps=ANALYSIS_FPS)
+    return align_series_length(prom, target_len)
+
+
+def decode_and_score_frames(
+    filepath: Path,
+    display_w: int,
+    display_h: int,
+    recall_mode: bool = False,
+):
     if display_h >= display_w:
         out_w = ANALYSIS_HEIGHT
         out_h = int(round(display_h * (ANALYSIS_HEIGHT / display_w) / 2.0)) * 2
@@ -231,8 +384,11 @@ def decode_and_score_frames(filepath: Path, display_w: int, display_h: int) -> T
     flow_h = max(2, int(round(out_h * (flow_w / out_w) / 2.0)) * 2)
 
     sharpness_list, color_list, motion_mag_list, jerk_list = [], [], [], []
+    top_q_sharp_list, exp_guard_list = [], []
+    border_mag_list, border_jerk_list, fg_act_list = [], [], []
     prev_small_gray = None
     prev_mean_flow = None
+    prev_border_vec = None
 
     try:
         while True:
@@ -249,6 +405,10 @@ def decode_and_score_frames(filepath: Path, display_w: int, display_h: int) -> T
             sat_mean = float(hsv[:, :, 1].mean())
             color_list.append(min(100.0, (sat_mean / 145.0) * 100.0))
 
+            if recall_mode:
+                top_q_sharp_list.append(compute_top_quartile_sharpness(gray))
+                exp_guard_list.append(compute_exposure_guard(gray))
+
             small_gray = cv2.resize(gray, (flow_w, flow_h), interpolation=cv2.INTER_AREA)
             if prev_small_gray is not None:
                 flow = cv2.calcOpticalFlowFarneback(
@@ -262,9 +422,21 @@ def decode_and_score_frames(filepath: Path, display_w: int, display_h: int) -> T
                 prev_mean_flow = mean_vec
                 motion_mag_list.append(mean_mag)
                 jerk_list.append(jerk)
+
+                if recall_mode:
+                    b_mag, b_jerk, fg_act, prev_border_vec = compute_flow_border_and_center(
+                        flow, flow_w, prev_border_vec
+                    )
+                    border_mag_list.append(b_mag)
+                    border_jerk_list.append(b_jerk)
+                    fg_act_list.append(fg_act)
             else:
                 motion_mag_list.append(0.0)
                 jerk_list.append(0.0)
+                if recall_mode:
+                    border_mag_list.append(0.0)
+                    border_jerk_list.append(0.0)
+                    fg_act_list.append(0.0)
             prev_small_gray = small_gray
     finally:
         proc.stdout.close()
@@ -273,10 +445,21 @@ def decode_and_score_frames(filepath: Path, display_w: int, display_h: int) -> T
 
     n = len(sharpness_list)
     if n == 0:
-        return np.array([]), np.array([]), np.array([]), np.array([])
+        empty = np.array([], dtype=np.float64)
+        if recall_mode:
+            return {
+                "stability": empty, "visual": empty, "sharpness": empty, "color": empty,
+                "camera_stability": empty, "subject_sharpness": empty,
+                "exposure_guard": empty, "foreground_activity": empty,
+            }
+        return empty, empty, empty, empty
     if n > 1:
         motion_mag_list[0] = motion_mag_list[1]
         jerk_list[0] = jerk_list[1]
+        if recall_mode:
+            border_mag_list[0] = border_mag_list[1]
+            border_jerk_list[0] = border_jerk_list[1]
+            fg_act_list[0] = fg_act_list[1]
 
     mags = np.array(motion_mag_list, dtype=np.float64)
     jerks = np.array(jerk_list, dtype=np.float64)
@@ -285,7 +468,175 @@ def decode_and_score_frames(filepath: Path, display_w: int, display_h: int) -> T
     sharpness = np.array(sharpness_list, dtype=np.float64)
     color = np.array(color_list, dtype=np.float64)
     visual = 0.50 * sharpness + 0.50 * color
-    return stability, visual, sharpness, color
+    if not recall_mode:
+        return stability, visual, sharpness, color
+
+    cam_stab = compute_recall_camera_stability(
+        np.array(border_mag_list, dtype=np.float64),
+        np.array(border_jerk_list, dtype=np.float64),
+    )
+    return {
+        "stability": stability,
+        "visual": visual,
+        "sharpness": sharpness,
+        "color": color,
+        "camera_stability": cam_stab,
+        "subject_sharpness": np.array(top_q_sharp_list, dtype=np.float64),
+        "exposure_guard": np.array(exp_guard_list, dtype=np.float64),
+        "foreground_activity": np.array(fg_act_list, dtype=np.float64),
+    }
+
+
+def select_recall_highlights(
+    duration: float,
+    camera_stability: np.ndarray,
+    subject_sharpness: np.ndarray,
+    exposure_guard: np.ndarray,
+    foreground_activity: np.ndarray,
+    audio_prominence: np.ndarray,
+    visual: np.ndarray,
+    color: np.ndarray,
+    window_sec: float = WINDOW_SEC,
+) -> List[SegmentPick]:
+    """多路高召回 1D 時間序列視窗挑選：含頭尾 0.5s 遮罩、通道啟動門檻與不重疊回退機制。"""
+    n = len(camera_stability)
+    if n == 0 or duration <= 0.1:
+        return []
+
+    aud_aligned = align_series_length(audio_prominence, n)
+
+    def eval_window(start_s: float, end_s: float) -> dict:
+        i0 = max(0, int(round(start_s * ANALYSIS_FPS)))
+        i1 = min(n, max(i0 + 1, int(round(end_s * ANALYSIS_FPS))))
+        stab_sl = camera_stability[i0:i1]
+        sharp_sl = subject_sharpness[i0:i1]
+        exp_sl = exposure_guard[i0:i1]
+        fg_sl = foreground_activity[i0:i1]
+        aud_sl = aud_aligned[i0:i1]
+        vis_sl = visual[i0:i1]
+        col_sl = color[i0:i1]
+
+        edge_k = max(1, len(stab_sl) // 5)
+        end_guard = 0.50 * float(np.min(stab_sl[:edge_k])) + 0.50 * float(np.min(stab_sl[-edge_k:]))
+        win_stab = (
+            0.62 * float(np.mean(stab_sl))
+            + 0.23 * float(np.percentile(stab_sl, 15))
+            + 0.15 * end_guard
+        )
+        win_sharp = float(np.mean(sharp_sl))
+        win_exp = float(np.mean(exp_sl))
+        win_act = float(np.percentile(fg_sl, 75))
+        win_aud = float(np.percentile(aud_sl, 85))
+        scenic_score = (0.62 * win_stab + 0.38 * win_sharp) * win_exp
+        act_score = (0.55 * win_act + 0.25 * win_stab + 0.20 * win_sharp) * win_exp
+        aud_score = (0.55 * win_aud + 0.25 * win_stab + 0.20 * win_sharp) * win_exp
+        return {
+            "start": round(start_s, 2),
+            "end": round(end_s, 2),
+            "duration": round(end_s - start_s, 2),
+            "win_stab": win_stab,
+            "win_sharp": win_sharp,
+            "win_exp": win_exp,
+            "win_act": win_act,
+            "win_aud": win_aud,
+            "win_vis": float(np.mean(vis_sl)),
+            "win_col": float(np.mean(col_sl)),
+            "scenic_score": scenic_score,
+            "act_score": act_score,
+            "aud_score": aud_score,
+        }
+
+    def to_pick(w: dict, lane: str, score: float) -> SegmentPick:
+        return SegmentPick(
+            start=w["start"],
+            end=w["end"],
+            duration=w["duration"],
+            stability_score=round(w["win_stab"], 1),
+            visual_score=round(w["win_sharp"], 1),
+            sharpness_score=round(w["win_sharp"], 1),
+            color_score=round(w["win_col"], 1),
+            composite_score=round(score, 1),
+            lane=lane,
+            audio_score=round(w["win_aud"], 1),
+        )
+
+    short_thresh = min(SHORT_CLIP_THRESHOLD, window_sec + 0.5)
+    if duration < short_thresh:
+        w = eval_window(duration * 0.10, duration * 0.90)
+        return [to_pick(w, "scenic_stable", w["scenic_score"])]
+
+    if duration >= max(2.5, window_sec + 2.0 * RECALL_EDGE_MASK_SEC):
+        t_start = RECALL_EDGE_MASK_SEC
+        t_max_end = duration - RECALL_EDGE_MASK_SEC
+    else:
+        t_start = 0.0
+        t_max_end = duration
+
+    max_start = max(t_start, t_max_end - window_sec)
+    windows: List[dict] = []
+    t = t_start
+    while t <= max_start + 1e-6:
+        end_t = min(t_max_end, t + window_sec)
+        if end_t - t >= window_sec - 0.1:
+            windows.append(eval_window(t, end_t))
+        t = round(t + STEP_SEC, 2)
+
+    if not windows:
+        w = eval_window(t_start, min(t_max_end, t_start + window_sec))
+        return [to_pick(w, "scenic_stable", w["scenic_score"])]
+
+    if duration < 15.0:
+        max_k = 2
+    elif duration <= 60.0:
+        max_k = 3
+    else:
+        max_k = 4
+    min_gap = MIN_GAP_BETWEEN_SEGMENTS
+
+    def is_non_overlapping(w: dict, chosen: List[SegmentPick]) -> bool:
+        return all(w["end"] + min_gap <= p.start or w["start"] >= p.end + min_gap for p in chosen)
+
+    picked: List[SegmentPick] = []
+
+    # 1. 保底 1 段最佳 scenic_stable（無低飽和懲罰）
+    by_scenic = sorted(windows, key=lambda x: x["scenic_score"], reverse=True)
+    picked.append(to_pick(by_scenic[0], "scenic_stable", by_scenic[0]["scenic_score"]))
+
+    # 2. action_focus（須達啟動門檻與基礎穩定／曝光下限，不硬湊假標籤）
+    if len(picked) < max_k:
+        act_cands = [
+            w for w in windows
+            if w["win_act"] >= ACT_MIN_ACTIVITY
+            and w["win_stab"] >= MIN_LANE_STABILITY
+            and w["win_exp"] >= 0.70
+            and is_non_overlapping(w, picked)
+        ]
+        if act_cands:
+            best_act = max(act_cands, key=lambda x: x["act_score"])
+            picked.append(to_pick(best_act, "action_focus", best_act["act_score"]))
+
+    # 3. audio_moment（須達突顯門檻與基礎穩定／曝光下限，不硬湊假標籤）
+    if len(picked) < max_k:
+        aud_cands = [
+            w for w in windows
+            if w["win_aud"] >= AUD_MIN_PROMINENCE
+            and w["win_stab"] >= MIN_LANE_STABILITY
+            and w["win_exp"] >= 0.70
+            and is_non_overlapping(w, picked)
+        ]
+        if aud_cands:
+            best_aud = max(aud_cands, key=lambda x: x["aud_score"])
+            picked.append(to_pick(best_aud, "audio_moment", best_aud["aud_score"]))
+
+    # 4. 剩餘名額退回 scenic_stable（須 >= SCENIC_MIN_SCORE）
+    for w in by_scenic[1:]:
+        if len(picked) >= max_k:
+            break
+        if w["scenic_score"] >= SCENIC_MIN_SCORE and is_non_overlapping(w, picked):
+            picked.append(to_pick(w, "scenic_stable", w["scenic_score"]))
+
+    picked.sort(key=lambda s: s.start)
+    return picked
 
 
 def select_highlights(
@@ -378,11 +729,58 @@ def select_highlights(
 
 
 def analyze_single_video(args_tuple) -> VideoAnalysis:
-    filepath, tz_offset, multi_pool, window_sec = args_tuple
+    filepath, tz_offset, multi_pool, window_sec, recall_pool = args_tuple
     meta = extract_metadata(filepath, tz_offset)
-    stability, visual, sharpness, color = decode_and_score_frames(filepath, meta["width"], meta["height"])
-    segments = select_highlights(meta["duration"], stability, visual, sharpness, color, multi_pool=multi_pool, window_sec=window_sec)
+    if recall_pool:
+        feats = decode_and_score_frames(filepath, meta["width"], meta["height"], recall_mode=True)
+        aud_prom = extract_audio_prominence_4hz(filepath, len(feats["camera_stability"]), meta["has_audio"])
+        segments = select_recall_highlights(
+            meta["duration"],
+            feats["camera_stability"],
+            feats["subject_sharpness"],
+            feats["exposure_guard"],
+            feats["foreground_activity"],
+            aud_prom,
+            feats["visual"],
+            feats["color"],
+            window_sec=window_sec,
+        )
+    else:
+        stability, visual, sharpness, color = decode_and_score_frames(filepath, meta["width"], meta["height"])
+        segments = select_highlights(
+            meta["duration"], stability, visual, sharpness, color,
+            multi_pool=multi_pool, window_sec=window_sec,
+        )
     return VideoAnalysis(**meta, segments=segments)
+
+
+def format_filmstrip_header_label(
+    idx: int,
+    filename: str,
+    seg: SegmentPick,
+    is_vertical: bool,
+) -> Tuple[str, float]:
+    """依橫／直向與通道標籤產生不溢位之三聯格標題文字與字級。"""
+    badge = LANE_BADGE_MAP.get(seg.lane, "")
+    if is_vertical:
+        if badge:
+            label = (
+                f"#{idx:02d}[{badge}] {filename[:11]} "
+                f"{seg.start:.1f}-{seg.end:.1f}s S:{seg.stability_score:.0f} V:{seg.visual_score:.0f}"
+            )
+            return label, 0.34
+        label = (
+            f"#{idx:02d} {filename[:13]} "
+            f"{seg.start:.1f}-{seg.end:.1f}s S:{seg.stability_score:.0f} V:{seg.visual_score:.0f} C:{seg.composite_score:.0f}"
+        )
+        return label, 0.34
+
+    prefix = f"#{idx:02d} [{badge}] " if badge else f"#{idx:02d} "
+    label = (
+        f"{prefix}{filename[:15]} {seg.start:.1f}-{seg.end:.1f}s ({seg.duration:.1f}s) | "
+        f"Stab:{seg.stability_score:.0f} Vis:{seg.visual_score:.0f} Score:{seg.composite_score:.1f}"
+    )
+    return label, 0.41
 
 
 def generate_contact_sheets(
@@ -391,25 +789,30 @@ def generate_contact_sheets(
     cols: Optional[int] = None,
     per_sheet: Optional[int] = None,
     mode: str = "filmstrip",
-):
-    """將所有入選片段擷取首/中/尾三聯格（filmstrip）或單張中間幀（single），自動依橫／直向比例與 HDR 色彩校正產出縮圖聯絡表，供視覺排雷檢查。"""
+) -> List[dict]:
+    """將所有入選片段擷取首/中/尾三聯格（filmstrip）或單張中間幀（single），清理舊聯絡表並回傳每張圖片對應之 candidate_ids 清單。"""
     out_dir.mkdir(parents=True, exist_ok=True)
+    # 清除舊殘留聯絡表，避免下游策展誤讀過期圖片
+    for stale in out_dir.glob("contact_sheet_*.jpg"):
+        stale.unlink(missing_ok=True)
+
     items = []
     idx = 0
     for r in results:
         for seg in r.segments:
             idx += 1
-            items.append((idx, r, seg))
+            cid = seg.candidate_id if seg.candidate_id > 0 else idx
+            items.append((cid, r, seg))
 
     if not items:
-        return
+        return []
 
     vert_count = sum(1 for r in results if r.height > r.width)
     is_vertical = vert_count >= (len(results) / 2.0)
     use_filmstrip = mode != "single"
 
     if use_filmstrip:
-        sub_w, sub_h = (160, 284) if is_vertical else (240, 135)
+        sub_w, sub_h = (160, 284) if is_vertical else (240, 136)
         header_h = 28
         tile_w = sub_w * 3 + 4
         tile_h = sub_h + header_h
@@ -446,8 +849,10 @@ def generate_contact_sheets(
             tmp_jpg = out_dir / f"_tile_{i:03d}.jpg"
             img = grab_frame(r.filepath, r.is_hdr, mid, tmp_jpg)
             cv2.rectangle(img, (0, 0), (tile_w, 28), (0, 0, 0), -1)
-            label = f"#{i:02d} {r.filename[:12]} {seg.start:.1f}-{seg.end:.1f}s ({seg.composite_score:.0f})"
-            font_scale = 0.36 if is_vertical else 0.42
+            badge = LANE_BADGE_MAP.get(seg.lane, "")
+            prefix = f"#{i:02d}[{badge}] " if badge else f"#{i:02d} "
+            label = f"{prefix}{r.filename[:10]} {seg.start:.1f}-{seg.end:.1f}s ({seg.composite_score:.0f})"
+            font_scale = 0.34 if is_vertical else 0.40
             cv2.putText(img, label, (4, 19), cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), 1, cv2.LINE_AA)
             return i, img
 
@@ -472,11 +877,7 @@ def generate_contact_sheets(
         strip = np.hstack([sub_imgs[0], sep, sub_imgs[1], sep, sub_imgs[2]])
         header = np.full((header_h, tile_w, 3), 16, dtype=np.uint8)
         cv2.line(header, (0, header_h - 1), (tile_w, header_h - 1), (65, 75, 90), 1)
-        label = (
-            f"#{i:02d} {r.filename[:16]}  {seg.start:.1f}-{seg.end:.1f}s ({seg.duration:.1f}s) | "
-            f"Stab:{seg.stability_score:.0f} Vis:{seg.visual_score:.0f} Score:{seg.composite_score:.1f}"
-        )
-        font_scale = 0.36 if is_vertical else 0.43
+        label, font_scale = format_filmstrip_header_label(i, r.filename, seg, is_vertical)
         cv2.putText(header, label, (6, 19), cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), 1, cv2.LINE_AA)
         card = np.vstack([header, strip])
         cv2.rectangle(card, (0, 0), (tile_w - 1, tile_h - 1), (45, 50, 60), 1)
@@ -487,22 +888,26 @@ def generate_contact_sheets(
         for i, img in ex.map(grab_tile, items):
             tiles_map[i] = img
 
-    tiles = [tiles_map[i] for i in range(1, len(items) + 1)]
-    sheet_paths = []
+    ordered_ids = [cid for cid, _, _ in items]
+    tiles = [tiles_map[cid] for cid in ordered_ids]
+    sheet_manifest: List[dict] = []
     for s_idx in range(0, len(tiles), per_sheet):
         sub = tiles[s_idx:s_idx + per_sheet]
+        sub_ids = ordered_ids[s_idx:s_idx + per_sheet]
         rows = []
         for r_idx in range(0, len(sub), cols):
             row = sub[r_idx:r_idx + cols]
             while len(row) < cols:
                 row.append(np.zeros_like(sub[0]))
             rows.append(np.hstack(row))
-        sp = out_dir / f"contact_sheet_{s_idx // per_sheet + 1:02d}.jpg"
+        sheet_name = f"contact_sheet_{s_idx // per_sheet + 1:02d}.jpg"
+        sp = out_dir / sheet_name
         cv2.imwrite(str(sp), np.vstack(rows))
-        sheet_paths.append(sp)
+        sheet_manifest.append({"sheet_file": sheet_name, "candidate_ids": sub_ids})
     orient_label = "9:16 直式" if is_vertical else "16:9 橫式"
     mode_label = "首/中/尾三聯格 (Filmstrip)" if use_filmstrip else "單張中間幀 (Single)"
-    print(f"已產出 {len(sheet_paths)} 張 {orient_label}【{mode_label}】縮圖聯絡表（每格 {tile_w}x{tile_h}）於：{out_dir}")
+    print(f"已產出 {len(sheet_manifest)} 張 {orient_label}【{mode_label}】縮圖聯絡表（每格 {tile_w}x{tile_h}）於：{out_dir}")
+    return sheet_manifest
 
 
 def run_phase1(
@@ -513,6 +918,7 @@ def run_phase1(
     contact_sheet_dir: Optional[Path] = None,
     window_sec: float = WINDOW_SEC,
     contact_mode: str = "filmstrip",
+    recall_pool: bool = False,
 ):
     if not source_dir.exists():
         print(f"[錯誤] 找不到素材資料夾：{source_dir}", file=sys.stderr)
@@ -526,11 +932,12 @@ def run_phase1(
         print(f"[錯誤] 資料夾內找不到 .mp4 或 .mov 檔案：{source_dir}", file=sys.stderr)
         sys.exit(1)
 
-    print(f"找到 {len(video_files)} 支影片，開始進行 480p 降採樣與雙指標智慧高光分析（視窗 {window_sec:.1f}s，Apple Silicon 硬體加速解碼）...")
+    mode_desc = "多路高召回分析 (--recall-pool)" if recall_pool else "雙指標智慧高光分析"
+    print(f"找到 {len(video_files)} 支影片，開始進行 480p 降採樣與{mode_desc}（視窗 {window_sec:.1f}s，Apple Silicon 硬體加速解碼）...")
 
     results: List[VideoAnalysis] = []
     max_workers = min(4, os.cpu_count() or 4)
-    tasks = [(vf, tz_offset, multi_pool, window_sec) for vf in video_files]
+    tasks = [(vf, tz_offset, multi_pool, window_sec, recall_pool) for vf in video_files]
     with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as executor:
         future_map = {executor.submit(analyze_single_video, t): t[0] for t in tasks}
         done_count = 0
@@ -543,6 +950,13 @@ def run_phase1(
 
     results.sort(key=lambda r: (r.creation_epoch, r.filename))
 
+    # 為所有入選片段編定全域確定性 candidate_id (1..N)
+    cid = 0
+    for r in results:
+        for seg in r.segments:
+            cid += 1
+            seg.candidate_id = cid
+
     all_segments = [(r, seg) for r in results for seg in r.segments]
     total_clips = len(all_segments)
     raw_sum = sum(seg.duration for _, seg in all_segments)
@@ -552,53 +966,56 @@ def run_phase1(
     fps_30_count = len(results) - fps_60_count
     target_fps = 60 if fps_60_count >= fps_30_count else 30
 
+    contact_sheets_manifest: List[dict] = []
+    if contact_sheet_dir is not None:
+        contact_sheets_manifest = generate_contact_sheets(results, contact_sheet_dir, mode=contact_mode)
+
     payload = {
         "source_dir": str(source_dir),
         "target_fps": target_fps,
         "xfade_duration": XFADE_DURATION,
+        "recall_pool": recall_pool,
         "estimated_final_duration": round(final_est, 2),
         "total_source_videos": len(results),
         "total_selected_segments": total_clips,
+        "contact_sheets": contact_sheets_manifest,
         "videos": [asdict(r) for r in results],
     }
+    json_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print("\n" + "=" * 138)
+    print("\n" + "=" * 144)
     print(f"  階段一智慧高光分析確認清單（依 UTC creation_time 排序，顯示時區 UTC+{tz_offset}）")
-    print("=" * 138)
+    print("=" * 144)
     header = (
-        f"{'#':>2} | {'檔名':<28} | {'拍攝時間':<19} | {'原長':>6} | "
-        f"{'解析度/FPS':<15} | {'色彩空間':<18} | {'精華起訖時間':<17} | {'穩定':>5} | {'清/彩':>5} | {'綜合':>5}"
+        f"{'#':>2} | {'通道':<4} | {'檔名':<26} | {'拍攝時間':<19} | {'原長':>6} | "
+        f"{'解析度/FPS':<14} | {'色彩空間':<17} | {'精華起訖時間':<17} | {'穩定':>5} | {'清/彩':>5} | {'綜合':>5}"
     )
     print(header)
-    print("-" * 138)
+    print("-" * 144)
 
-    idx = 0
     for r in results:
         res_fps = f"{r.width}x{r.height}@{int(round(r.fps))}"
         for seg_i, seg in enumerate(r.segments):
-            idx += 1
             time_range = f"{fmt_time(seg.start)} - {fmt_time(seg.end)}"
             fname_disp = r.filename if seg_i == 0 else f"  ↳ (第{seg_i+1}段)"
             ct_disp = r.creation_time_iso if seg_i == 0 else ""
             dur_disp = f"{r.duration:5.1f}s" if seg_i == 0 else ""
             rf_disp = res_fps if seg_i == 0 else ""
             cs_disp = r.hdr_label if seg_i == 0 else ""
+            lane_disp = LANE_BADGE_MAP.get(seg.lane, "DEF")
             print(
-                f"{idx:>2} | {fname_disp:<28} | {ct_disp:<19} | {dur_disp:>6} | "
-                f"{rf_disp:<15} | {cs_disp:<18} | {time_range:<17} | "
+                f"{seg.candidate_id:>2} | {lane_disp:<4} | {fname_disp:<26} | {ct_disp:<19} | {dur_disp:>6} | "
+                f"{rf_disp:<14} | {cs_disp:<17} | {time_range:<17} | "
                 f"{seg.stability_score:5.1f} | {seg.visual_score:5.1f} | {seg.composite_score:5.1f}"
             )
 
-    print("-" * 138)
+    print("-" * 144)
     print(f"原始素材數：{len(results)} 支（60fps: {fps_60_count} 支, 30fps: {fps_30_count} 支 -> 建議統一輸出幀率：{target_fps}fps）")
     print(f"選中精華片段數：{total_clips} 段（原始總長 {raw_sum:.1f} 秒，扣除 {max(0, total_clips - 1)} 次 {XFADE_DURATION} 秒轉場重疊）")
     print(f"預計最終成片長度：{fmt_time(final_est)}（約 {final_est:.1f} 秒）")
     print(f"分析結果已儲存至：{json_path}")
-    print("=" * 138)
-
-    if contact_sheet_dir is not None:
-        generate_contact_sheets(results, contact_sheet_dir, mode=contact_mode)
+    print("=" * 144)
 
 
 def create_cinematic_title_png(out_png: Path, line1: str, line2: str, width: int = 3840, height: int = 2160):
@@ -832,7 +1249,7 @@ def main():
     parser = argparse.ArgumentParser(description="通用兩階段旅遊影片智慧挑片與自動剪輯工具")
     parser.add_argument("--phase", type=int, choices=[1, 2], required=True, help="執行階段 (1: 智慧分析, 2: 剪輯輸出)")
     parser.add_argument("--source", type=Path, help="原始素材資料夾 (--phase 1 必填)")
-    parser.add_argument("--json", type=Path, default=Path("phase1_analysis.json"), help="階段一分析結果 JSON 路徑")
+    parser.add_argument("--json", type=Path, default=Path("tmp/phase1_analysis.json"), help="階段一分析結果 JSON 路徑（預設 tmp/phase1_analysis.json）")
     parser.add_argument("--output", type=Path, default=Path.home() / "Movies" / "highlight_output_4K.mp4", help="階段二最終輸出檔案路徑 (預設 ~/Movies/highlight_output_4K.mp4)")
     parser.add_argument("--output-dir", type=Path, default=None, help="指定輸出資料夾 (預設 ~/Movies/)，會覆寫 --output 的目錄")
     parser.add_argument("--music-dir", type=Path, default=Path.home() / "Music" / "audiojungle", help="配樂素材根目錄 (預設 ~/Music/audiojungle)")
@@ -840,10 +1257,19 @@ def main():
     parser.add_argument("--no-music", action="store_true", help="強制不使用背景音樂，100%% 保留原始環境音")
     parser.add_argument("--tz-offset", type=int, default=9, help="顯示拍攝時間之時區偏移 (預設 UTC+9 日本時間)")
     parser.add_argument("--multi-pool", action="store_true", help="針對長片挖掘多段候選高光")
-    parser.add_argument("--window-sec", type=float, default=WINDOW_SEC, help="階段一高光挑片視窗秒數（預設 3.5s，Reels 建議 2.5s）")
+    parser.add_argument("--recall-pool", action="store_true", help="啟用多路高召回初篩（分離邊框手震與中央局部動作、去低飽和偏見、含現場音峰值）")
+    parser.add_argument("--theme", type=str, default=None, help="指定一兩句影片主題描述：自動開啟 --recall-pool 並於階段一完成後呼叫 Gemini VLM 產出槽位策展初稿")
+    parser.add_argument("--theme-id", type=str, default=None, help="搭配 --theme 使用之主題識別碼（預設自動由資料夾名正規化）")
+    parser.add_argument("--target-duration", type=float, default=None, help="搭配 --theme 使用之目標軟片長秒數（預設橫式 70s、直式 32s）")
+    parser.add_argument("--vlm-model", type=str, default="gemini-2.5-flash", help="搭配 --theme 使用之 Gemini 模型名稱（預設 gemini-2.5-flash）")
+    parser.add_argument("--allow-vlm-reorder", action="store_true", help="搭配 --theme 時允許同槽位內依 VLM 順序重排")
+    parser.add_argument("--out-json", type=Path, default=None, help="搭配 --theme 時之策展紀錄 JSON 輸出路徑")
+    parser.add_argument("--out-project", type=Path, default=None, help="搭配 --theme 時之草稿專案檔輸出路徑（預設 projects/<theme_id>_draft.py）")
+    parser.add_argument("--overwrite", action="store_true", help="搭配 --theme 與 --out-project 時允許覆寫非 _draft.py 之既有檔案")
+    parser.add_argument("--window-sec", type=float, default=None, help="階段一高光挑片視窗秒數（預設橫式 3.5s，--format reel 預設 2.5s）")
     parser.add_argument("--contact-sheet", type=Path, default=None, help="自動輸出縮圖聯絡表至指定資料夾供視覺排雷（自動偵測橫／直向）")
     parser.add_argument("--contact-mode", choices=["filmstrip", "single"], default="filmstrip", help="縮圖聯絡表模式：filmstrip 為首/中/尾三聯格膠卷（預設），single 為單張中間幀")
-    parser.add_argument("--format", choices=["landscape", "reel"], default="landscape", help="階段二輸出畫幅（landscape: 16:9 3840x2160, reel: 9:16 2160x3840）")
+    parser.add_argument("--format", choices=["auto", "landscape", "reel"], default="auto", help="畫幅模式（auto: 自動依素材判定, landscape: 16:9 3840x2160, reel: 9:16 2160x3840）")
     parser.add_argument("--cinematic", action="store_true", help="啟用電影感版本 (電影調色 + 底片顆粒 + 片頭標題；橫式含 2.39:1 遮幅，直式全滿版)")
     parser.add_argument("--title-main", type=str, default="", help="電影版片頭主標題")
     parser.add_argument("--title-sub", type=str, default="", help="電影版片頭副標題")
@@ -852,15 +1278,56 @@ def main():
     if args.phase == 1:
         if not args.source:
             parser.error("--phase 1 必須指定 --source <素材資料夾路徑>")
+
+        use_theme = bool(args.theme and args.theme.strip())
+        if use_theme and not (os.environ.get("GEMINI_API_KEY") or "").strip():
+            print(
+                "[錯誤] 已指定 --theme，但未設定環境變數 GEMINI_API_KEY。"
+                "請先執行 `export GEMINI_API_KEY=...`，或改用 `--recall-pool` 僅執行本地離線高召回初篩。",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+        eff_recall = args.recall_pool or use_theme
+        eff_window = args.window_sec if args.window_sec is not None else (2.5 if args.format == "reel" else WINDOW_SEC)
+        source_dir = args.source.expanduser()
+        json_path = args.json.expanduser()
+        cs_dir = args.contact_sheet.expanduser() if args.contact_sheet else None
+
+        if use_theme:
+            import theme_slot_curator as curator
+
+            safe_id = curator.sanitize_theme_id(args.theme_id or source_dir.name or args.theme)
+            if cs_dir is None:
+                cs_dir = Path(f"tmp/contact_sheets_{safe_id}")
+            if args.out_project is not None:
+                curator.guard_output_project_path(args.out_project.expanduser(), overwrite=args.overwrite)
+
         run_phase1(
-            args.source.expanduser(),
-            args.json.expanduser(),
+            source_dir,
+            json_path,
             args.tz_offset,
             args.multi_pool,
-            args.contact_sheet,
-            window_sec=args.window_sec,
+            cs_dir,
+            window_sec=eff_window,
             contact_mode=args.contact_mode,
+            recall_pool=eff_recall,
         )
+
+        if use_theme:
+            curator.run_curation_pipeline(
+                json_path=json_path,
+                contact_sheet_dir=cs_dir,
+                theme=args.theme.strip(),
+                theme_id=args.theme_id,
+                format_mode=args.format,
+                target_duration=args.target_duration,
+                vlm_model=args.vlm_model,
+                allow_vlm_reorder=args.allow_vlm_reorder,
+                out_json=args.out_json.expanduser() if args.out_json else None,
+                out_project=args.out_project.expanduser() if args.out_project else None,
+                overwrite=args.overwrite,
+            )
     elif args.phase == 2:
         out_path = args.output.expanduser()
         if args.output_dir is not None:
@@ -871,7 +1338,8 @@ def main():
             if not cand.is_absolute():
                 cand = args.music_dir.expanduser() / cand
             music_track = cand
-        run_phase2(args.json.expanduser(), out_path, args.cinematic, args.title_main, args.title_sub, music_track=music_track, format_mode=args.format)
+        phase2_format = "landscape" if args.format == "auto" else args.format
+        run_phase2(args.json.expanduser(), out_path, args.cinematic, args.title_main, args.title_sub, music_track=music_track, format_mode=phase2_format)
 
 
 if __name__ == "__main__":

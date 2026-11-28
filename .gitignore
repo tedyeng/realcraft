@@ -5,10 +5,13 @@ __pycache__/
 *$py.class
 
 # Intermediate video clip cache & temporary outputs
+tmp/
 .clip_cache/
 contact_sheets*/
 analysis_*.json
 multi_pool_*.json
+recall_*.json
+curated_*.json
 phase1_analysis.json
 *.mp4
 *.mov
