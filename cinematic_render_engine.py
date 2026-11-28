@@ -12,6 +12,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -1132,7 +1133,7 @@ def render_edition(
 
         raw_out = work_dir / f"raw_{ed_key}.mp4"
         v_codec_args = (
-            ["-c:v", "h264_videotoolbox", "-b:v", "12M", "-profile:v", "high"]
+            ["-c:v", "h264_videotoolbox", "-b:v", "5M", "-profile:v", "high"]
             if preview
             else ["-c:v", "hevc_videotoolbox", "-b:v", "45M", "-tag:v", "hvc1"]
         )
@@ -1223,7 +1224,7 @@ def render_edition(
 
         if preview:
             print(f"[完成] ⚡ 快速預覽版已輸出：{out_main}", flush=True)
-            return
+            return out_main
 
         print(f"[完成] 4K 旗艦版已輸出：{out_main}", flush=True)
 
@@ -1243,6 +1244,7 @@ def render_edition(
             "-movflags", "+faststart", str(out_share),
         ], check=True)
         print(f"[完成] {share_label}已輸出：{out_share}", flush=True)
+        return out_share
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
         if not keep_cache and cache_dir.exists():
@@ -1404,12 +1406,19 @@ def run_theme_cli(project: ThemeProject):
     parser.add_argument("--music-dir", type=str, default=None, help=f"自訂配樂庫資料夾路徑，若傳入 'none' 則不使用背景音樂 (預設：{project.music_dir})")
     parser.add_argument("--no-music", action="store_true", help="不使用背景音樂，100%% 保留原始影片環境音")
     parser.add_argument("--preview", "--draft", dest="preview", action="store_true", help="⚡ 快速預覽模式（以 720p 30fps 免底片顆粒極速算圖，供對拍與字幕確認）")
+    parser.add_argument("--preflight", action="store_true", help="🔍 算圖前快速預檢（檢查頭尾拉焦失焦、人聲電平與斷句、跨場疊影與配樂風格衝突，不執行算圖）")
+    parser.add_argument("--review", action="store_true", help="🎬 算圖後自動呼叫 Gemini 多模態審片並執行本地抽幀／音訊防幻覺核實（建議搭配 --preview）")
     parser.add_argument("--detect-beats", action="store_true", help="🎵 自動分析並列出指定版本配樂的顯著鼓點與重拍秒數（供 beat_anchor 設定）")
     parser.add_argument("--sync-doc", action="store_true", help="📝 算圖完成後自動將精準分鏡時間軸與 YouTube Chapters 寫入 docs/themes/<id>_timeline.md")
     parser.add_argument("--thumbnails", action="store_true", help="產出該主題縮圖（橫式 1920x1080 YouTube 縮圖／直式 1080x1920 Reels 封面）")
     parser.add_argument("--only-thumbnails", action="store_true", help="僅產出縮圖／封面，不進行影片算圖")
     parser.add_argument("--clean-cache", action="store_true", help="算圖完成後清除中繼片段快取")
     args = parser.parse_args()
+
+    if args.review:
+        from theme_slot_curator import resolve_gemini_api_key
+        if not resolve_gemini_api_key():
+            raise SystemExit("[錯誤] 啟用 `--review` 需要在專案 `.env` 或環境變數設定有效的 `GEMINI_API_KEY`。")
 
     if args.output_dir is not None:
         project.output_dir = args.output_dir.expanduser()
@@ -1422,6 +1431,12 @@ def run_theme_cli(project: ThemeProject):
 
     keys = list(project.editions.keys()) if args.edition == "all" else [args.edition]
 
+    if args.preflight:
+        from music_catalog import preflight_check_edition
+        for k in keys:
+            preflight_check_edition(project, k)
+        return
+
     if args.detect_beats:
         for k in keys:
             detect_bgm_beats(project, k)
@@ -1433,7 +1448,18 @@ def run_theme_cli(project: ThemeProject):
 
     for i, k in enumerate(keys):
         keep = True if (i < len(keys) - 1 or not args.clean_cache) else False
-        render_edition(project, k, keep_cache=keep, preview=args.preview, sync_doc=args.sync_doc)
+        eff_sync_doc = bool(args.sync_doc or args.review)
+        rendered_path = render_edition(project, k, keep_cache=keep, preview=args.preview, sync_doc=eff_sync_doc)
+        if args.review and rendered_path is not None:
+            from video_critic import review_rendered_video
+            timeline_md = Path(__file__).resolve().parent / "docs" / "themes" / f"{project.theme_id}_timeline.md"
+            review_rendered_video(
+                video_path=rendered_path,
+                title=project.title_main,
+                format_mode=project.format_mode,
+                timeline_md_path=timeline_md if timeline_md.exists() else None,
+                project=project,
+            )
 
     if args.thumbnails:
         render_thumbnails(project)

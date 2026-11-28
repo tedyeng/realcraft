@@ -5,6 +5,30 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.2.0] - 2026-11-28
+
+### Added
+- **Acoustic Music Catalog & Mood Matcher (`music_catalog.py`)**:
+  - Added 8kHz mono fast acoustic profiler measuring `mean_db`, `sub_bass_ratio`, `percussive_flux`, `second_half_surge_db` (catches tracks with calm intros that turn into EDM/heavy beats in the second half), `has_natural_tail`, `natural_end_sec`, `estimated_bpm`, and deterministic mood classification (`poetic_calm`, `acoustic_folk`, `epic_cinematic`, `energetic_beat`).
+  - Added `--query-mood`, `--target-duration`, and `--exclude` ranking that prioritizes tracks whose natural resolving chord aligns with the target edit length.
+- **Pre-Render Preflight Quality Gate (`--preflight`)**:
+  - Added `preflight_check_edition()` in `music_catalog.py` and `--preflight` CLI flag in `cinematic_render_engine.py` to detect head/tail focus hunting (`4x4` top-quartile Laplacian ratio), low dialogue levels, mid-sentence speech cuts, cross-topic face-over-scenery `fade` ghosting, uniform slideshow cadence, and BGM mood/surge mismatches before running expensive 4K renders.
+- **Multimodal Video Critic with Anti-Hallucination Verification (`video_critic.py` & `--review`)**:
+  - Added zero-dependency Gemini Files API client (`urllib.request` with `x-goog-api-key` header) supporting resumable upload, `ACTIVE` state polling, structured JSON director review across 6 audiovisual dimensions, and guaranteed `finally` cloud file deletion.
+  - Added `verify_critic_issues()` local deterministic verification pass that checks configured `caption_y_ratio` / `bar_h` safe zones against spatial hallucinations, scans `0.35s` sharpness windows around reported blur timestamps, and measures `0.2s` dB curves around reported audio cuts, writing `tmp/review_<stem>.json` and `tmp/review_<stem>.md`.
+  - Added `--review` flag to `cinematic_render_engine.py` (`Preview -> Dual Critic & Verify -> 4K` workflow).
+- **Zero-Dependency `.env` Config & Multi-Model Fallback**:
+  - Added `.env.example` template, `.gitignore` secret protection for `.env*`, and `resolve_gemini_api_key()` auto-loader across all CLI entrypoints.
+  - Upgraded default VLM model to evergreen `gemini-flash-latest` with automatic 404/429/503 fallback across `FALLBACK_VLM_MODELS` (`gemini-flash-lite-latest`, `gemini-pro-latest`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.5-flash`).
+
+### Changed
+- **Compact `5Mbps` Fast Preview Encoding**:
+  - Lowered `--preview` H.264 bitrate from `12M` to `5M` in `cinematic_render_engine.py`, reducing preview file sizes by ~60% (~20–35 MB) for faster cloud review uploads while preserving visual and text clarity.
+- **Cleaner Cross-Topic Transitions in `theme_slot_curator.py`**:
+  - Default `slot_transition` is now `"none"` (clean hard cut across slots unless `"fade"` or `"fadeblack"` is explicitly specified), and transitions into or out of `[ACT]` / `[AUD]` clips automatically hard-cut to prevent semi-transparent subject ghosting over scenery.
+
+---
+
 ## [2.1.0] - 2026-11-28
 
 ### Added

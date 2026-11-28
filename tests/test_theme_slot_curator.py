@@ -276,6 +276,7 @@ class TestGeminiClientAndBatching(unittest.TestCase):
 
         env = dict(os.environ)
         env.pop("GEMINI_API_KEY", None)
+        env["REELCRAFT_ENV_FILE"] = "/nonexistent_dir_should_not_exist/.env"
         res = subprocess.run(
             [
                 sys.executable, "auto_highlight_edit.py",

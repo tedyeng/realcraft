@@ -75,3 +75,17 @@
 - **雙規格同步交付**：
   1. **4K 旗艦版**：`3840×2160 @ 60fps`、`hevc_videotoolbox -b:v 45M -tag:v hvc1 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709`、`AAC 320kbps 48kHz`、`-movflags +faststart`。
   2. **720p 分享／預覽版**：由 4K 成片透過 `-hwaccel videotoolbox` 硬體解碼與 `scale=1280:720:flags=lanczos` 搭配 `h264_videotoolbox -b:v 6M -profile:v high`、`AAC 192kbps` 轉出，約 8～15 秒即可完成，方便 LINE／手機隨時傳送預覽。
+
+---
+
+## 五、v2.2 實戰精修規範（轉場防疊影、人聲對白混音、雙機位中性銜接与尾音對齊）
+
+1. **密集枝幹與跨特寫一律硬切（`trans="none"`）**：
+   - 在櫻花林、樹林等線條極度密集的畫面間，或「人臉／美食特寫 ↔ 風景遠景」切換處，使用 `fade` 會產生半透明枝幹混濁感或人臉浮在風景上的殘影；此類鏡頭一律採用乾淨硬切，`fade` 僅保留給開闊水面／同空間平移或片尾收束。
+2. **現場講話原音補強與配樂深度閃避（Reels / Vlog 對話必備）**：
+   - iPhone 戶外／室內現場講話平均電平約 `-28～-32 dB`，遠低於商業配樂（`-10～-13 dB`）。需保留講話原音的分鏡應先以 `volumedetect` 量測並設定 `ambient=2.1～3.0`，搭配 `EditionSpec(bgm_duck_ratio=0.18)` 讓說話期間配樂自動退居背景，並務必將切出點收在完整句尾或笑聲尾巴避免「斷句」。
+3. **雙機位（DJI 超廣角 vs. iPhone HLG HDR）中性黑階銜接**：
+   - 為消除 iPhone 長焦／HDR 轉 SDR 後偶發的暗部偏灰霧感，同時避免過度加暖導致草皮綠意色偏，建議套用中性微調：
+     `TELE_GRADE = "eq=contrast=1.04:brightness=-0.01:saturation=1.03"`
+4. **成片片長對齊配樂自然收尾和弦（`natural_end_sec`）**：
+   - 透過 `music_catalog.py` 查詢具備自然收束尾音（`has_natural_tail=True`）的曲目，將成片總長控制在 `natural_end_sec` 前後 `±1.0s`，讓片尾落款淡出時剛好落在鋼琴或吉他的最後一個延長和弦上，取代生硬的高潮強行淡出。

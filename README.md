@@ -1,14 +1,16 @@
-# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.1.0）
+# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.2.0）
 
-**ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、電影感調色包裝與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
+**ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、配樂聲學體檢、Gemini 多模態成片審片與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
 
-> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.1.0`）。
+> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.2.0`）。
 
 核心引擎與具體影片主題完全解耦：
 - **通用核心引擎**：
   - `auto_highlight_edit.py`（階段一多路高召回分析 `--recall-pool`、橫／直向 HDR 三聯格聯絡表與一鍵 `--theme` 策展入口）
   - `theme_slot_curator.py`（階段 1B Gemini Vision 看菜開槽位策展與安全護欄 `_draft.py` 生成器）
+  - `music_catalog.py`（配樂曲庫聲學體檢、後半段 EDM 暴衝排雷、自然尾音和弦匹配與 `--preflight` 算圖前預檢）
   - `cinematic_render_engine.py`（階段二橫式 4K/720p 與直式 4K/1080p Reels 算圖及封面／YouTube 縮圖引擎）
+  - `video_critic.py`（階段三 `--review` Gemini Files API 多模態看片聽音審片與本地抽幀／音訊防幻覺核實）
   - `gpx_map_outro.py`（GPX 軌跡動態地圖片尾生成器）
 - **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>_timeline.md` 時間軸紀錄檔。
 
@@ -62,9 +64,12 @@
 reelcraft/
 ├── README.md                          # 專案總覽與快速導覽（本檔案）
 ├── CHANGELOG.md                       # 版本變更紀錄 (Semantic Versioning)
+├── .env.example                       # 金鑰設定檔範本（複製為 .env 填入 GEMINI_API_KEY，.env 已設 gitignore）
 ├── auto_highlight_edit.py             # 通用階段一多路高召回挑片、縮圖聯絡表生成與快速剪輯工具
 ├── theme_slot_curator.py              # 階段 1B：Gemini Vision 看菜開槽位策展與 _draft.py 生成器
+├── music_catalog.py                   # 配樂曲庫聲學體檢、自然尾音推薦與 --preflight 算圖前分鏡預檢
 ├── cinematic_render_engine.py         # 通用階段二多版本電影感算圖與 YouTube 縮圖 / Reels 封面引擎
+├── video_critic.py                    # 階段三：Gemini 成片多模態自動審片與本地抽幀防幻覺核實 (--review)
 ├── gpx_map_outro.py                   # GPX 運動軌跡動態地圖片尾生成器
 ├── tests/                             # Python unittest 自動化測試套件
 ├── tmp/                               # 中繼分析 JSON 與聯絡表輸出目錄（已加入 .gitignore）
@@ -85,9 +90,25 @@ reelcraft/
 
 ---
 
+## 🔄 v2.2 五階段雙重自審閉環工作流（Preview → Dual Review → Single 4K Render）
+
+將 `GEMINI_API_KEY` 填入專案根目錄 `.env`（可複製自 `.env.example`，已被 `.gitignore` 保護不會進入版控）後，所有問題皆在輕量預覽階段攔截修正，**4K 旗艦版只需算圖一次**：
+
+1. **階段 1 — 多路高召回挑片 ＋ 三聯格視覺排雷**：`auto_highlight_edit.py --recall-pool` 掃描穩定度、局部動作與聲響；檢視聯絡表剔除舉手機／單眼鏡筒穿幫、工程車與售票亭雜景。
+2. **階段 2 — 聲學曲庫配樂匹配 ＋ 分鏡編排**：`music_catalog.py` 分析 BPM、低頻鼓點、後半段有無 EDM 暴衝與自然收尾和弦秒數（`natural_end_sec`），讓成片總長精準收在柔和尾音和弦。
+3. **階段 3 — `--preflight` 秒級預檢（約 2 秒）**：自動抽檢每鏡頭尾拉焦失焦、說話電平不足與句尾斷句風險、跨場人臉疊影。
+4. **階段 4 — `--preview --review` 雙重自我審查（約 20～60 秒）**：
+   - **雲端 Gemini API 連續影音審片（`video_critic.py`）**：將 `5Mbps` 輕量預覽片暫存上傳（審畢於 `finally` 自動刪除雲端檔），完整聆聽配樂情緒、語意斷句並捕捉中間秒數的動態穿幫；
+   - **本地防幻覺核實 ＋ Agent 全鏡首/中/尾（IN/MID/OUT）複核**：自動驗證固定字卡安全區座標（過濾模型空間幻覺）、量測失焦與尾音分貝曲線，並檢視全片每鏡首中尾畫面微調切點。
+5. **階段 5 — 一次定稿輸出 4K 旗艦版 ＋ 分享版 ＋ 封面縮圖**：產出 4K 60fps 母帶、720p/1080p 分享版、YouTube/Reels 縮圖與精準章節時間軸。
+
+---
+
 ## 🚀 通用執行指令參考
 
 ```bash
+# 步驟 0（首次設定）：複製 .env.example 為 .env 並填入 GEMINI_API_KEY（之後所有指令自動讀取，免手動帶環境變數）
+cp .env.example .env && chmod 600 .env
 # 步驟 1：針對新旅程素材執行階段一智慧挑片，預設產出「首/中/尾三聯格膠卷 (filmstrip)」縮圖聯絡表供視覺排雷
 .venv/bin/python auto_highlight_edit.py --phase 1 \
   --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
@@ -122,11 +143,17 @@ GEMINI_API_KEY="..." .venv/bin/python theme_slot_curator.py \
   --multi-pool --json "./tmp/multi_pool_trip.json" \
   --contact-sheet "./tmp/contact_sheets_multi"
 
-# 步驟 2（v2.0 新增）：自動分析配樂顯著鼓點與重拍秒數（供 clip(..., beat_anchor=秒數) 自動對拍使用）
+# 步驟 2（v2.2 新增）：掃描配樂庫並依曲風氛圍與目標秒數挑選具有自然收尾和弦的配樂
+.venv/bin/python music_catalog.py --query-mood poetic_calm --target-duration 60
+
+# 步驟 2B（v2.0 新增）：自動分析配樂顯著鼓點與重拍秒數（供 clip(..., beat_anchor=秒數) 自動對拍使用）
 .venv/bin/python projects/<theme_id>.py --detect-beats
 
-# 步驟 3（v2.0 新增）：微調分鏡與對拍時，使用 --preview (720p 30fps 免顆粒) 極速預覽
-.venv/bin/python projects/<theme_id>.py --edition short --preview
+# 步驟 3（v2.2 新增）：算圖前 2 秒預檢（檢查頭尾拉焦失焦、人聲電平與斷句、跨場人臉疊影、配樂衝突）
+.venv/bin/python projects/<theme_id>.py --preflight
+
+# 步驟 3B（v2.2 閉環工作流）：10~15 秒產出 5Mbps 輕量預覽片並自動讀取 .env 交由 Gemini 多模態審片＋本地抽幀核實（確認無誤再算 4K）
+.venv/bin/python projects/<theme_id>.py --edition short --preview --review
 
 # 步驟 4：正式算圖指定版本 (4K + 720p/1080p)，並加上 --sync-doc 自動輸出精準 YouTube Chapters 時間軸文件
 .venv/bin/python projects/<theme_id>.py --edition short --thumbnails --sync-doc

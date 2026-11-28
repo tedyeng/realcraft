@@ -29,11 +29,71 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from PIL import Image
 
-DEFAULT_VLM_MODEL = "gemini-2.5-flash"
+DEFAULT_VLM_MODEL = "gemini-flash-latest"
+FALLBACK_VLM_MODELS = (
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-pro-latest",
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+)
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 MAX_SHEETS_PER_BATCH = 4
 MAX_IMAGE_SIDE_PX = 2048
 JPEG_QUALITY = 82
+PLACEHOLDER_KEYS = {"your_gemini_api_key_here", "your_api_key_here", "changeme", "todo", "xxx"}
+
+
+def parse_dotenv_file(dotenv_path: Path) -> Dict[str, str]:
+    """零依賴解析專案 `.env` 設定檔（支援註解 `#`、`export KEY=VAL` 與單雙引號）。"""
+    values: Dict[str, str] = {}
+    if not dotenv_path.exists() or not dotenv_path.is_file():
+        return values
+    for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        if "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        key = k.strip()
+        val = v.strip()
+        if (val.startswith('"') and '"' in val[1:]):
+            val = val[1: val.index('"', 1)].strip()
+        elif (val.startswith("'") and "'" in val[1:]):
+            val = val[1: val.index("'", 1)].strip()
+        elif " #" in val:
+            val = val.split(" #", 1)[0].strip()
+        if key:
+            values[key] = val
+    return values
+
+
+def resolve_gemini_api_key(explicit_key: Optional[str] = None, dotenv_path: Optional[Path] = None) -> str:
+    """依序從明確參數 -> 環境變數 GEMINI_API_KEY -> 專案根目錄 `.env` 讀取有效金鑰（自動略過範例預設字串）。"""
+    for candidate in (explicit_key, os.environ.get("GEMINI_API_KEY")):
+        if candidate:
+            cleaned = candidate.strip()
+            if cleaned and cleaned.lower() not in PLACEHOLDER_KEYS:
+                return cleaned
+
+    env_override = os.environ.get("REELCRAFT_ENV_FILE")
+    if dotenv_path is not None:
+        target_env = dotenv_path
+    elif env_override is not None:
+        target_env = Path(env_override).expanduser() if env_override.strip() else None
+    else:
+        target_env = Path(__file__).resolve().parent / ".env"
+
+    if target_env is not None:
+        file_vals = parse_dotenv_file(target_env)
+        val = (file_vals.get("GEMINI_API_KEY") or "").strip()
+        if val and val.lower() not in PLACEHOLDER_KEYS:
+            return val
+    return ""
 
 LANE_BADGE_MAP = {
     "scenic_stable": "STAB",
@@ -186,9 +246,9 @@ def validate_and_normalize_curation(
                 )
             )
 
-        slot_trans = str(slot.get("slot_transition") or "fade").strip().lower()
-        if slot_trans not in ("fade", "fadeblack"):
-            slot_trans = "fade"
+        slot_trans = str(slot.get("slot_transition") or "none").strip().lower()
+        if slot_trans not in ("none", "fade", "fadeblack"):
+            slot_trans = "none"
 
         normalized_slots.append({
             "slot_id": sanitize_theme_id(str(slot.get("slot_id") or f"slot_{s_idx}"), fallback=f"slot_{s_idx}"),
@@ -213,10 +273,13 @@ def validate_and_normalize_curation(
             elif in_slot_idx == 0:
                 if slot["slot_transition"] == "fadeblack":
                     trans, trans_dur = "fadeblack", 0.8
-                else:
+                elif slot["slot_transition"] == "fade":
                     trans, trans_dur = "fade", None
+                else:
+                    trans, trans_dur = "none", None
             else:
-                if prev_lane == "action_focus" and cand["lane"] == "action_focus":
+                # 跨特寫／人聲互動與風景之間一律硬切，避免人臉浮在樹枝／河面上的半透明殘影
+                if prev_lane in ("action_focus", "audio_moment") or cand["lane"] in ("action_focus", "audio_moment"):
                     trans, trans_dur = "none", None
                 else:
                     trans, trans_dur = "fade", None
@@ -469,8 +532,7 @@ def call_gemini_json(
     max_retries: int = 3,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> dict:
-    """使用標準庫 urllib.request 與 HTTP Header x-goog-api-key 呼叫 Gemini API 並解析 JSON。"""
-    url = f"{GEMINI_API_BASE}/{model}:generateContent"
+    """使用標準庫 urllib.request 與 HTTP Header x-goog-api-key 呼叫 Gemini API 並解析 JSON（含預設模型 404/503 自動備援）。"""
     body = {
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
@@ -484,33 +546,53 @@ def call_gemini_json(
         "x-goog-api-key": api_key,
     }
 
+    model_candidates = [model]
+    if model == DEFAULT_VLM_MODEL:
+        for fb in FALLBACK_VLM_MODELS:
+            if fb not in model_candidates:
+                model_candidates.append(fb)
+
     last_err: Optional[Exception] = None
-    for attempt in range(max_retries):
-        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-                resp_json = json.loads(resp.read().decode("utf-8"))
-            cands = resp_json.get("candidates") or []
-            if not cands:
-                raise RuntimeError(f"Gemini 回傳空候選清單：{resp_json}")
-            text_parts = [
-                p.get("text", "") for p in (cands[0].get("content", {}).get("parts") or [])
-                if isinstance(p, dict) and "text" in p
-            ]
-            raw_text = strip_json_fences("\n".join(text_parts))
-            return json.loads(raw_text)
-        except urllib.error.HTTPError as e:
-            last_err = e
-            if e.code in (429, 500, 502, 503, 504) and attempt < max_retries - 1:
-                sleep_fn(1.5 * (2 ** attempt))
-                continue
-            raise RuntimeError(f"Gemini API HTTP 錯誤 ({e.code})：{e.reason}") from None
-        except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as e:
-            last_err = e
-            if attempt < max_retries - 1:
-                sleep_fn(1.5 * (2 ** attempt))
-                continue
-            raise RuntimeError(f"Gemini API 呼叫或 JSON 解析失敗：{e}") from None
+    for m_idx, cur_model in enumerate(model_candidates):
+        url = f"{GEMINI_API_BASE}/{cur_model}:generateContent"
+        for attempt in range(max_retries):
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                    resp_json = json.loads(resp.read().decode("utf-8"))
+                cands = resp_json.get("candidates") or []
+                if not cands:
+                    raise RuntimeError(f"Gemini 回傳空候選清單：{resp_json}")
+                text_parts = [
+                    p.get("text", "") for p in (cands[0].get("content", {}).get("parts") or [])
+                    if isinstance(p, dict) and "text" in p
+                ]
+                raw_text = strip_json_fences("\n".join(text_parts))
+                return json.loads(raw_text)
+            except urllib.error.HTTPError as e:
+                detail = ""
+                try:
+                    detail = e.read().decode("utf-8", errors="ignore").strip()[:240]
+                except Exception:
+                    pass
+                last_err = RuntimeError(f"Gemini API HTTP 錯誤 ({e.code}, model={cur_model})：{e.reason} {detail}".strip())
+                if e.code == 404 and m_idx < len(model_candidates) - 1:
+                    break  # 立即切換下一個備援模型
+                if e.code in (429, 500, 502, 503, 504):
+                    if attempt < max_retries - 1:
+                        sleep_fn(1.5 * (2 ** attempt))
+                        continue
+                    if m_idx < len(model_candidates) - 1:
+                        break
+                raise last_err from None
+            except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as e:
+                last_err = e
+                if attempt < max_retries - 1:
+                    sleep_fn(1.5 * (2 ** attempt))
+                    continue
+                if m_idx < len(model_candidates) - 1:
+                    break
+                raise RuntimeError(f"Gemini API 呼叫或 JSON 解析失敗：{e}") from None
 
     raise RuntimeError(f"Gemini API 重試失敗：{last_err}")
 
@@ -577,10 +659,10 @@ def curate_slots_with_gemini(
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Tuple[dict, Dict[int, dict]]:
     """執行單批 (<=4 張) 或兩階段 (>4 張) Gemini Vision 槽位策展並回傳正規化結果。"""
-    key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip()
+    key = resolve_gemini_api_key(api_key)
     if not key:
         raise RuntimeError(
-            "找不到環境變數 GEMINI_API_KEY。請先設定 `export GEMINI_API_KEY=...` 後再執行主題策展，"
+            "找不到有效的 GEMINI_API_KEY。請在專案根目錄 `.env` 檔案填入 `GEMINI_API_KEY=\"...\"`（或設定環境變數），"
             "或改用 `--recall-pool` 僅執行本地離線高召回初篩。"
         )
 

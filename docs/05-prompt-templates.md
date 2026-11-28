@@ -4,7 +4,20 @@
 
 ---
 
-## 範本一：新增影片主題並製作「80–95 秒終極電影版（Director's Cut）」
+## 範本零（v2.2 推薦）：一句話全自動「挑片 → 雙重自審精修 → 4K 紀錄片 ＋ Reel」閉環開工
+
+適用情境：已設定好專案 `.env` 的 `GEMINI_API_KEY`，希望 Agent 自動完成橫／直式素材分流、聲學曲庫挑歌（不與前作重複）、聯絡表排雷、`--preflight`、`--preview --review` 雲端與本地雙重自我審查修正，最後一次交付無穿幫的 4K 紀錄片、9:16 Reel、封面縮圖與 YouTube 章節。
+
+```text
+用這個【景點名稱】的素材：'【/Volumes/<ExternalSSD>/Video/<TripFolder>】'
+幫我製作一部旅遊紀錄影片和一部 Reel（若無直式素材則僅做橫式紀錄片），配樂不要跟之前重複。
+```
+
+*(Agent 將自動執行 `travel-video-edit` v2.2 五階段閉環流程：先在 `5Mbps` 預覽版完成 Gemini API 連續影音審片 ＋ 全鏡首/中/尾抽幀複核，修除所有動態穿幫、斷句與疊影後，才輸出最終 4K 成品至 `~/Movies/`。)*
+
+---
+
+## 範本一：新增影片主題並製作「80–95 秒終極電影版（Director's Cut）」（人工確認分鏡模式）
 
 適用情境：剛匯入新旅程素材，想先進行智慧分析、縮圖排雷，建立專屬主題檔 `projects/<theme_name>.py` 與 `docs/themes/<theme_name>.md`，並產出節奏最緊湊的 4K + 720p 終極電影版。
 

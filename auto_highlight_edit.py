@@ -1280,13 +1280,15 @@ def main():
             parser.error("--phase 1 必須指定 --source <素材資料夾路徑>")
 
         use_theme = bool(args.theme and args.theme.strip())
-        if use_theme and not (os.environ.get("GEMINI_API_KEY") or "").strip():
-            print(
-                "[錯誤] 已指定 --theme，但未設定環境變數 GEMINI_API_KEY。"
-                "請先執行 `export GEMINI_API_KEY=...`，或改用 `--recall-pool` 僅執行本地離線高召回初篩。",
-                file=sys.stderr,
-            )
-            sys.exit(1)
+        if use_theme:
+            import theme_slot_curator as curator
+            if not curator.resolve_gemini_api_key():
+                print(
+                    "[錯誤] 已指定 --theme，但未設定有效的 GEMINI_API_KEY。"
+                    "請在專案根目錄 `.env` 填入 `GEMINI_API_KEY=\"...\"`，或改用 `--recall-pool` 僅執行本地離線高召回初篩。",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
 
         eff_recall = args.recall_pool or use_theme
         eff_window = args.window_sec if args.window_sec is not None else (2.5 if args.format == "reel" else WINDOW_SEC)

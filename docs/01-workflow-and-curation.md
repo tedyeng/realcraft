@@ -76,3 +76,20 @@ $$\text{Composite Score} = 0.60 \times \text{Stability} + 0.40 \times \text{Visu
 | **重複交通過場** | 纜車、吊椅、乘車連續出現多段相似構圖 | 精簡版只留最具代表性的 3～4 段，每段縮短為 `2.2s～2.5s` |
 | **核心高光大景** | 主景區無路人干擾的純淨大景或倒影 | 延長至 `4.5s～7.5s`，並標記套用 `zoom=True`（3% 緩慢數位推進） |
 | **隔窗拍攝反光** | 隔著車窗或展望台玻璃拍攝的遠景／縮時，天空角落有微小室內燈光反光點 | 改為單一連續長鏡頭不切段（避免跳接），並套用 `base_scale=1.15, crop_down=True` 放大向下裁切把反光點藏出黑邊外 |
+
+---
+
+## 五、v2.2 五階段雙重自審閉環架構（`--preflight` ＋ `--preview --review`）
+
+僅看靜態縮圖聯絡表無法發現「配樂後半段變電音重拍」、「現場講話在句中硬切斷句」、「中間某秒舉起單眼鏡筒穿幫」或「鏡頭前 0.7 秒拉焦模糊」。v2.2 建立完整的預覽自審閉環，讓所有微調都在 10～15 秒的 `5Mbps` 輕量預覽階段完成，**4K 旗艦母帶只需算圖一次**：
+
+1. **專案 `.env` 私密金鑰管理與常青模型備援鏈**：
+   - 於專案根目錄建立 `.env`（複製自 `.env.example`，已由 `.gitignore` 保護排除），填入 `GEMINI_API_KEY="..."` 後，`video_critic.py`、`theme_slot_curator.py`、`cinematic_render_engine.py` 與 `auto_highlight_edit.py` 皆會零依賴自動讀取。
+   - 預設採用常青模型別名 `gemini-flash-latest`，並內建多模型自動備援鏈（`gemini-flash-lite-latest`、`gemini-pro-latest`、`gemini-3.8-flash` 等），遇單一模型停用（404）或尖峰負載（503/429）時自動無縫切換。
+2. **配樂曲庫聲學體檢（`music_catalog.py`）**：
+   - 以 8kHz 單聲道快速掃描曲庫，計算低頻鼓點佔比（`sub_bass_ratio`）、P97 瞬態衝擊度（`percussive_flux`）、後半段能量暴衝（`second_half_surge_db`）與自然尾音結束秒數（`natural_end_sec`），自動分類為 `poetic_calm` / `acoustic_folk` / `epic_cinematic` / `energetic_beat`，讓成片片長直接對齊自然收尾和弦。
+3. **算圖前秒級預檢（`projects/<id>.py --preflight`）**：
+   - 自動抽檢每段分鏡頭尾 `0.15s` vs 中段清晰度（抓出拉焦失焦）、量測保留人聲片段之增益後電平與尾端 `0.30s` 斷句風險、檢查人聲特寫與風景之間是否誤用 `fade` 造成殘影。
+4. **雙重自我審查：雲端 Gemini API 連續審片 ＋ 本地防幻覺核實與全鏡首/中/尾複核**：
+   - **第一層（雲端 `video_critic.py` 連續影音把關）**：透過 Gemini Files API 暫存上傳輕量預覽片（審畢於 `finally` 強制自動刪除雲端暫存檔），發揮獨立視角（Fresh-Context Review）優勢：直接**聽懂整條音軌的語意斷句與配樂情緒契合度**，並捕捉靜態抽樣容易漏掉的**連續動態穿幫**（如鏡頭尾端最後 1 秒舉起單眼遮光罩或邊緣掠過半張人臉）。
+   - **第二層（本地確定性核實 ＋ Agent 全鏡 IN/MID/OUT 總覽圖複核）**：針對雲端模型回報的每個時間點自動核對引擎 `caption_y_ratio` / `bar_h` 安全區座標（過濾模型偶發的像素位置幻覺）、以 `0.35s` 步進掃描清晰度定位精準失焦秒數，並檢視全片每鏡實際算圖後的首／中／尾畫面與最後 5 秒尾音衰減曲線，將所有修正一次寫回腳本後才執行最終 4K 算圖。
