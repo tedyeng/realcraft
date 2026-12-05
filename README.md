@@ -1,17 +1,18 @@
-# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.2.0）
+# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.3.0）
 
 **ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、配樂聲學體檢、Gemini 多模態成片審片與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
 
-> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.2.0`）。
+> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.3.0`）。
 
 核心引擎與具體影片主題完全解耦：
-- **通用核心引擎**：
+- **通用核心引擎（`reelcraft/` 套件 ＋ 相容入口）**：
+  - `reelcraft/`（模組化算圖核心套件：`models`、`overlays`、`audio`、`cache`、`timeline`、`thumbnails`、`renderer`、`cli`，並提供統一 `reelcraft` CLI 命令）
+  - `cinematic_render_engine.py`（向下相容匯出層，確保所有 `projects/*.py` 零修改運作）
   - `auto_highlight_edit.py`（階段一多路高召回分析 `--recall-pool`、橫／直向 HDR 三聯格聯絡表與一鍵 `--theme` 策展入口）
   - `theme_slot_curator.py`（階段 1B Gemini Vision 看菜開槽位策展與安全護欄 `_draft.py` 生成器）
   - `music_catalog.py`（配樂曲庫聲學體檢、後半段 EDM 暴衝排雷、自然尾音和弦匹配與 `--preflight` 算圖前預檢）
-  - `cinematic_render_engine.py`（階段二橫式 4K/720p 與直式 4K/1080p Reels 算圖及封面／YouTube 縮圖引擎）
   - `video_critic.py`（階段三 `--review` Gemini Files API 多模態看片聽音審片與本地抽幀／音訊防幻覺核實）
-  - `gpx_map_outro.py`（GPX 軌跡動態地圖片尾生成器）
+  - `gpx_map_outro.py`（`GpxOutroConfig` 資料驅動之 GPX 軌跡動態地圖片尾生成器）
 - **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>_timeline.md` 時間軸紀錄檔。
 
 ---
@@ -64,13 +65,23 @@
 reelcraft/
 ├── README.md                          # 專案總覽與快速導覽（本檔案）
 ├── CHANGELOG.md                       # 版本變更紀錄 (Semantic Versioning)
+├── pyproject.toml                     # Python 套件與依賴設定（相容 uv / pip，註冊 `reelcraft` CLI）
 ├── .env.example                       # 金鑰設定檔範本（複製為 .env 填入 GEMINI_API_KEY，.env 已設 gitignore）
-├── auto_highlight_edit.py             # 通用階段一多路高召回挑片、縮圖聯絡表生成與快速剪輯工具
+├── reelcraft/                         # 模組化算圖引擎與統一 CLI 核心套件
+│   ├── models.py                      # EditionSpec, ThemeProject, ThumbnailSpec, clip(), beats(), 快取版號
+│   ├── overlays.py                    # 5 種片頭風格樣板、小標與片尾 Pillow RGBA 圖卡生成
+│   ├── audio.py                       # 鼓點分析、配樂串接與動態環境音/閃避濾鏡
+│   ├── cache.py                       # 片段快取鍵、.cube LUT 解析與 FFmpeg 預處理濾鏡鏈
+│   ├── timeline.py                    # 純函式時間軸規劃、YouTube 章節與 Markdown 時間軸同步
+│   ├── thumbnails.py                  # NumPy 向量化縮圖漸層遮罩與橫/直式封面輸出
+│   ├── renderer.py                    # 4K/預覽/分享版多版本算圖管線
+│   └── cli.py                         # 統一 `reelcraft` CLI 與主題執行入口
+├── cinematic_render_engine.py         # 向下相容匯出層（re-export reelcraft.* 供既有 projects/*.py 使用）
+├── auto_highlight_edit.py             # 通用階段一多路高召回挑片、縮圖聯絡表生成與策展入口
 ├── theme_slot_curator.py              # 階段 1B：Gemini Vision 看菜開槽位策展與 _draft.py 生成器
 ├── music_catalog.py                   # 配樂曲庫聲學體檢、自然尾音推薦與 --preflight 算圖前分鏡預檢
-├── cinematic_render_engine.py         # 通用階段二多版本電影感算圖與 YouTube 縮圖 / Reels 封面引擎
 ├── video_critic.py                    # 階段三：Gemini 成片多模態自動審片與本地抽幀防幻覺核實 (--review)
-├── gpx_map_outro.py                   # GPX 運動軌跡動態地圖片尾生成器
+├── gpx_map_outro.py                   # 資料驅動 GPX 運動軌跡動態地圖片尾生成器（GpxOutroConfig）
 ├── tests/                             # Python unittest 自動化測試套件
 ├── tmp/                               # 中繼分析 JSON 與聯絡表輸出目錄（已加入 .gitignore）
 ├── .venv/                             # Python 虛擬環境 (opencv-python-headless, numpy, pillow)
@@ -104,11 +115,34 @@ reelcraft/
 
 ---
 
-## 🚀 通用執行指令參考
+## 🚀 環境安裝與通用執行指令參考
+
+### 首次環境安裝（相容 `uv` / `pip`）
+```bash
+# 建議使用 uv 建立虛擬環境並以可編輯模式安裝 reelcraft（含統一 `reelcraft` CLI）
+uv sync
+# 或使用既有的 .venv 安裝可編輯套件：
+uv pip install --python .venv/bin/python -e . --no-deps
+# 或標準 pip：
+pip install -e .
+```
+
+### 統一 `reelcraft` CLI 與各步驟指令
 
 ```bash
 # 步驟 0（首次設定）：複製 .env.example 為 .env 並填入 GEMINI_API_KEY（之後所有指令自動讀取，免手動帶環境變數）
 cp .env.example .env && chmod 600 .env
+
+# 統一 CLI 快速總覽（亦可直接使用 .venv/bin/python -m reelcraft --help）
+.venv/bin/reelcraft --help
+.venv/bin/reelcraft scan --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" --theme "霧雨古剎與職人手打蕎麥"
+.venv/bin/reelcraft music --query-mood poetic_calm --target-duration 60
+.venv/bin/reelcraft preflight togakushi_2026
+.venv/bin/reelcraft render togakushi_2026 --edition short --preview --review
+.venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --preset imperial_palace --output ~/Movies/map_outro.mp4
+# 支援外部 JSON 路線設定產出任意新 GPX 地圖動畫：
+.venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --config /path/to/route.json --output ~/Movies/custom_outro.mp4
+# 雙機位混剪（例如 Sony S-Log3 + iPhone HDR）可在 ThemeProject 或 clip(..., lut="sony_slog3.cube") 指定 luts/ 或絕對路徑之 .cube LUT。
 # 步驟 1：針對新旅程素材執行階段一智慧挑片，預設產出「首/中/尾三聯格膠卷 (filmstrip)」縮圖聯絡表供視覺排雷
 .venv/bin/python auto_highlight_edit.py --phase 1 \
   --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \

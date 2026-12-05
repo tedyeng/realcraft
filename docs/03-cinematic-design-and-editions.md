@@ -89,3 +89,17 @@
      `TELE_GRADE = "eq=contrast=1.04:brightness=-0.01:saturation=1.03"`
 4. **成片片長對齊配樂自然收尾和弦（`natural_end_sec`）**：
    - 透過 `music_catalog.py` 查詢具備自然收束尾音（`has_natural_tail=True`）的曲目，將成片總長控制在 `natural_end_sec` 前後 `±1.0s`，讓片尾落款淡出時剛好落在鋼琴或吉他的最後一個延長和弦上，取代生硬的高潮強行淡出。
+
+---
+
+## 六、v2.3.0 多樣化片頭樣板與 `.cube` LUT 雙機位調色
+
+1. **5 種橫式電影感片頭樣板（`ThemeProject.title_style`）**：
+   - `classic_center`（預設）：經典中央明朝體雙行置中標題。
+   - `outdoor_hud`：左下不對稱戶外探險數據徽章風，支援 `title_badge`、`title_stats=[("DIST", "14.8 KM"), ...]` 與左側漸層壓暗遮罩（保留中右完整人物與山景視野）。
+   - `kinetic_watermark`：撞色大字雙層動感風，支援 `title_watermark` 背景巨型浮水印與 `title_accent_rgba` 色條。
+   - `magazine_editorial`：日雜生活感邊框特輯風，支援左右刊頭標記與膠囊副標。
+   - `vertical_stamp`：日式直書朱印電影風，支援右側直排標題、直書副標與 `title_seal` 紅色落款印章。
+2. **`.cube` 3D LUT 雙機位色彩統一（`ThemeProject.lut` / `clip(..., lut=...)`）**：
+   - 混剪 Sony 全片幅 Log（S-Log3 / S-Cinetone）與 iPhone HLG HDR 素材時，可於 `ThemeProject(lut="sony_slog3.cube")` 設定全域 LUT 或於單鏡 `clip(..., lut="...")` 指定專屬 `.cube` 檔（支援絕對路徑或相對 `luts/` 目錄）；單鏡傳入 `lut=""` 可覆蓋關閉全域 LUT。
+   - 引擎於 `build_clip_vf()` 中固定將 `lut3d=file='...'` 置於 `format=yuv420p` **之前**以保留 10-bit Log 色階深度，並將解析後路徑納入快取鍵雜湊與算圖前 Fail-fast 路徑驗證。

@@ -5,6 +5,42 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.3.0] - 2026-12-05
+
+### Added
+- **Modular `reelcraft/` Package & Packaging (`pyproject.toml`)**:
+  - Split the monolithic 1,621-line `cinematic_render_engine.py` into clean single-responsibility submodules under `reelcraft/` (`models.py`, `overlays.py`, `audio.py`, `cache.py`, `timeline.py`, `thumbnails.py`, `renderer.py`, `cli.py`, `__main__.py`), while keeping `cinematic_render_engine.py` as a 100% backwards-compatible re-export facade for all 24 `projects/*.py` files.
+  - Added `pyproject.toml` (`requires-python >= 3.11`, `numpy`, `opencv-python-headless`, `pillow`), `reelcraft.__version__ = "2.3.0"`, and the unified `reelcraft` CLI entrypoint (`scan`, `music`, `preflight`, `render`, `review`, `gpx`).
+- **5 Title Overlay Templates (`title_style`)**:
+  - Added `title_style` presets (`classic_center`, `outdoor_hud`, `kinetic_watermark`, `magazine_editorial`, `vertical_stamp`) along with `title_badge`, `title_stats`, `title_watermark`, `title_seal`, and `title_accent_rgba` on `ThemeProject`.
+- **Pure Timeline Planner & Cache Schema Versioning**:
+  - Extracted FFmpeg-independent `compute_timeline_plan()` for deterministic block grouping, transition offset deduction, `beat_anchor` alignment, and chapter timing calculation.
+  - Added `CACHE_SCHEMA_VERSION = 1` to `get_cached_clip()` MD5 cache keys to prevent stale `.clip_cache/` hits after future filter updates.
+- **`.cube` LUT (`lut3d`) Support for Dual-Camera Color Grading**:
+  - Added optional `lut: Optional[str] = None` to `clip()` and `ThemeProject` (resolving absolute paths or relative `luts/` files, with per-clip `lut=""` override), fail-fast path validation, cache-key isolation, and `lut3d=file='...'` filter insertion before `format=yuv420p` to preserve 10-bit Log depth.
+- **Data-Driven `GpxOutroConfig` (`gpx_map_outro.py`)**:
+  - Added `GpxLandmark` and `GpxOutroConfig` (with `BUILTIN_PRESETS` for `imperial_palace` and `neihu_heart`, plus `--config <route.json>` support) and configurable `tz_offset_hours`.
+- **Expanded Offline Test Suite**:
+  - Added `tests/test_render_engine.py` and `tests/test_gpx_map_outro.py` (47 total tests).
+
+### Changed
+- **Unified Default VLM Model (`auto_highlight_edit.py` & `theme_slot_curator.py`)**:
+  - Changed `--vlm-model` default in `auto_highlight_edit.py` from hardcoded `"gemini-2.5-flash"` to `None`, delegating dynamically to `theme_slot_curator.DEFAULT_VLM_MODEL` (`"gemini-flash-latest"`) so `FALLBACK_VLM_MODELS` activates consistently across all entrypoints.
+- **Vectorized Thumbnail Gradient Overlay**:
+  - Replaced pure-Python per-pixel nested loops in `render_thumbnails()` with NumPy-vectorized `build_thumbnail_gradient_overlay()` (pixel delta `<= 1`, sub-50ms for `1920x1080`).
+- **Consolidated `auto_highlight_edit.py --phase 2`**:
+  - Removed duplicate `create_cinematic_title_png()` and hand-written FFmpeg filter assembly; `run_phase2()` now delegates to `reelcraft.renderer.render_edition()` with a deprecation notice.
+- **Removed Hardcoded Personal Path in `gpx_map_outro.py`**:
+  - Removed `DEFAULT_GPX = Path("/Users/tedyeng/...")`; `--gpx` is now a required CLI argument.
+
+### Fixed
+- **10-bit Log LUT Filter Order (`reelcraft/cache.py`)**: Applied `lut3d` prior to `format=yuv420p` in `build_clip_vf()` to avoid 8-bit truncation banding on non-HDR Log clips (e.g., Sony S-Log3).
+- **Unified CLI Help Forwarding (`reelcraft/cli.py`)**: Set `add_help=False` on `render` and `preflight` subparsers so `reelcraft render <theme_id> --help` forwards full edition/render flags and `reelcraft render --help` prints subcommand usage cleanly.
+- **Empty Intro/Outro Overlay Guard (`reelcraft/renderer.py`)**: Skipped generating blank title/outro PNGs and attaching redundant 4K RGBA `overlay` filters when `title_main`/`title_sub`/`outro_text` are empty or `intro_dim_alpha <= 0`.
+- **GPX Right-Aligned Start Leader & Empty ROI Guard (`gpx_map_outro.py`)**: Replaced hardcoded gold leader color with `config.accent_soft_rgb` for `start_align="right"` and guarded empty `stats_rgba` / `outro_rgba` ROIs against `ValueError`.
+
+---
+
 ## [2.2.0] - 2026-11-28
 
 ### Added
