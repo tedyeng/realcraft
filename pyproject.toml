@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reelcraft"
+version = "2.3.0"
+description = "Apple Silicon travel film & 9:16 Reels automated curation, acoustic matching, and 4K rendering engine"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0.0",
+    "opencv-python-headless>=4.10.0",
+    "pillow>=10.0.0",
+]
+
+[project.scripts]
+reelcraft = "reelcraft.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["reelcraft*"]

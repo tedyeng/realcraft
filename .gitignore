@@ -31,3 +31,8 @@ phase1_analysis.json
 
 # Local CodeGraph index
 .codegraph/
+
+# Python packaging build artifacts
+*.egg-info/
+build/
+dist/

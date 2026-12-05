@@ -464,7 +464,7 @@ def preflight_check_edition(project, ed_key: str) -> dict:
     return report
 
 
-def main():
+def main(argv: Optional[List[str]] = None):
     parser = argparse.ArgumentParser(description="配樂曲庫聲學體檢與智慧推薦工具")
     parser.add_argument("--music-dir", type=Path, default=Path.home() / "Music" / "audiojungle", help="配樂資料夾路徑")
     parser.add_argument("--out-json", type=Path, default=Path("tmp/music_catalog.json"), help="輸出曲庫索引 JSON 路徑")
@@ -472,7 +472,7 @@ def main():
     parser.add_argument("--query-mood", choices=list(MOOD_LABELS.keys()), default=None, help="依目標氛圍查詢推薦配樂")
     parser.add_argument("--target-duration", type=float, default=60.0, help="目標影片秒數（預設 60s）")
     parser.add_argument("--exclude", action="append", default=[], help="要排除的已使用曲名關鍵字（可重複指定）")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     out_json = args.out_json.expanduser()
     if out_json.exists() and not args.rescan:

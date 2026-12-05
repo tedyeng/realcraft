@@ -1,33 +1,34 @@
 #!/usr/bin/env python3
 """
-Garmin GPX 電影感 4K 60fps 跑步軌跡地圖動畫生成器 (gpx_map_outro.py)
+Garmin GPX 電影感 4K 60fps 軌跡地圖動畫生成器 (gpx_map_outro.py)
 
 功能：
-  1. 解析 Garmin GPX 軌跡點（lat / lon / ele / time / hr / cad），以 Haversine 計算總距離、耗時、配速與平均心率，
-     並正確轉換 UTC 時間為日本時間 JST (UTC+09:00)。
+  1. 解析 Garmin GPX 軌跡點（lat / lon / ele / time / hr / cad），以 Haversine 計算總距離、耗時、配速、
+     爬升與平均心率，並依 GpxOutroConfig.tz_offset_hours 轉換為當地時區。
   2. 過濾停等點並平滑化後，依累計距離均勻重採樣為 270 個等距點（對應 60fps × 4.5s 等速流暢繪製）。
-  3. 自動下載 CartoDB Dark Matter Retina (@2x) 高解析度深色圖磚（Zoom 16），拼接裁切為 3840x2160 (4K)
-     並套用深藍灰紀錄片調色、暗角（Vignette）與 2.0:1 電影上下黑邊（各 120px）。
-  4. 渲染 7.5 秒 60fps 發光軌跡動畫（0–4.5s 雙層外發光金橘軌跡＋呼吸白光領航點＋即時里程跳動；
-     4.5–7.5s 閉合閃爍＋完整完跑數據卡與 NOVEMBER 2026 片尾落款；最後 1.5s 平滑黑場淡出），
-     透過 Apple Silicon hevc_videotoolbox 輸出獨立 4K 檔案 imperial_palace_map_outro.mp4。
+  3. 自動下載 Esri World Dark Gray Base / CartoDB 圖磚拼貼裁切為 3840x2160 (4K)，套用深藍灰紀錄片調色、
+     暗角（Vignette）與電影上下黑邊（預設 120px = 2.0:1）。
+  4. 透過 GpxOutroConfig 資料驅動（支援內建 preset 或外部 --config route.json 任意新路線），渲染 7.5 秒
+     60fps 發光軌跡動畫與完跑數據卡。
 
 執行方式：
-  .venv/bin/python gpx_map_outro.py
+  .venv/bin/python gpx_map_outro.py --gpx /path/to/activity.gpx --preset imperial_palace --output ~/Movies/map_outro.mp4
+  .venv/bin/python gpx_map_outro.py --gpx /path/to/activity.gpx --config /path/to/route.json --output ~/Movies/custom_outro.mp4
 """
 
 import argparse
 import concurrent.futures
 import io
+import json
 import math
 import shutil
 import subprocess
 import urllib.request
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import List, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -52,9 +53,176 @@ FONT_MINCHO = "/System/Library/Fonts/ヒラギノ明朝 ProN.ttc"
 FONT_SANS_CJK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 FONT_HELV = "/System/Library/Fonts/HelveticaNeue.ttc"
 
-DEFAULT_GPX = Path("/Users/tedyeng/Downloads/activity_24934274845.gpx")
-DEFAULT_OUT = Path.home() / "Movies" / "imperial_palace_map_outro.mp4"
+DEFAULT_OUT = Path.home() / "Movies" / "gpx_map_outro.mp4"
 TILE_CACHE_DIR = Path(__file__).resolve().parent / ".clip_cache" / "map_tiles"
+
+
+@dataclass
+class GpxLandmark:
+    lat: float
+    lon: float
+    label: str
+    ox: int = 0
+    oy: int = 0
+    align: str = "left"
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "GpxLandmark":
+        return cls(
+            lat=float(data["lat"]),
+            lon=float(data["lon"]),
+            label=str(data["label"]),
+            ox=int(data.get("ox", 0)),
+            oy=int(data.get("oy", 0)),
+            align=str(data.get("align", "left")),
+        )
+
+
+@dataclass
+class GpxOutroConfig:
+    preset_id: str
+    eyebrow: str
+    title: str
+    subtitle: str
+    start_badge: str
+    start_name: str
+    start_align: Literal["left", "right"] = "right"
+    accent_rgb: Tuple[int, int, int] = (255, 159, 28)
+    accent_soft_rgb: Tuple[int, int, int] = (255, 212, 130)
+    glow_outer_bgr: Tuple[float, float, float] = (28.0, 159.0, 255.0)
+    glow_inner_bgr: Tuple[float, float, float] = (78.0, 188.0, 255.0)
+    glow_core_bgr: Tuple[float, float, float] = (176.0, 243.0, 255.0)
+    preview_line_bgr: Tuple[float, float, float] = (245.0, 232.0, 220.0)
+    badge_text: str = "ROUTE COMPLETED"
+    outro_text: str = ""
+    zoom: int = 16
+    tz_offset_hours: int = 9
+    tz_label: str = "JST"
+    default_date_label: str = ""
+    bar_h: int = BAR_H
+    metrics_mode: Literal["run", "hike"] = "run"
+    route_card_value: str = "HEART"
+    route_card_unit: str = "LOOP"
+    badge_width: Optional[int] = None
+    landmarks: List[GpxLandmark] = field(default_factory=list)
+
+    def __post_init__(self):
+        if self.metrics_mode not in ("run", "hike"):
+            raise ValueError(f"不支援的 metrics_mode：{self.metrics_mode!r}（僅支援 'run' 或 'hike'）")
+        if self.start_align not in ("left", "right"):
+            raise ValueError(f"不支援的 start_align：{self.start_align!r}（僅支援 'left' 或 'right'）")
+        self.accent_rgb = tuple(int(v) for v in self.accent_rgb)  # type: ignore[assignment]
+        self.accent_soft_rgb = tuple(int(v) for v in self.accent_soft_rgb)  # type: ignore[assignment]
+        self.glow_outer_bgr = tuple(float(v) for v in self.glow_outer_bgr)  # type: ignore[assignment]
+        self.glow_inner_bgr = tuple(float(v) for v in self.glow_inner_bgr)  # type: ignore[assignment]
+        self.glow_core_bgr = tuple(float(v) for v in self.glow_core_bgr)  # type: ignore[assignment]
+        self.preview_line_bgr = tuple(float(v) for v in self.preview_line_bgr)  # type: ignore[assignment]
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "GpxOutroConfig":
+        landmarks = [
+            lm if isinstance(lm, GpxLandmark) else GpxLandmark.from_dict(lm)
+            for lm in data.get("landmarks", [])
+        ]
+        return cls(
+            preset_id=str(data.get("preset_id", "custom")),
+            eyebrow=str(data["eyebrow"]),
+            title=str(data["title"]),
+            subtitle=str(data.get("subtitle", "")),
+            start_badge=str(data.get("start_badge", "START")),
+            start_name=str(data.get("start_name", "")),
+            start_align=data.get("start_align", "right"),
+            accent_rgb=tuple(data.get("accent_rgb", (255, 159, 28))),  # type: ignore[arg-type]
+            accent_soft_rgb=tuple(data.get("accent_soft_rgb", (255, 212, 130))),  # type: ignore[arg-type]
+            glow_outer_bgr=tuple(data.get("glow_outer_bgr", (28.0, 159.0, 255.0))),  # type: ignore[arg-type]
+            glow_inner_bgr=tuple(data.get("glow_inner_bgr", (78.0, 188.0, 255.0))),  # type: ignore[arg-type]
+            glow_core_bgr=tuple(data.get("glow_core_bgr", (176.0, 243.0, 255.0))),  # type: ignore[arg-type]
+            preview_line_bgr=tuple(data.get("preview_line_bgr", (245.0, 232.0, 220.0))),  # type: ignore[arg-type]
+            badge_text=str(data.get("badge_text", "ROUTE COMPLETED")),
+            outro_text=str(data.get("outro_text", "")),
+            zoom=int(data.get("zoom", 16)),
+            tz_offset_hours=int(data.get("tz_offset_hours", 9)),
+            tz_label=str(data.get("tz_label", f"UTC{int(data.get('tz_offset_hours', 9)):+d}")),
+            default_date_label=str(data.get("default_date_label", "")),
+            bar_h=int(data.get("bar_h", BAR_H)),
+            metrics_mode=data.get("metrics_mode", "run"),
+            route_card_value=str(data.get("route_card_value", "HEART")),
+            route_card_unit=str(data.get("route_card_unit", "LOOP")),
+            badge_width=int(data["badge_width"]) if data.get("badge_width") is not None else None,
+            landmarks=landmarks,
+        )
+
+    @classmethod
+    def from_json(cls, json_path: Path) -> "GpxOutroConfig":
+        payload = json.loads(json_path.read_text(encoding="utf-8"))
+        return cls.from_dict(payload)
+
+
+BUILTIN_PRESETS: Dict[str, GpxOutroConfig] = {
+    "imperial_palace": GpxOutroConfig(
+        preset_id="imperial_palace",
+        eyebrow="TOKYO IMPERIAL PALACE",
+        title="東京皇居 · 5K 軌跡",
+        subtitle="COUNTER-CLOCKWISE LOOP  |  ZERO TRAFFIC LIGHTS",
+        start_badge="START",
+        start_name="半藏門",
+        start_align="right",
+        accent_rgb=(255, 159, 28),
+        accent_soft_rgb=(255, 212, 130),
+        glow_outer_bgr=(28.0, 159.0, 255.0),
+        glow_inner_bgr=(78.0, 188.0, 255.0),
+        glow_core_bgr=(176.0, 243.0, 255.0),
+        preview_line_bgr=(245.0, 232.0, 220.0),
+        badge_text="5K LOOP COMPLETED",
+        outro_text="IMPERIAL PALACE 5K, TOKYO  ·  NOVEMBER 2026",
+        zoom=16,
+        tz_offset_hours=9,
+        tz_label="JST",
+        default_date_label="",
+        bar_h=BAR_H,
+        metrics_mode="run",
+        badge_width=420,
+        landmarks=[
+            GpxLandmark(35.6773, 139.7510, "櫻田門", 0, 58, "center"),
+            GpxLandmark(35.6820, 139.7618, "皇居外苑 · 丸之內", 48, -14, "left"),
+            GpxLandmark(35.6905, 139.7565, "竹橋", 36, -64, "left"),
+            GpxLandmark(35.6895, 139.7460, "千鳥ヶ淵", -42, -38, "right"),
+        ],
+    ),
+    "neihu_heart": GpxOutroConfig(
+        preset_id="neihu_heart",
+        eyebrow="NEIHU HEART LOOP",
+        title="內湖大愛心 · 軌跡",
+        subtitle="LIYUSHAN  ·  DALUNTOU  ·  SCISSORS ROCK",
+        start_badge="START / FINISH",
+        start_name="捷運內湖站",
+        start_align="left",
+        accent_rgb=(255, 102, 112),
+        accent_soft_rgb=(255, 175, 180),
+        glow_outer_bgr=(102.0, 82.0, 255.0),
+        glow_inner_bgr=(150.0, 140.0, 255.0),
+        glow_core_bgr=(225.0, 234.0, 255.0),
+        preview_line_bgr=(232.0, 222.0, 248.0),
+        badge_text="15K HEART LOOP COMPLETED",
+        outro_text="NEIHU HEART LOOP, TAIPEI  ·  JULY 2026",
+        zoom=15,
+        tz_offset_hours=8,
+        tz_label="CST",
+        default_date_label="2026.07.18  ·  TAIPEI",
+        bar_h=BAR_H,
+        metrics_mode="hike",
+        route_card_value="HEART",
+        route_card_unit="LOOP",
+        badge_width=590,
+        landmarks=[
+            GpxLandmark(25.0933, 121.5965, "鯉魚山", 38, -12, "left"),
+            GpxLandmark(25.0961, 121.5968, "圓覺瀑布", 40, -32, "left"),
+            GpxLandmark(25.1112, 121.5835, "大崙頭山 476m", 0, -56, "center"),
+            GpxLandmark(25.1072, 121.5718, "大崙尾山 451m", -38, -42, "right"),
+            GpxLandmark(25.0919, 121.5683, "金面山 · 剪刀石", -42, -10, "right"),
+        ],
+    ),
+}
 
 
 @dataclass
@@ -64,9 +232,16 @@ class RunSummary:
     moving_sec: float
     pace_sec_per_km: float
     avg_hr: float
-    start_jst: datetime
+    elev_gain_m: float
+    max_ele_m: float
+    start_local: datetime
     points_resampled: np.ndarray  # shape (N, 2) -> (lat, lon)
     cum_dist_km: np.ndarray       # shape (N,) -> 0.0 .. dist_km
+
+    @property
+    def start_jst(self) -> datetime:
+        """向下相容屬性名稱（實際為依據 config.tz_offset_hours 轉換之當地開始時間）。"""
+        return self.start_local
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -78,7 +253,11 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2.0 * r * math.asin(min(1.0, math.sqrt(a)))
 
 
-def parse_and_resample_gpx(gpx_path: Path, n_samples: int = DRAW_FRAMES) -> RunSummary:
+def parse_and_resample_gpx(
+    gpx_path: Path,
+    n_samples: int = DRAW_FRAMES,
+    tz_offset_hours: int = 9,
+) -> RunSummary:
     tree = ET.parse(gpx_path)
     root = tree.getroot()
     ns = {
@@ -94,14 +273,14 @@ def parse_and_resample_gpx(gpx_path: Path, n_samples: int = DRAW_FRAMES) -> RunS
         time_el = tp.find("gpx:time", ns)
         hr_el = tp.find(".//tpx:hr", ns)
         cad_el = tp.find(".//tpx:cad", ns)
-        t = datetime.fromisoformat(time_el.text.replace("Z", "+00:00")) if time_el is not None else None
+        t = datetime.fromisoformat(time_el.text.replace("Z", "+00:00")) if time_el is not None and time_el.text else None
         raw_pts.append({
             "lat": lat,
             "lon": lon,
-            "ele": float(ele_el.text) if ele_el is not None else 0.0,
+            "ele": float(ele_el.text) if ele_el is not None and ele_el.text else 0.0,
             "time": t,
-            "hr": int(hr_el.text) if hr_el is not None else None,
-            "cad": int(cad_el.text) if cad_el is not None else None,
+            "hr": int(hr_el.text) if hr_el is not None and hr_el.text else None,
+            "cad": int(cad_el.text) if cad_el is not None and cad_el.text else None,
         })
 
     if len(raw_pts) < 10:
@@ -113,17 +292,31 @@ def parse_and_resample_gpx(gpx_path: Path, n_samples: int = DRAW_FRAMES) -> RunS
     for i in range(1, len(raw_pts)):
         d = haversine_m(raw_pts[i - 1]["lat"], raw_pts[i - 1]["lon"], raw_pts[i]["lat"], raw_pts[i]["lon"])
         total_dist_m += d
-        dt = (raw_pts[i]["time"] - raw_pts[i - 1]["time"]).total_seconds()
-        if raw_pts[i]["cad"] is None or raw_pts[i]["cad"] > 0:
-            moving_sec += dt
+        if raw_pts[i]["time"] is not None and raw_pts[i - 1]["time"] is not None:
+            dt = (raw_pts[i]["time"] - raw_pts[i - 1]["time"]).total_seconds()
+            if raw_pts[i]["cad"] is None or raw_pts[i]["cad"] > 0:
+                moving_sec += dt
 
-    elapsed_sec = (raw_pts[-1]["time"] - raw_pts[0]["time"]).total_seconds()
+    elapsed_sec = (
+        (raw_pts[-1]["time"] - raw_pts[0]["time"]).total_seconds()
+        if (raw_pts[0]["time"] and raw_pts[-1]["time"])
+        else 0.0
+    )
     hrs = [p["hr"] for p in raw_pts if p["hr"] is not None]
     avg_hr = float(np.mean(hrs)) if hrs else 0.0
+    eles_raw = [p["ele"] for p in raw_pts]
+    max_ele_m = float(max(eles_raw)) if eles_raw else 0.0
+    elev_gain_m = 0.0
+    if len(eles_raw) > 7:
+        eles_sm = np.convolve(eles_raw, np.ones(7) / 7.0, mode="valid")
+        for i in range(1, len(eles_sm)):
+            de = float(eles_sm[i] - eles_sm[i - 1])
+            if de > 0.15:
+                elev_gain_m += de
     dist_km = total_dist_m / 1000.0
     pace_sec_per_km = elapsed_sec / max(0.01, dist_km)
-    jst = timezone(timedelta(hours=9))
-    start_jst = raw_pts[0]["time"].astimezone(jst)
+    local_tz = timezone(timedelta(hours=tz_offset_hours))
+    start_local = raw_pts[0]["time"].astimezone(local_tz) if raw_pts[0]["time"] else datetime.now(local_tz)
 
     # 過濾掉停等點（cad == 0 或移動距離 < 0.5m）以消除停頓與原地漂移
     filtered = [(raw_pts[0]["lat"], raw_pts[0]["lon"])]
@@ -140,7 +333,7 @@ def parse_and_resample_gpx(gpx_path: Path, n_samples: int = DRAW_FRAMES) -> RunS
 
     coords = np.array(filtered, dtype=np.float64)
 
-    # 輕度高斯平滑過濾 GPS 折線毛邊（保留首尾精準錨定半藏門）
+    # 輕度高斯平滑過濾 GPS 折線毛邊（保留首尾精準錨定起點）
     k_radius = 4
     kx = np.arange(-k_radius, k_radius + 1, dtype=np.float64)
     kernel = np.exp(-0.5 * (kx / 1.6) ** 2)
@@ -169,7 +362,9 @@ def parse_and_resample_gpx(gpx_path: Path, n_samples: int = DRAW_FRAMES) -> RunS
         moving_sec=moving_sec,
         pace_sec_per_km=pace_sec_per_km,
         avg_hr=avg_hr,
-        start_jst=start_jst,
+        elev_gain_m=elev_gain_m,
+        max_ele_m=max_ele_m,
+        start_local=start_local,
         points_resampled=resampled,
         cum_dist_km=cum_dist_km,
     )
@@ -214,29 +409,26 @@ def build_4k_dark_map(
     style: str = "esri_dark_gray",
 ) -> Tuple[np.ndarray, np.ndarray, callable]:
     """
-    下載 Esri World Dark Gray Base（Zoom 16）高解析度無標籤深色圖磚並拼貼裁切為 3840x2160 電影深藍灰底圖。
-    皇居環線優雅置中於畫面中右側（cx=2470, cy=1080），左側保留潔淨數據排版區。
+    下載 Esri World Dark Gray Base（預設 Zoom 16）高解析度無標籤深色圖磚並拼貼裁切為 3840x2160 電影深藍灰底圖。
+    軌跡環線置中於畫面中右側（cx=2470, cy=1080），左側保留潔淨數據排版區。
     回傳：(base_bgr_4k, points_xy_4k, project_fn)
     """
     tile_sz = 256
     w_pts = np.array([latlon_to_world_px(lat, lon, zoom, tile_sz) for lat, lon in points_latlon], dtype=np.float64)
     min_x, max_x = w_pts[:, 0].min(), w_pts[:, 0].max()
     min_y, max_y = w_pts[:, 1].min(), w_pts[:, 1].max()
-    loop_w = max_x - min_x
-    loop_h = max_y - min_y
+    loop_w = max(1e-3, max_x - min_x)
+    loop_h = max(1e-3, max_y - min_y)
     loop_cx = (min_x + max_x) / 2.0
     loop_cy = (min_y + max_y) / 2.0
 
-    # 讓皇居環線高度佔安全可視區 (1920px) 約 70%（~1340px），寬度自然留白，視覺氣勢十足
     target_loop_h = 1340.0
     target_loop_w = 1900.0
     scale = min(target_loop_h / loop_h, target_loop_w / loop_w)
 
-    # 將皇居環線中心鎖定於畫面中右側 (cx=2470, cy=1080)
     dst_cx = 2470.0
     dst_cy = HEIGHT / 2.0
 
-    # 反推 3840x2160 畫布在世界像素空間中的範圍
     wx0 = loop_cx - dst_cx / scale
     wx1 = loop_cx + (WIDTH - dst_cx) / scale
     wy0 = loop_cy - dst_cy / scale
@@ -253,7 +445,6 @@ def build_4k_dark_map(
         for tx, ty, tile_im in ex.map(fetch_tile, jobs):
             mosaic.paste(tile_im, ((tx - tx0) * tile_sz, (ty - ty0) * tile_sz))
 
-    # 精準裁切並縮放至 3840x2160
     crop_box = (
         wx0 - tx0 * tile_sz,
         wy0 - ty0 * tile_sz,
@@ -263,23 +454,18 @@ def build_4k_dark_map(
     cropped = mosaic.crop(crop_box).resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
     rgb = np.array(cropped, dtype=np.float32)
 
-    # 深藍灰紀錄片調色（針對 Esri Dark Gray 精準調校）：
-    # 護城河深邃午夜藍黑、皇居與街區呈現沉穩深藍灰、主要道路與橋樑清透銀藍對比
     lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
-    # 拉開護城河 (~36) 與街區 (~70) 與道路 (~110) 的電影層次
     mapped = np.clip((lum - 30.0) * 1.15 + 14.0, 6.0, 145.0)
     out_rgb = np.empty_like(rgb)
-    out_rgb[:, :, 0] = np.clip(mapped * 0.66, 0, 255)          # R 低飽和冷調
-    out_rgb[:, :, 1] = np.clip(mapped * 0.84 + 3.0, 0, 255)    # G 中性偏冷
-    out_rgb[:, :, 2] = np.clip(mapped * 1.18 + 10.0, 0, 255)   # B 沉穩深藍灰紀錄片感
+    out_rgb[:, :, 0] = np.clip(mapped * 0.66, 0, 255)
+    out_rgb[:, :, 1] = np.clip(mapped * 0.84 + 3.0, 0, 255)
+    out_rgb[:, :, 2] = np.clip(mapped * 1.18 + 10.0, 0, 255)
 
-    # 電影暗角（Vignette）＋ 左側文字區柔和漸層壓暗（無硬框，文字自然浮現）
     yy, xx = np.mgrid[0:HEIGHT, 0:WIDTH].astype(np.float32)
     nx = (xx - dst_cx) / (WIDTH * 0.62)
     ny = (yy - dst_cy) / (HEIGHT * 0.68)
     vignette = np.clip(1.0 - 0.36 * (nx ** 2 + ny ** 2), 0.42, 1.0)
 
-    # 左側漸層壓暗（x=0..1580 平滑過渡到 1.0）
     left_grad = np.clip((xx - 160.0) / 1450.0, 0.0, 1.0)
     left_mask = 0.24 + 0.76 * (left_grad ** 1.25)
 
@@ -314,73 +500,107 @@ def alpha_blend_rgba(base_bgr: np.ndarray, overlay_rgba: np.ndarray, alpha_mul: 
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def build_static_overlays(summary: RunSummary, pts_xy: np.ndarray, project_fn):
+def resolve_outro_config(preset: str = "imperial_palace", config: Optional[GpxOutroConfig] = None) -> GpxOutroConfig:
+    if config is not None:
+        return config
+    if preset not in BUILTIN_PRESETS:
+        raise ValueError(f"未知的 GPX 路線 preset：{preset!r}（可用：{', '.join(BUILTIN_PRESETS.keys())}）")
+    return BUILTIN_PRESETS[preset]
+
+
+def build_static_overlays(
+    summary: RunSummary,
+    pts_xy: np.ndarray,
+    project_fn,
+    preset: str = "imperial_palace",
+    date_override: str = "",
+    config: Optional[GpxOutroConfig] = None,
+):
     """
-    預先以 Pillow 抗鋸齒繪製所有靜態/淡入圖層：
-      1. base_annot_rgba: 完整微弱路線預覽 (20%)、START · 半藏門起點標記、地標微標、左側靜態標題
-      2. stats_panel_rgba: 4.5s 完跑後淡入的 2x2 真實 Garmin 數據摘要（DISTANCE / TIME / AVG PACE / AVG HR）
-      3. outro_bar_rgba: 4.5s 後淡入底部黑邊的 IMPERIAL PALACE 5K, TOKYO · NOVEMBER 2026 落款
+    預先以 Pillow 抗鋸齒繪製所有靜態/淡入圖層（由 GpxOutroConfig 資料驅動）：
+      1. base_annot_rgba: 完整微弱路線預覽、起點標記、地標微標、左側靜態標題
+      2. stats_panel_rgba: 4.5s 完成後淡入的 2x2 真實 GPX 數據摘要
+      3. outro_bar_rgba: 4.5s 後淡入底部黑邊的片尾落款
     """
+    cfg = resolve_outro_config(preset=preset, config=config)
+    acc_rgb = cfg.accent_rgb
+    acc_soft = cfg.accent_soft_rgb
+    is_left_start = cfg.start_align == "left"
+
     # 1. 地圖微標 + 左側固定標題區
     base_annot = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     d = ImageDraw.Draw(base_annot)
 
-    # 起點標記：半藏門（位於環線最西側，標籤朝左上方延伸避免壓到路線）
     sx, sy = float(pts_xy[0, 0]), float(pts_xy[0, 1])
-    d.ellipse([sx - 20, sy - 20, sx + 20, sy + 20], outline=(255, 214, 130, 145), width=3)
-    d.ellipse([sx - 9, sy - 9, sx + 9, sy + 9], fill=(255, 245, 215, 245))
+    d.ellipse([sx - 20, sy - 20, sx + 20, sy + 20], outline=(*acc_soft, 165), width=3)
+    d.ellipse(
+        [sx - 9, sy - 9, sx + 9, sy + 9],
+        fill=(255, 238, 235, 248) if cfg.metrics_mode == "hike" else (255, 245, 215, 245),
+    )
 
     f_pin_en = ImageFont.truetype(FONT_HELV, 26, index=1)
     f_pin_zh = ImageFont.truetype(FONT_SANS_CJK, 28, index=0)
-    # 細引導線往左延伸
-    d.line([(sx - 26, sy), (sx - 76, sy)], fill=(255, 214, 130, 170), width=2)
-    draw_tracked_text(d, "START", f_pin_en, 5, sx - 90, sy - 38, (255, 195, 92, 240), align="right")
-    draw_tracked_text(d, "半藏門", f_pin_zh, 4, sx - 90, sy + 6, (240, 244, 250, 235), align="right")
+    if is_left_start:
+        d.line([(sx + 26, sy), (sx + 84, sy)], fill=(*acc_soft, 185), width=2)
+        draw_tracked_text(d, cfg.start_badge, f_pin_en, 4, sx + 98, sy - 36, (*acc_rgb, 245), align="left")
+        draw_tracked_text(d, cfg.start_name, f_pin_zh, 4, sx + 98, sy + 6, (242, 246, 252, 240), align="left")
+    else:
+        d.line([(sx - 26, sy), (sx - 76, sy)], fill=(*acc_soft, 170), width=2)
+        draw_tracked_text(d, cfg.start_badge, f_pin_en, 5, sx - 90, sy - 38, (*acc_rgb, 240), align="right")
+        draw_tracked_text(d, cfg.start_name, f_pin_zh, 4, sx - 90, sy + 6, (240, 244, 250, 235), align="right")
 
-    # 4 處極簡地標微標（避開發光光暈，低調 65% 透明度，讓觀眾認出剛才跑過的名景點）
-    landmarks = [
-        (35.6773, 139.7510, "櫻田門", 0, 58, "center"),
-        (35.6820, 139.7618, "皇居外苑 · 丸之內", 48, -14, "left"),
-        (35.6905, 139.7565, "竹橋", 36, -64, "left"),
-        (35.6895, 139.7460, "千鳥ヶ淵", -42, -38, "right"),
-    ]
     f_lm = ImageFont.truetype(FONT_SANS_CJK, 26, index=0)
-    for lat, lon, label, ox, oy, al in landmarks:
-        lx, ly = project_fn(lat, lon)
-        d.ellipse([lx - 5, ly - 5, lx + 5, ly + 5], fill=(200, 218, 238, 150))
-        draw_tracked_text(d, label, f_lm, 4, lx + ox, ly + oy, (205, 220, 238, 160), align=al)
+    for lm in cfg.landmarks:
+        lx, ly = project_fn(lm.lat, lm.lon)
+        d.ellipse([lx - 5, ly - 5, lx + 5, ly + 5], fill=(215, 224, 240, 165))
+        draw_tracked_text(d, lm.label, f_lm, 4, lx + lm.ox, ly + lm.oy, (218, 228, 242, 185), align=lm.align)
 
     # 左側紀錄片標題區（x=210 起算）
     lx0 = 210
-    jst_date_str = summary.start_jst.strftime("%Y.%m.%d  ·  %H:%M JST")
     f_eyebrow = ImageFont.truetype(FONT_HELV, 30, index=1)
     f_title = ImageFont.truetype(FONT_MINCHO, 88, index=1)
     f_sub = ImageFont.truetype(FONT_HELV, 28, index=0)
 
-    # 金橘裝飾小豎條 + 日期眉標
-    d.rectangle([lx0, 396, lx0 + 7, 434], fill=(255, 159, 28, 240))
-    draw_tracked_text(d, f"TOKYO IMPERIAL PALACE  ·  {jst_date_str}", f_eyebrow, 4, lx0 + 26, 398, (255, 212, 130, 230))
-    draw_tracked_text(d, "東京皇居 · 5K 軌跡", f_title, 10, lx0, 466, (255, 255, 255, 250))
-    draw_tracked_text(d, "COUNTER-CLOCKWISE LOOP  |  ZERO TRAFFIC LIGHTS", f_sub, 5, lx0 + 2, 588, (186, 204, 224, 200))
+    d.rectangle([lx0, 396, lx0 + 7, 434], fill=(*acc_rgb, 245))
+    dt_str = (
+        date_override
+        or cfg.default_date_label
+        or summary.start_local.strftime(f"%Y.%m.%d  ·  %H:%M {cfg.tz_label}")
+    )
+    eyebrow_text = f"{cfg.eyebrow}  ·  {dt_str}" if dt_str else cfg.eyebrow
+    draw_tracked_text(d, eyebrow_text, f_eyebrow, 4, lx0 + 26, 398, (*acc_soft, 238))
+    draw_tracked_text(d, cfg.title, f_title, 10, lx0, 466, (255, 255, 255, 250))
+    if cfg.subtitle:
+        sub_track = 4 if is_left_start else 5
+        draw_tracked_text(d, cfg.subtitle, f_sub, sub_track, lx0 + 2, 588, (192, 208, 226, 205))
 
     # 動態里程上方微標籤 + 分隔線
     f_lbl_sm = ImageFont.truetype(FONT_HELV, 26, index=1)
-    draw_tracked_text(d, "LIVE DISTANCE", f_lbl_sm, 6, lx0 + 2, 725, (150, 174, 198, 200))
-    d.rectangle([lx0, 998, lx0 + 920, 1001], fill=(255, 159, 28, 125))
+    draw_tracked_text(d, "LIVE DISTANCE", f_lbl_sm, 6, lx0 + 2, 725, (158, 180, 204, 205))
+    d.rectangle([lx0, 998, lx0 + 920, 1001], fill=(*acc_rgb, 135))
 
-    # 2. 4.5s 完跑後淡入的 2x2 真實完跑摘要面板
+    # 2. 4.5s 完成後淡入的 2x2 真實數據摘要面板
     stats_img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     sd = ImageDraw.Draw(stats_img)
 
     elapsed_m, elapsed_s = divmod(int(round(summary.elapsed_sec)), 60)
     pace_m, pace_s = divmod(int(round(summary.pace_sec_per_km)), 60)
 
-    metrics = [
-        ("DISTANCE", f"{summary.dist_km:.2f}", "KM", lx0, 1075),
-        ("TIME", f"{elapsed_m:02d}:{elapsed_s:02d}", "MIN", lx0 + 480, 1075),
-        ("AVG PACE", f"{pace_m}'{pace_s:02d}\"", "/KM", lx0, 1340),
-        ("AVG HR", f"{int(round(summary.avg_hr))}", "BPM", lx0 + 480, 1340),
-    ]
+    if cfg.metrics_mode == "hike":
+        metrics = [
+            ("DISTANCE", f"{summary.dist_km:.2f}", "KM", lx0, 1075),
+            ("ELEV GAIN", f"+{int(round(summary.elev_gain_m))}", "M", lx0 + 480, 1075),
+            ("MAX PEAK", f"{int(round(summary.max_ele_m))}", "M", lx0, 1340),
+            ("ROUTE", cfg.route_card_value, cfg.route_card_unit, lx0 + 480, 1340),
+        ]
+    else:
+        metrics = [
+            ("DISTANCE", f"{summary.dist_km:.2f}", "KM", lx0, 1075),
+            ("TIME", f"{elapsed_m:02d}:{elapsed_s:02d}", "MIN", lx0 + 480, 1075),
+            ("AVG PACE", f"{pace_m}'{pace_s:02d}\"", "/KM", lx0, 1340),
+            ("AVG HR", f"{int(round(summary.avg_hr))}", "BPM", lx0 + 480, 1340),
+        ]
+
     f_m_lbl = ImageFont.truetype(FONT_HELV, 26, index=1)
     f_m_val = ImageFont.truetype(FONT_HELV, 94, index=1)
     f_m_unit = ImageFont.truetype(FONT_HELV, 32, index=0)
@@ -388,21 +608,26 @@ def build_static_overlays(summary: RunSummary, pts_xy: np.ndarray, project_fn):
     for lbl, val, unit, mx, my in metrics:
         draw_tracked_text(sd, lbl, f_m_lbl, 6, mx, my, (158, 180, 204, 215))
         vw = draw_tracked_text(sd, val, f_m_val, 3, mx, my + 44, (255, 255, 255, 250))
-        draw_tracked_text(sd, unit, f_m_unit, 3, mx + vw + 18, my + 98, (255, 190, 96, 225))
+        draw_tracked_text(sd, unit, f_m_unit, 3, mx + vw + 18, my + 98, (*acc_soft, 230))
 
-    # 完跑膠囊小標
+    # 完成膠囊小標
     f_badge = ImageFont.truetype(FONT_HELV, 26, index=1)
-    sd.rounded_rectangle([lx0, 1585, lx0 + 420, 1645], radius=30, fill=(255, 159, 28, 36), outline=(255, 178, 66, 170), width=2)
-    draw_tracked_text(sd, "5K LOOP COMPLETED", f_badge, 6, lx0 + 210, 1599, (255, 224, 150, 245), align="center")
+    badge_tw = measure_tracked_text_simple(sd, cfg.badge_text, f_badge, 5)
+    bw = cfg.badge_width if cfg.badge_width is not None else max(380, int(round(badge_tw + 110)))
+    sd.rounded_rectangle([lx0, 1585, lx0 + bw, 1645], radius=30, fill=(*acc_rgb, 38), outline=(*acc_soft, 175), width=2)
+    badge_text_col = (255, 228, 225, 248) if cfg.metrics_mode == "hike" else (255, 224, 150, 245)
+    draw_tracked_text(sd, cfg.badge_text, f_badge, 5, lx0 + bw // 2, 1599, badge_text_col, align="center")
 
-    # 3. 底部黑邊內片尾落款（與主片同風格，確保年份為 NOVEMBER 2026！）
+    # 3. 底部黑邊內片尾落款
     outro_img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     od = ImageDraw.Draw(outro_img)
     f_outro = ImageFont.truetype(FONT_HELV, 34, index=1)
-    outro_y = HEIGHT - BAR_H + (BAR_H - 36) // 2 - 2
+    eff_bar_h = max(60, cfg.bar_h)
+    outro_y = HEIGHT - eff_bar_h + (eff_bar_h - 36) // 2 - 2
+    outro_txt = cfg.outro_text or f"{cfg.eyebrow}  ·  {dt_str}"
     draw_tracked_text(
         od,
-        "IMPERIAL PALACE 5K, TOKYO  ·  NOVEMBER 2026",
+        outro_txt,
         f_outro,
         12,
         WIDTH // 2,
@@ -414,62 +639,98 @@ def build_static_overlays(summary: RunSummary, pts_xy: np.ndarray, project_fn):
     return np.array(base_annot), np.array(stats_img), np.array(outro_img)
 
 
-def render_live_counter_patch(dist_km: float, font_num, font_unit) -> np.ndarray:
+def measure_tracked_text_simple(draw, text: str, font, tracking: int) -> float:
+    if not text:
+        return 0.0
+    widths = [draw.textlength(ch, font=font) for ch in text]
+    return sum(widths) + tracking * max(0, len(widths) - 1)
+
+
+def render_live_counter_patch(
+    dist_km: float,
+    font_num,
+    font_unit,
+    is_heart: bool = False,
+    config: Optional[GpxOutroConfig] = None,
+) -> np.ndarray:
     """在緊密 ROI (960x210) 內繪製抗鋸齒動態里程數，兼顧 4K 銳利度與極速算圖。"""
     pw, ph = 960, 210
     im = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
     val_str = f"{dist_km:.2f}"
-    # 柔和金橘光暈底影
     glow = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    draw_tracked_text(gd, val_str, font_num, 4, 8, 8, (255, 159, 28, 120))
+
+    if config is not None:
+        r, g, b = config.accent_rgb
+        sr, sg, sb = config.accent_soft_rgb
+        g_col = (r, g, b, 125)
+        u_col = (sr, sg, sb, 245)
+        val_col = (255, 246, 240, 255)
+    elif is_heart:
+        g_col = (255, 92, 105, 125)
+        u_col = (255, 158, 165, 245)
+        val_col = (255, 246, 244, 255)
+    else:
+        g_col = (255, 159, 28, 120)
+        u_col = (255, 178, 66, 240)
+        val_col = (255, 246, 220, 255)
+
+    draw_tracked_text(gd, val_str, font_num, 4, 8, 8, g_col)
     glow = glow.filter(ImageFilter.GaussianBlur(radius=10))
     im = Image.alpha_composite(im, glow)
     d = ImageDraw.Draw(im)
-    vw = draw_tracked_text(d, val_str, font_num, 4, 8, 8, (255, 246, 220, 255))
-    draw_tracked_text(d, "KM", font_unit, 6, 8 + vw + 26, 108, (255, 178, 66, 240))
+    vw = draw_tracked_text(d, val_str, font_num, 4, 8, 8, val_col)
+    draw_tracked_text(d, "KM", font_unit, 6, 8 + vw + 26, 108, u_col)
     return np.array(im)
 
 
 def render_map_outro_video(
     gpx_path: Path,
     out_mp4: Path,
-    preview_dir: Path = None,
+    preview_dir: Optional[Path] = None,
+    preset: str = "imperial_palace",
+    date_override: str = "",
+    config: Optional[GpxOutroConfig] = None,
 ):
-    print(f"[GPX 解析] 讀取：{gpx_path}")
-    summary = parse_and_resample_gpx(gpx_path, n_samples=DRAW_FRAMES)
+    cfg = resolve_outro_config(preset=preset, config=config)
+    print(f"[GPX 解析] 讀取：{gpx_path} (preset={cfg.preset_id}, UTC{cfg.tz_offset_hours:+d})")
+    summary = parse_and_resample_gpx(
+        gpx_path,
+        n_samples=DRAW_FRAMES,
+        tz_offset_hours=cfg.tz_offset_hours,
+    )
     elapsed_m, elapsed_s = divmod(int(round(summary.elapsed_sec)), 60)
-    pace_m, pace_s = divmod(int(round(summary.pace_sec_per_km)), 60)
     print(
-        f"  -> 距離 {summary.dist_km:.2f} km | 耗時 {elapsed_m:02d}:{elapsed_s:02d} | "
-        f"均速 {pace_m}'{pace_s:02d}\"/km | 均心率 {summary.avg_hr:.1f} bpm | "
-        f"JST 起跑 {summary.start_jst.strftime('%Y.%m.%d %H:%M')}"
+        f"  -> 距離 {summary.dist_km:.2f} km | 爬升 +{summary.elev_gain_m:.0f} m (最高 {summary.max_ele_m:.0f} m) | "
+        f"耗時 {elapsed_m:02d}:{elapsed_s:02d}"
     )
 
-    base_bgr, pts_xy, project_fn = build_4k_dark_map(summary.points_resampled, zoom=16, style="esri_dark_gray")
+    base_bgr, pts_xy, project_fn = build_4k_dark_map(summary.points_resampled, zoom=cfg.zoom, style="esri_dark_gray")
 
     # 疊加極淡 20% 不透明度完整路線預覽（抗鋸齒）
     preview_mask = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
     pts_int = np.round(pts_xy).astype(np.int32).reshape(-1, 1, 2)
     cv2.polylines(preview_mask, [pts_int], isClosed=True, color=255, thickness=4, lineType=cv2.LINE_AA)
     pv_a = (preview_mask.astype(np.float32) / 255.0) * 0.22
-    pv_color = np.array([245.0, 232.0, 220.0], dtype=np.float32)  # BGR 淡暖灰白
+    pv_color = np.array(cfg.preview_line_bgr, dtype=np.float32)
     base_bgr = np.clip(base_bgr.astype(np.float32) * (1.0 - pv_a[:, :, None]) + pv_color * pv_a[:, :, None], 0, 255).astype(np.uint8)
 
     # 疊加靜態地標與左側標題
-    base_annot_rgba, stats_rgba, outro_rgba = build_static_overlays(summary, pts_xy, project_fn)
+    base_annot_rgba, stats_rgba, outro_rgba = build_static_overlays(
+        summary, pts_xy, project_fn, preset=cfg.preset_id, date_override=date_override, config=cfg
+    )
     base_bgr = alpha_blend_rgba(base_bgr, base_annot_rgba, 1.0)
 
-    # 鎖定 2.0:1 電影上下純黑遮幅
-    base_bgr[:BAR_H, :] = 0
-    base_bgr[HEIGHT - BAR_H :, :] = 0
+    # 鎖定電影上下純黑遮幅
+    bar_h = max(0, cfg.bar_h)
+    if bar_h > 0:
+        base_bgr[:bar_h, :] = 0
+        base_bgr[HEIGHT - bar_h :, :] = 0
 
     # 預建發光軌跡半解析度畫布（1920x1080）加速高斯外發光並保持 4K 絲滑邊緣
     gw, gh = WIDTH // 2, HEIGHT // 2
     pts_half = np.round(pts_xy * 0.5).astype(np.int32).reshape(-1, 1, 2)
 
-    # 預先算好「完整閉合發光圖層」（用於 4.5s–7.5s 定格閃爍期，無需每幀重繪！）
     full_outer = np.zeros((gh, gw), dtype=np.uint8)
     full_inner = np.zeros((gh, gw), dtype=np.uint8)
     cv2.polylines(full_outer, [pts_half], isClosed=True, color=255, thickness=10, lineType=cv2.LINE_AA)
@@ -482,15 +743,13 @@ def render_map_outro_video(
     cv2.polylines(full_core_4k, [pts_int], isClosed=True, color=255, thickness=5, lineType=cv2.LINE_AA)
     full_core_f = full_core_4k.astype(np.float32) / 255.0
 
-    # 預備字型供即時里程跳動使用
     font_live_num = ImageFont.truetype(FONT_HELV, 168, index=1)
     font_live_unit = ImageFont.truetype(FONT_HELV, 48, index=1)
-    final_counter_patch = render_live_counter_patch(summary.dist_km, font_live_num, font_live_unit)
+    final_counter_patch = render_live_counter_patch(summary.dist_km, font_live_num, font_live_unit, config=cfg)
 
-    # 色彩常數（BGR）：#FF9F1C 外暈、(255,188,78) 內暈、#FFF3B0 亮核心
-    col_outer = np.array([28.0, 159.0, 255.0], dtype=np.float32)
-    col_inner = np.array([78.0, 188.0, 255.0], dtype=np.float32)
-    col_core = np.array([176.0, 243.0, 255.0], dtype=np.float32)
+    col_outer = np.array(cfg.glow_outer_bgr, dtype=np.float32)
+    col_inner = np.array(cfg.glow_inner_bgr, dtype=np.float32)
+    col_core = np.array(cfg.glow_core_bgr, dtype=np.float32)
     col_white = np.array([255.0, 255.0, 255.0], dtype=np.float32)
 
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -513,34 +772,32 @@ def render_map_outro_video(
     print(f"[4K 算圖] 啟動 60fps 管線渲染（{TOTAL_FRAMES} 幀 = {TOTAL_SEC:.1f}s）-> {out_mp4}")
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
-    # 預先計算 stats / outro 的緊密 ROI 以加速每幀 alpha 合成
     stats_ys, stats_xs = np.where(stats_rgba[:, :, 3] > 0)
-    sy0, sy1, sx0, sx1 = int(stats_ys.min()), int(stats_ys.max()) + 1, int(stats_xs.min()), int(stats_xs.max()) + 1
-    stats_roi = stats_rgba[sy0:sy1, sx0:sx1]
+    has_stats_roi = stats_ys.size > 0
+    if has_stats_roi:
+        sy0, sy1, sx0, sx1 = int(stats_ys.min()), int(stats_ys.max()) + 1, int(stats_xs.min()), int(stats_xs.max()) + 1
+        stats_roi = stats_rgba[sy0:sy1, sx0:sx1]
 
     outro_ys, outro_xs = np.where(outro_rgba[:, :, 3] > 0)
-    oy0, oy1, ox0, ox1 = int(outro_ys.min()), int(outro_ys.max()) + 1, int(outro_xs.min()), int(outro_xs.max()) + 1
-    outro_roi = outro_rgba[oy0:oy1, ox0:ox1]
+    has_outro_roi = outro_ys.size > 0
+    if has_outro_roi:
+        oy0, oy1, ox0, ox1 = int(outro_ys.min()), int(outro_ys.max()) + 1, int(outro_xs.min()), int(outro_xs.max()) + 1
+        outro_roi = outro_rgba[oy0:oy1, ox0:ox1]
 
-    # 動態里程 ROI 座標
     cx0, cy0 = 202, 768
-
-    # 預定輸出預覽關鍵影格
     preview_frames = {90: "map_t1_5s.jpg", 210: "map_t3_5s.jpg", 279: "map_t4_65s_flash.jpg", 340: "map_t5_65s_stats.jpg"}
     if preview_dir:
         preview_dir.mkdir(parents=True, exist_ok=True)
 
-    # 增量畫布：在 0..269 幀逐步把新線段畫上（O(1) 繪線速度！）
     inc_outer = np.zeros((gh, gw), dtype=np.uint8)
     inc_inner = np.zeros((gh, gw), dtype=np.uint8)
     inc_core = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
 
-    # 軌跡區域緊密 Bounding Box（用於快速只混合地圖區發光，節省 60% 像素運算）
     pad_px = 140
     rx0 = max(0, int(pts_xy[:, 0].min()) - pad_px)
-    ry0 = max(BAR_H, int(pts_xy[:, 1].min()) - pad_px)
+    ry0 = max(bar_h, int(pts_xy[:, 1].min()) - pad_px)
     rx1 = min(WIDTH, int(pts_xy[:, 0].max()) + pad_px)
-    ry1 = min(HEIGHT - BAR_H, int(pts_xy[:, 1].max()) + pad_px)
+    ry1 = min(HEIGHT - bar_h, int(pts_xy[:, 1].max()) + pad_px)
     hrx0, hry0, hrx1, hry1 = rx0 // 2, ry0 // 2, (rx1 + 1) // 2, (ry1 + 1) // 2
     rw, rh = rx1 - rx0, ry1 - ry0
 
@@ -550,7 +807,6 @@ def render_map_outro_video(
             frame = base_bgr.copy()
 
             if f_idx < DRAW_FRAMES:
-                # 0.0s – 4.5s：軌跡繪製期
                 if f_idx > 0:
                     p0h = tuple(pts_half[f_idx - 1, 0])
                     p1h = tuple(pts_half[f_idx, 0])
@@ -572,12 +828,11 @@ def render_map_outro_video(
                 patch = patch * (1.0 - c_roi[:, :, None] * 0.88) + col_core * (c_roi[:, :, None] * 0.96)
                 frame[ry0:ry1, rx0:rx1] = np.clip(patch, 0, 255).astype(np.uint8)
 
-                # 呼吸白色領航光點（外暈隨正弦波柔和呼吸）
                 hx, hy = int(round(pts_xy[f_idx, 0])), int(round(pts_xy[f_idx, 1]))
                 pulse = 1.0 + 0.25 * math.sin(t * 2.0 * math.pi * 2.4)
                 dr = 64
-                dx0, dy0 = max(0, hx - dr), max(BAR_H, hy - dr)
-                dx1, dy1 = min(WIDTH, hx + dr), min(HEIGHT - BAR_H, hy + dr)
+                dx0, dy0 = max(0, hx - dr), max(bar_h, hy - dr)
+                dx1, dy1 = min(WIDTH, hx + dr), min(HEIGHT - bar_h, hy + dr)
                 if dx1 > dx0 and dy1 > dy0:
                     yy_d, xx_d = np.mgrid[dy0:dy1, dx0:dx1].astype(np.float32)
                     dist2 = (xx_d - hx) ** 2 + (yy_d - hy) ** 2
@@ -588,13 +843,11 @@ def render_map_outro_video(
                     dp = dp * (1.0 - core_dot[:, :, None]) + col_white * core_dot[:, :, None]
                     frame[dy0:dy1, dx0:dx1] = np.clip(dp, 0, 255).astype(np.uint8)
 
-                # 即時動態跳動里程數
                 cur_km = float(summary.cum_dist_km[f_idx])
-                cnt_patch = render_live_counter_patch(cur_km, font_live_num, font_live_unit)
+                cnt_patch = render_live_counter_patch(cur_km, font_live_num, font_live_unit, config=cfg)
                 ph, pw = cnt_patch.shape[:2]
                 frame[cy0 : cy0 + ph, cx0 : cx0 + pw] = alpha_blend_rgba(frame[cy0 : cy0 + ph, cx0 : cx0 + pw], cnt_patch, 1.0)
             else:
-                # 4.5s – 7.5s：完跑閉合閃爍 ＋ 數據卡與片尾落款淡入
                 dt_hold = t - DRAW_SEC
                 flash = math.exp(-((dt_hold - 0.16) / 0.26) ** 2)
                 outer_gain = 1.15 + 0.95 * flash
@@ -611,23 +864,22 @@ def render_map_outro_video(
                 patch = patch * (1.0 - c_roi[:, :, None] * 0.88) + core_col * (c_roi[:, :, None] * 0.98)
                 frame[ry0:ry1, rx0:rx1] = np.clip(patch, 0, 255).astype(np.uint8)
 
-                # 定格最終里程數
                 ph, pw = final_counter_patch.shape[:2]
                 frame[cy0 : cy0 + ph, cx0 : cx0 + pw] = alpha_blend_rgba(frame[cy0 : cy0 + ph, cx0 : cx0 + pw], final_counter_patch, 1.0)
 
-                # 平滑淡入 2x2 完跑數據摘要 (4.5s -> 5.25s) 與底部 NOVEMBER 2026 落款 (4.65s -> 5.40s)
-                stats_a = min(1.0, max(0.0, dt_hold / 0.75))
-                stats_a = stats_a * stats_a * (3.0 - 2.0 * stats_a)  # smoothstep
-                frame[sy0:sy1, sx0:sx1] = alpha_blend_rgba(frame[sy0:sy1, sx0:sx1], stats_roi, stats_a)
+                if has_stats_roi:
+                    stats_a = min(1.0, max(0.0, dt_hold / 0.75))
+                    stats_a = stats_a * stats_a * (3.0 - 2.0 * stats_a)
+                    frame[sy0:sy1, sx0:sx1] = alpha_blend_rgba(frame[sy0:sy1, sx0:sx1], stats_roi, stats_a)
 
-                outro_a = min(1.0, max(0.0, (dt_hold - 0.15) / 0.75))
-                outro_a = outro_a * outro_a * (3.0 - 2.0 * outro_a)
-                frame[oy0:oy1, ox0:ox1] = alpha_blend_rgba(frame[oy0:oy1, ox0:ox1], outro_roi, outro_a)
+                if has_outro_roi:
+                    outro_a = min(1.0, max(0.0, (dt_hold - 0.15) / 0.75))
+                    outro_a = outro_a * outro_a * (3.0 - 2.0 * outro_a)
+                    frame[oy0:oy1, ox0:ox1] = alpha_blend_rgba(frame[oy0:oy1, ox0:ox1], outro_roi, outro_a)
 
-            # 確保 2.0:1 頂部純黑邊絕對乾淨（底部黑邊保留落款）
-            frame[:BAR_H, :] = 0
+            if bar_h > 0:
+                frame[:bar_h, :] = 0
 
-            # 最後 1.5s 整幅畫面平滑淡入純黑 (6.0s -> 7.5s)
             if t >= TOTAL_SEC - FADE_OUT_SEC:
                 fade_ratio = max(0.0, (TOTAL_SEC - t) / FADE_OUT_SEC)
                 fade_ratio = fade_ratio * fade_ratio * (3.0 - 2.0 * fade_ratio)
@@ -652,13 +904,25 @@ def render_map_outro_video(
     return summary
 
 
-def main():
-    ap = argparse.ArgumentParser(description="Garmin GPX 電影感 4K 60fps 跑步軌跡地圖動畫")
-    ap.add_argument("--gpx", type=Path, default=DEFAULT_GPX, help="Garmin GPX 檔案路徑")
+def main(argv: Optional[List[str]] = None):
+    ap = argparse.ArgumentParser(description="Garmin GPX 電影感 4K 60fps 軌跡地圖動畫")
+    ap.add_argument("--gpx", type=Path, required=True, help="Garmin GPX 檔案路徑（必填）")
     ap.add_argument("--output", type=Path, default=DEFAULT_OUT, help="獨立 4K 地圖動畫輸出路徑")
     ap.add_argument("--preview-dir", type=Path, default=None, help="選填：輸出關鍵幀預覽圖目錄")
-    args = ap.parse_args()
-    render_map_outro_video(args.gpx, args.output, args.preview_dir)
+    ap.add_argument("--preset", choices=list(BUILTIN_PRESETS.keys()), default="imperial_palace", help="內建路線主題預設")
+    ap.add_argument("--config", type=Path, default=None, help="選填：外部路線設定 JSON 檔路徑（覆寫 --preset）")
+    ap.add_argument("--date-label", type=str, default="", help="選填：自訂日期眉標字串")
+    args = ap.parse_args(argv)
+
+    cfg = GpxOutroConfig.from_json(args.config.expanduser()) if args.config else None
+    render_map_outro_video(
+        args.gpx.expanduser(),
+        args.output.expanduser(),
+        args.preview_dir.expanduser() if args.preview_dir else None,
+        preset=args.preset,
+        date_override=args.date_label,
+        config=cfg,
+    )
 
 
 if __name__ == "__main__":

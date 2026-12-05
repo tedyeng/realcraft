@@ -1018,49 +1018,6 @@ def run_phase1(
     print("=" * 144)
 
 
-def create_cinematic_title_png(out_png: Path, line1: str, line2: str, width: int = 3840, height: int = 2160):
-    from PIL import Image, ImageDraw, ImageFilter, ImageFont
-
-    font_candidates = [
-        "/System/Library/Fonts/ヒラギノ明朝 ProN.ttc",
-        "/System/Library/Fonts/Hiragino Sans GB.ttc",
-        "/System/Library/Fonts/STHeiti Light.ttc",
-    ]
-    font_path = next((p for p in font_candidates if Path(p).exists()), None)
-    if not font_path:
-        raise RuntimeError("找不到 macOS 內建中/日文字型")
-
-    helv_path = "/System/Library/Fonts/HelveticaNeue.ttc"
-    font_main = ImageFont.truetype(font_path, 120, index=0)
-    font_sub = ImageFont.truetype(helv_path, 46, index=1) if Path(helv_path).exists() else ImageFont.truetype(font_path, 46, index=0)
-
-    track1, track2 = 26, 12
-
-    def draw_tracked_text(draw_obj, text: str, font, tracking: int, center_x: int, y: int, fill):
-        char_widths = [(ch, draw_obj.textlength(ch, font=font)) for ch in text]
-        total_w = sum(w for _, w in char_widths) + tracking * max(0, len(char_widths) - 1)
-        x = center_x - total_w / 2.0
-        for ch, adv in char_widths:
-            draw_obj.text((x, y), ch, font=font, fill=fill)
-            x += adv + tracking
-
-    shadow_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    s_draw = ImageDraw.Draw(shadow_layer)
-    cx = width // 2
-    y1, y2 = height // 2 - 104, height // 2 + 54
-
-    draw_tracked_text(s_draw, line1, font_main, track1, cx + 4, y1 + 4, (0, 0, 0, 225))
-    draw_tracked_text(s_draw, line2, font_sub, track2, cx + 3, y2 + 3, (0, 0, 0, 225))
-    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=8))
-
-    text_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    t_draw = ImageDraw.Draw(text_layer)
-    draw_tracked_text(t_draw, line1, font_main, track1, cx, y1, (255, 255, 255, 252))
-    draw_tracked_text(t_draw, line2, font_sub, track2, cx, y2, (245, 245, 245, 242))
-
-    Image.alpha_composite(shadow_layer, text_layer).save(out_png, "PNG")
-
-
 def run_phase2(
     json_path: Path,
     output_path: Path,
@@ -1071,181 +1028,106 @@ def run_phase2(
     ambient_volume: str = "0.08",
     format_mode: str = "landscape",
 ):
+    """[Deprecated] 將 Stage 1 JSON 轉為臨時 ThemeProject 並委派給 reelcraft.renderer.render_edition 執行算圖。"""
     if not json_path.exists():
         print(f"[錯誤] 找不到階段一分析檔案：{json_path}，請先執行 --phase 1", file=sys.stderr)
         sys.exit(1)
 
-    data = json.loads(json_path.read_text(encoding="utf-8"))
-    target_fps = data["target_fps"]
-    is_reel = format_mode == "reel"
-    target_w, target_h = (2160, 3840) if is_reel else (TARGET_WIDTH, TARGET_HEIGHT)
-    xfade_dur = 0.30 if is_reel else XFADE_DURATION
-    fade_in_sec = 0.35 if is_reel else FADE_IN_SEC
-    fade_out_sec = 1.80 if is_reel else FADE_OUT_SEC
+    print(
+        "[棄用提示] `auto_highlight_edit.py --phase 2` 將於未來版本移除，建議改用 "
+        "`projects/<theme_id>.py` 或 `reelcraft render <theme_id>` 取得完整多版本算圖能力（本次已自動轉導至主算圖引擎）。",
+        file=sys.stderr,
+    )
 
-    clips = [(v, seg) for v in data["videos"] for seg in v["segments"]]
-    if not clips:
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    target_fps = int(data.get("target_fps") or 60)
+    is_reel = format_mode == "reel"
+    xfade_dur = 0.30 if is_reel else XFADE_DURATION
+
+    clips_raw = [(v, seg) for v in data.get("videos", []) for seg in v.get("segments", [])]
+    if not clips_raw:
         print("[錯誤] 沒有任何選中的片段可供剪輯。", file=sys.stderr)
         sys.exit(1)
 
-    work_dir = Path(tempfile.mkdtemp(prefix="video_edit_clips_"))
-    intermediate_files: List[Tuple[Path, float]] = []
+    from reelcraft.models import EditionSpec, ThemeProject, clip as make_clip
+    from reelcraft.renderer import render_edition
 
-    try:
-        def preprocess_clip(args_tuple):
-            idx, v, seg = args_tuple
-            clip_out = work_dir / f"clip_{idx:03d}.mov"
-            dur = float(seg["duration"])
-            start = float(seg["start"])
+    raw_src = data.get("source_dir")
+    source_dir = Path(raw_src).expanduser() if raw_src else Path(clips_raw[0][0]["filepath"]).parent
 
-            vf_parts = []
-            if v["is_hdr"]:
-                vf_parts.append("colorspace=all=bt709:iall=bt2020:fast=0,eq=gamma=0.92:saturation=1.10,format=yuv420p")
-            else:
-                vf_parts.append("format=yuv420p")
-
-            vf_parts.append(
-                f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                f"crop={target_w}:{target_h},setsar=1,fps={target_fps}"
+    clip_specs = []
+    for idx, (v, seg) in enumerate(clips_raw):
+        filename = v.get("filename") or Path(v["filepath"]).name
+        file_ref = filename if (source_dir / filename).exists() else str(v["filepath"])
+        clip_specs.append(
+            make_clip(
+                file=file_ref,
+                start=float(seg["start"]),
+                dur=float(seg["duration"]),
+                hdr=bool(v.get("is_hdr", False)),
+                trans="none" if idx == 0 else "fade",
+                trans_dur=xfade_dur,
             )
-            vf_str = ",".join(vf_parts)
+        )
 
-            cmd = [FFMPEG_BIN, "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", v["filepath"]]
-            if v["has_audio"]:
-                cmd += [
-                    "-map", "0:v:0", "-map", "0:a:0",
-                    "-vf", vf_str,
-                    "-af", f"aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{dur:.3f}",
-                ]
-            else:
-                cmd += [
-                    "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
-                    "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str,
-                ]
+    use_bgm = music_track is not None and music_track.exists()
+    if music_track is not None and not use_bgm:
+        print(f"[警告] 找不到指定的配樂檔案：{music_track}，將改以原始現場環境音輸出。", file=sys.stderr)
 
-            cmd += [
-                "-c:v", "hevc_videotoolbox", "-b:v", "65M", "-tag:v", "hvc1",
-                "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
-                "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-                "-c:a", "pcm_s16le", "-shortest", str(clip_out),
-            ]
-            subprocess.run(cmd, check=True)
-            actual_info = probe_video(clip_out)
-            v_st = next(s for s in actual_info["streams"] if s.get("codec_type") == "video")
-            actual_dur = float(v_st.get("duration") or actual_info["format"].get("duration") or dur)
-            print(f"  [{idx:02d}/{len(clips):02d}] 完成預處理 {v['filename']} ({fmt_time(start)} - {fmt_time(seg['end'])})", flush=True)
-            return idx, clip_out, actual_dur
+    output_path = output_path.expanduser()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    stem = output_path.stem[:-3] if output_path.stem.endswith("_4K") else output_path.stem
 
-        tasks = [(idx, v, seg) for idx, (v, seg) in enumerate(clips, start=1)]
-        results_map = {}
-        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
-            for idx, clip_out, actual_dur in executor.map(preprocess_clip, tasks):
-                results_map[idx] = (clip_out, actual_dur)
+    ed = EditionSpec(
+        name="Phase 2 Auto Highlight",
+        output_stem=stem,
+        clips=clip_specs,
+        bgm_tracks=[music_track.name] if use_bgm else [],
+        bgm_mode="single",
+        ambient_volume=ambient_volume,
+    )
 
-        for idx in range(1, len(clips) + 1):
-            intermediate_files.append(results_map[idx])
+    has_title = bool(cinematic and (title_main or title_sub))
+    project = ThemeProject(
+        theme_id=f"phase2_{stem}",
+        source_dir=source_dir,
+        title_main=title_main if cinematic else "",
+        title_sub=title_sub if cinematic else "",
+        outro_text="",
+        editions={"phase2": ed},
+        music_dir=music_track.parent if use_bgm else None,
+        output_dir=output_path.parent,
+        color_grade=(
+            "eq=contrast=1.07:saturation=1.08,colorbalance=rs=-0.02:bs=0.03:rh=0.03:bh=-0.02"
+            if cinematic
+            else "null"
+        ),
+        format_mode="reel" if is_reel else "landscape",
+        target_fps=target_fps,
+        bar_h=(0 if is_reel else 276) if cinematic else 0,
+        intro_dim_alpha=0.25 if has_title else 0.0,
+        scene_xfade_sec=xfade_dur,
+        fade_in_sec=0.35 if is_reel else FADE_IN_SEC,
+        fade_out_sec=1.80 if is_reel else FADE_OUT_SEC,
+        title_start_sec=0.25 if is_reel else 0.60,
+        title_fade_in_sec=0.45 if is_reel else 1.00,
+        title_fade_out_start=(2.25 if is_reel else 4.50) if has_title else 0.0,
+        title_fade_out_sec=(0.55 if is_reel else 1.00) if has_title else 0.01,
+        outro_dur_sec=0.5,
+        outro_fade_in_sec=0.1,
+        outro_fade_out_sec=0.1,
+        grain_strength=3 if cinematic else 0,
+        auto_contrast=False,
+    )
 
-        inputs = []
-        for p, _ in intermediate_files:
-            inputs += ["-i", str(p)]
-
-        title_input_idx = None
-        if cinematic and (title_main or title_sub):
-            title_png = work_dir / "cinematic_title.png"
-            create_cinematic_title_png(title_png, title_main, title_sub, target_w, target_h)
-            title_input_idx = len(intermediate_files)
-            inputs += ["-framerate", str(target_fps), "-loop", "1", "-t", "6.0", "-i", str(title_png)]
-
-        filter_lines = []
-        n = len(intermediate_files)
-        if n == 1:
-            total_dur = intermediate_files[0][1]
-            fade_out_st = max(0.0, total_dur - fade_out_sec)
-            v_src_label = "[0:v]"
-            filter_lines.append(f"[0:a]afade=t=in:st=0:d={fade_in_sec},afade=t=out:st={fade_out_st:.3f}:d={fade_out_sec}[aout]")
-        else:
-            offset = intermediate_files[0][1] - xfade_dur
-            prev_v = "[0:v]"
-            for i in range(1, n):
-                out_v = f"[v{i}]" if i < n - 1 else "[v_xfade]"
-                filter_lines.append(f"{prev_v}[{i}:v]xfade=transition=fade:duration={xfade_dur}:offset={offset:.3f}{out_v}")
-                prev_v = out_v
-                if i < n - 1:
-                    offset += intermediate_files[i][1] - xfade_dur
-
-            total_dur = offset + intermediate_files[-1][1]
-            fade_out_st = max(0.0, total_dur - fade_out_sec)
-            v_src_label = "[v_xfade]"
-
-            prev_a = "[0:a]"
-            for i in range(1, n):
-                out_a = f"[a{i}]" if i < n - 1 else "[a_xfade]"
-                filter_lines.append(f"{prev_a}[{i}:a]acrossfade=d={xfade_dur}:c1=tri:c2=tri{out_a}")
-                prev_a = out_a
-            filter_lines.append(f"[a_xfade]afade=t=in:st=0:d={fade_in_sec},afade=t=out:st={fade_out_st:.3f}:d={fade_out_sec}[aout]")
-
-        if cinematic:
-            bar_h = 0 if is_reel else 276
-            out_lbl = "[v_graded]" if title_input_idx is not None else "[vout]"
-            vf_grade = [
-                f"{v_src_label}eq=contrast=1.07:saturation=1.08",
-                "colorbalance=rs=-0.02:bs=0.03:rh=0.03:bh=-0.02",
-                "noise=alls=3:allf=t+u",
-            ]
-            if bar_h > 0:
-                bottom_y = target_h - bar_h
-                vf_grade.append(f"drawbox=x=0:y=0:w={target_w}:h={bar_h}:color=black:t=fill")
-                vf_grade.append(f"drawbox=x=0:y={bottom_y}:w={target_w}:h={bar_h}:color=black:t=fill")
-            vf_grade.append(f"fade=t=in:st=0:d={fade_in_sec},fade=t=out:st={fade_out_st:.3f}:d={fade_out_sec}{out_lbl}")
-            filter_lines.append(",".join(vf_grade))
-            if title_input_idx is not None:
-                t_in_st = 0.25 if is_reel else 0.6
-                t_in_d = 0.45 if is_reel else 1.0
-                t_out_st = 2.25 if is_reel else 4.5
-                t_out_d = 0.55 if is_reel else 1.0
-                filter_lines.append(f"[{title_input_idx}:v]format=rgba,fade=t=in:st={t_in_st}:d={t_in_d}:alpha=1,fade=t=out:st={t_out_st}:d={t_out_d}:alpha=1[t_anim]")
-                filter_lines.append("[v_graded][t_anim]overlay=0:0:shortest=0:eof_action=pass,format=yuv420p[vout]")
-        else:
-            filter_lines.append(f"{v_src_label}fade=t=in:st=0:d={fade_in_sec},fade=t=out:st={fade_out_st:.3f}:d={fade_out_sec}[vout]")
-
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        use_bgm = music_track is not None and music_track.exists()
-        target_video_out = (work_dir / "raw_4k.mp4") if use_bgm else output_path
-
-        final_cmd = [
-            FFMPEG_BIN, "-y", *inputs,
-            "-filter_complex", ";".join(filter_lines),
-            "-map", "[vout]", "-map", "[aout]",
-            "-c:v", "hevc_videotoolbox", "-b:v", VIDEO_BITRATE, "-tag:v", "hvc1",
-            "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-            "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart",
-            str(target_video_out),
-        ]
-        subprocess.run(final_cmd, check=True)
-
-        if use_bgm:
-            bgm_fade_st = max(0.0, total_dur - 3.0)
-            subprocess.run([
-                FFMPEG_BIN, "-y", "-v", "error",
-                "-i", str(target_video_out), "-i", str(music_track),
-                "-filter_complex",
-                f"[0:a]highpass=f=150,volume={ambient_volume}[amb];"
-                f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{total_dur:.3f},volume=-2.5dB,"
-                f"afade=t=in:st=0:d=1.0,afade=t=out:st={bgm_fade_st:.3f}:d=3.0[mus];"
-                "[amb][mus]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]",
-                "-map", "0:v:0", "-map", "[aout]",
-                "-c:v", "copy", "-c:a", "aac", "-b:a", "320k", "-ar", "48000",
-                "-movflags", "+faststart", str(output_path),
-            ], check=True)
-        else:
-            print("[資訊] 未指定背景音樂（或已停用配樂），保留 100% 原始現場環境音輸出。")
-
-        print(f"\n[完成] 最終 4K 成片已輸出至：{output_path}")
-    finally:
-        shutil.rmtree(work_dir, ignore_errors=True)
+    render_edition(project, "phase2", keep_cache=False, preview=False, sync_doc=False)
+    generated_4k = output_path.parent / f"{stem}_4K.mp4"
+    if generated_4k.exists() and generated_4k.resolve() != output_path.resolve():
+        shutil.move(str(generated_4k), str(output_path))
+    print(f"\n[完成] 最終 4K 成片已輸出至：{output_path}")
 
 
-def main():
+def main(argv: Optional[List[str]] = None):
     parser = argparse.ArgumentParser(description="通用兩階段旅遊影片智慧挑片與自動剪輯工具")
     parser.add_argument("--phase", type=int, choices=[1, 2], required=True, help="執行階段 (1: 智慧分析, 2: 剪輯輸出)")
     parser.add_argument("--source", type=Path, help="原始素材資料夾 (--phase 1 必填)")
@@ -1261,7 +1143,7 @@ def main():
     parser.add_argument("--theme", type=str, default=None, help="指定一兩句影片主題描述：自動開啟 --recall-pool 並於階段一完成後呼叫 Gemini VLM 產出槽位策展初稿")
     parser.add_argument("--theme-id", type=str, default=None, help="搭配 --theme 使用之主題識別碼（預設自動由資料夾名正規化）")
     parser.add_argument("--target-duration", type=float, default=None, help="搭配 --theme 使用之目標軟片長秒數（預設橫式 70s、直式 32s）")
-    parser.add_argument("--vlm-model", type=str, default="gemini-2.5-flash", help="搭配 --theme 使用之 Gemini 模型名稱（預設 gemini-2.5-flash）")
+    parser.add_argument("--vlm-model", type=str, default=None, help="搭配 --theme 使用之 Gemini 模型名稱（預設使用 theme_slot_curator.DEFAULT_VLM_MODEL）")
     parser.add_argument("--allow-vlm-reorder", action="store_true", help="搭配 --theme 時允許同槽位內依 VLM 順序重排")
     parser.add_argument("--out-json", type=Path, default=None, help="搭配 --theme 時之策展紀錄 JSON 輸出路徑")
     parser.add_argument("--out-project", type=Path, default=None, help="搭配 --theme 時之草稿專案檔輸出路徑（預設 projects/<theme_id>_draft.py）")
@@ -1273,7 +1155,7 @@ def main():
     parser.add_argument("--cinematic", action="store_true", help="啟用電影感版本 (電影調色 + 底片顆粒 + 片頭標題；橫式含 2.39:1 遮幅，直式全滿版)")
     parser.add_argument("--title-main", type=str, default="", help="電影版片頭主標題")
     parser.add_argument("--title-sub", type=str, default="", help="電影版片頭副標題")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.phase == 1:
         if not args.source:
@@ -1324,7 +1206,7 @@ def main():
                 theme_id=args.theme_id,
                 format_mode=args.format,
                 target_duration=args.target_duration,
-                vlm_model=args.vlm_model,
+                vlm_model=args.vlm_model or curator.DEFAULT_VLM_MODEL,
                 allow_vlm_reorder=args.allow_vlm_reorder,
                 out_json=args.out_json.expanduser() if args.out_json else None,
                 out_project=args.out_project.expanduser() if args.out_project else None,

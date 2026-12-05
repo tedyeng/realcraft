@@ -400,7 +400,7 @@ def review_rendered_video(
     return out_json, out_md, verified
 
 
-def main():
+def main(argv: Optional[List[str]] = None):
     parser = argparse.ArgumentParser(description="Gemini 多模態成片自動審片與防幻覺核實工具")
     parser.add_argument("--video", type=Path, required=True, help="待審片之 MP4 路徑（建議傳入 _PREVIEW.mp4 / _720p.mp4 / _1080p.mp4）")
     parser.add_argument("--title", type=str, default="旅遊微電影", help="影片標題或主題簡述")
@@ -408,7 +408,7 @@ def main():
     parser.add_argument("--timeline", type=Path, default=None, help="可選的 docs/themes/<id>_timeline.md 分鏡時間軸檔案")
     parser.add_argument("--out-dir", type=Path, default=Path("tmp"), help="審片報告輸出目錄（預設 tmp/）")
     parser.add_argument("--model", type=str, default=DEFAULT_VLM_MODEL, help=f"Gemini 模型名稱（預設 {DEFAULT_VLM_MODEL}）")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     try:
         review_rendered_video(

@@ -1,0 +1,224 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+
+import gpx_map_outro as gpx_mod
+from gpx_map_outro import (
+    BUILTIN_PRESETS,
+    GpxLandmark,
+    GpxOutroConfig,
+    build_static_overlays,
+    parse_and_resample_gpx,
+)
+
+
+def _write_synthetic_gpx(path: Path) -> None:
+    """Create a valid Garmin GPX file with 20 trackpoints (~1.5 km loop, HR, CAD, ELE)."""
+    pts = []
+    # Small loop around (35.68, 139.75) with one cad=0 pause point
+    coords = [
+        (35.6800, 139.7500, 20.0, 145, 172),
+        (35.6805, 139.7510, 22.0, 148, 174),
+        (35.6810, 139.7520, 25.0, 150, 175),
+        (35.6815, 139.7530, 27.0, 152, 0),    # pause point (cad == 0)
+        (35.6820, 139.7535, 30.0, 154, 176),
+        (35.6825, 139.7530, 33.0, 155, 176),
+        (35.6830, 139.7520, 35.0, 156, 178),
+        (35.6825, 139.7510, 32.0, 154, 175),
+        (35.6818, 139.7502, 28.0, 151, 174),
+        (35.6810, 139.7498, 25.0, 149, 173),
+        (35.6804, 139.7499, 22.0, 147, 172),
+        (35.68005, 139.75002, 20.5, 146, 170),  # < 30m from start -> auto-closes
+    ]
+    for i, (lat, lon, ele, hr, cad) in enumerate(coords):
+        sec = i * 25
+        mm, ss = divmod(sec, 60)
+        pts.append(
+            f"""      <trkpt lat="{lat}" lon="{lon}">
+        <ele>{ele}</ele>
+        <time>2026-11-10T01:{mm:02d}:{ss:02d}Z</time>
+        <extensions>
+          <ns3:TrackPointExtension>
+            <ns3:hr>{hr}</ns3:hr>
+            <ns3:cad>{cad}</ns3:cad>
+          </ns3:TrackPointExtension>
+        </extensions>
+      </trkpt>"""
+        )
+
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<gpx version="1.1" creator="ReelCraftTest"\n'
+        '     xmlns="http://www.topografix.com/GPX/1/1"\n'
+        '     xmlns:ns3="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">\n'
+        "  <trk><name>Test Loop</name><trkseg>\n"
+        + "\n".join(pts)
+        + "\n  </trkseg></trk>\n</gpx>\n"
+    )
+    path.write_text(xml, encoding="utf-8")
+
+
+class TestGpxMapOutro(unittest.TestCase):
+    def test_no_hardcoded_personal_path_remains(self):
+        src = Path(gpx_mod.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("/Users/tedyeng", src)
+        self.assertFalse(hasattr(gpx_mod, "DEFAULT_GPX"))
+
+    def test_builtin_presets_and_json_config_loading(self):
+        self.assertIn("imperial_palace", BUILTIN_PRESETS)
+        self.assertIn("neihu_heart", BUILTIN_PRESETS)
+        self.assertEqual(BUILTIN_PRESETS["imperial_palace"].tz_offset_hours, 9)
+        self.assertEqual(BUILTIN_PRESETS["imperial_palace"].metrics_mode, "run")
+        self.assertEqual(BUILTIN_PRESETS["neihu_heart"].tz_offset_hours, 8)
+        self.assertEqual(BUILTIN_PRESETS["neihu_heart"].metrics_mode, "hike")
+
+        custom_dict = {
+            "preset_id": "mount_takao",
+            "eyebrow": "MOUNT TAKAO TRAIL",
+            "title": "高尾山 · 縱走軌跡",
+            "subtitle": "INARIYAMA RIDGE  |  SUMMIT 599M",
+            "start_badge": "TRAILHEAD",
+            "start_name": "高尾山口駅",
+            "start_align": "left",
+            "zoom": 14,
+            "tz_offset_hours": 9,
+            "tz_label": "JST",
+            "metrics_mode": "hike",
+            "badge_text": "TAKAO SUMMIT COMPLETED",
+            "outro_text": "MOUNT TAKAO, TOKYO  ·  2026",
+            "landmarks": [
+                {"lat": 35.625, "lon": 139.243, "label": "高尾山頂 599m", "ox": 0, "oy": -40, "align": "center"}
+            ],
+        }
+        with tempfile.TemporaryDirectory() as td:
+            cfg_path = Path(td) / "takao.json"
+            cfg_path.write_text(json.dumps(custom_dict, ensure_ascii=False), encoding="utf-8")
+            cfg = GpxOutroConfig.from_json(cfg_path)
+
+        self.assertEqual(cfg.preset_id, "mount_takao")
+        self.assertEqual(cfg.zoom, 14)
+        self.assertEqual(len(cfg.landmarks), 1)
+        self.assertIsInstance(cfg.landmarks[0], GpxLandmark)
+        self.assertEqual(cfg.landmarks[0].label, "高尾山頂 599m")
+
+        bad_dict = dict(custom_dict, metrics_mode="swim")
+        with self.assertRaises(ValueError):
+            GpxOutroConfig.from_dict(bad_dict)
+
+    def test_parse_and_resample_gpx_stats_and_timezone(self):
+        with tempfile.TemporaryDirectory() as td:
+            gpx_path = Path(td) / "test.gpx"
+            _write_synthetic_gpx(gpx_path)
+
+            summary_jst = parse_and_resample_gpx(gpx_path, n_samples=60, tz_offset_hours=9)
+            summary_cst = parse_and_resample_gpx(gpx_path, n_samples=60, tz_offset_hours=8)
+
+            self.assertEqual(summary_jst.points_resampled.shape, (60, 2))
+            self.assertEqual(summary_jst.cum_dist_km.shape, (60,))
+            self.assertGreater(summary_jst.dist_km, 0.8)
+            self.assertAlmostEqual(summary_jst.elapsed_sec, 11 * 25.0)
+            # One cad=0 segment (25s) excluded from moving_sec
+            self.assertAlmostEqual(summary_jst.moving_sec, 10 * 25.0)
+            self.assertGreater(summary_jst.elev_gain_m, 0.0)
+            self.assertEqual(summary_jst.max_ele_m, 35.0)
+            self.assertGreater(summary_jst.avg_hr, 145.0)
+            # Loop closed back near start
+            self.assertAlmostEqual(summary_jst.points_resampled[-1, 0], summary_jst.points_resampled[0, 0], places=4)
+
+            # Timezone verification: 01:00Z -> 10:00 JST (+9) vs 09:00 CST (+8)
+            self.assertEqual(summary_jst.start_local.utcoffset(), timedelta(hours=9))
+            self.assertEqual(summary_jst.start_local.hour, 10)
+            self.assertEqual(summary_jst.start_jst.hour, 10)
+            self.assertEqual(summary_cst.start_local.utcoffset(), timedelta(hours=8))
+            self.assertEqual(summary_cst.start_local.hour, 9)
+
+    def test_build_static_overlays_with_custom_config_offline(self):
+        with tempfile.TemporaryDirectory() as td:
+            gpx_path = Path(td) / "test.gpx"
+            _write_synthetic_gpx(gpx_path)
+            summary = parse_and_resample_gpx(gpx_path, n_samples=40, tz_offset_hours=8)
+            pts_xy = np.column_stack([
+                np.linspace(1800.0, 2900.0, 40),
+                np.linspace(600.0, 1400.0, 40),
+            ]).astype(np.float32)
+
+            cfg = GpxOutroConfig(
+                preset_id="custom_hike",
+                eyebrow="CUSTOM RIDGE",
+                title="自訂山徑 · 軌跡",
+                subtitle="CUSTOM SUBTITLE",
+                start_badge="START",
+                start_name="登山口",
+                start_align="left",
+                tz_offset_hours=8,
+                tz_label="CST",
+                metrics_mode="hike",
+                landmarks=[GpxLandmark(35.682, 139.752, "三角點", 20, -20, "left")],
+            )
+            base_rgba, stats_rgba, outro_rgba = build_static_overlays(
+                summary,
+                pts_xy,
+                lambda lat, lon: (2400.0, 1000.0),
+                config=cfg,
+            )
+            self.assertEqual(base_rgba.shape, (2160, 3840, 4))
+            self.assertEqual(stats_rgba.shape, (2160, 3840, 4))
+            self.assertEqual(outro_rgba.shape, (2160, 3840, 4))
+            self.assertGreater(int(base_rgba[:, :, 3].max()), 0)
+            self.assertGreater(int(stats_rgba[:, :, 3].max()), 0)
+            self.assertGreater(int(outro_rgba[:, :, 3].max()), 0)
+
+    def test_right_aligned_start_leader_uses_custom_accent_soft_rgb(self):
+        with tempfile.TemporaryDirectory() as td:
+            gpx_path = Path(td) / "test.gpx"
+            _write_synthetic_gpx(gpx_path)
+            summary = parse_and_resample_gpx(gpx_path, n_samples=20, tz_offset_hours=9)
+            pts_xy = np.column_stack([
+                np.linspace(2200.0, 2600.0, 20),
+                np.linspace(900.0, 1200.0, 20),
+            ]).astype(np.float32)
+
+            custom_soft = (12, 220, 180)
+            cfg = GpxOutroConfig(
+                preset_id="custom_right",
+                eyebrow="CUSTOM RIGHT",
+                title="右側起點 · 測試",
+                subtitle="SUB",
+                start_badge="START",
+                start_name="起點",
+                start_align="right",
+                accent_rgb=(0, 180, 140),
+                accent_soft_rgb=custom_soft,
+            )
+            base_rgba, _, _ = build_static_overlays(
+                summary,
+                pts_xy,
+                lambda lat, lon: (2400.0, 1000.0),
+                config=cfg,
+            )
+            # Leader line is drawn horizontally at y=sy (900) from sx-76 to sx-26 (x=2124..2174)
+            sx, sy = int(pts_xy[0, 0]), int(pts_xy[0, 1])
+            line_slice = base_rgba[sy, sx - 60 : sx - 40]
+            self.assertTrue(np.any(line_slice[:, 3] > 0))
+            nonzero = line_slice[line_slice[:, 3] > 0]
+            self.assertTrue(np.all(nonzero[:, :3] == np.array(custom_soft, dtype=np.uint8)))
+
+    def test_cli_requires_gpx_and_shows_config_option(self):
+        res_help = subprocess.run([sys.executable, "gpx_map_outro.py", "--help"], capture_output=True, text=True)
+        self.assertEqual(res_help.returncode, 0)
+        self.assertIn("--gpx", res_help.stdout)
+        self.assertIn("--config", res_help.stdout)
+
+        res_missing = subprocess.run([sys.executable, "gpx_map_outro.py"], capture_output=True, text=True)
+        self.assertNotEqual(res_missing.returncode, 0)
+        self.assertIn("--gpx", res_missing.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

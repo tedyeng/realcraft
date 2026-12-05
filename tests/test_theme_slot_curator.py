@@ -289,6 +289,68 @@ class TestGeminiClientAndBatching(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("GEMINI_API_KEY", res.stderr)
 
+    def test_call_gemini_json_none_or_empty_model_uses_default_and_fallback(self):
+        requested_urls = []
+
+        def fake_urlopen(req, timeout=90):
+            requested_urls.append(req.full_url)
+            if len(requested_urls) == 1:
+                raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+            payload = {"candidates": [{"content": {"parts": [{"text": json.dumps({"ok": True})}]}}]}
+            resp = io.BytesIO(json.dumps(payload).encode("utf-8"))
+            resp.__enter__ = lambda s: s
+            resp.__exit__ = lambda s, *a: None
+            return resp
+
+        for blank_model in (None, "", "   "):
+            requested_urls.clear()
+            with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                out = curator.call_gemini_json(
+                    [{"text": "ping"}],
+                    api_key="KEY123",
+                    model=blank_model,
+                    sleep_fn=lambda _: None,
+                )
+            self.assertEqual(out, {"ok": True})
+            self.assertEqual(len(requested_urls), 2)
+            self.assertIn(f"/{curator.DEFAULT_VLM_MODEL}:generateContent", requested_urls[0])
+            expected_fb = next(m for m in curator.FALLBACK_VLM_MODELS if m != curator.DEFAULT_VLM_MODEL)
+            self.assertIn(f"/{expected_fb}:generateContent", requested_urls[1])
+
+    def test_auto_highlight_edit_theme_uses_default_vlm_model_and_respects_override(self):
+        import auto_highlight_edit
+
+        with tempfile.TemporaryDirectory() as td:
+            src_dir = Path(td) / "clips"
+            src_dir.mkdir()
+            json_out = Path(td) / "analysis.json"
+            cs_dir = Path(td) / "sheets"
+
+            with patch.object(curator, "resolve_gemini_api_key", return_value="TEST_KEY"), \
+                 patch.object(auto_highlight_edit, "run_phase1") as mock_phase1, \
+                 patch.object(curator, "run_curation_pipeline") as mock_curate:
+                auto_highlight_edit.main([
+                    "--phase", "1",
+                    "--source", str(src_dir),
+                    "--theme", "靜謐古剎",
+                    "--json", str(json_out),
+                    "--contact-sheet", str(cs_dir),
+                ])
+                mock_phase1.assert_called_once()
+                mock_curate.assert_called_once()
+                self.assertEqual(mock_curate.call_args.kwargs["vlm_model"], curator.DEFAULT_VLM_MODEL)
+
+                mock_curate.reset_mock()
+                auto_highlight_edit.main([
+                    "--phase", "1",
+                    "--source", str(src_dir),
+                    "--theme", "靜謐古剎",
+                    "--vlm-model", "gemini-2.5-pro",
+                    "--json", str(json_out),
+                    "--contact-sheet", str(cs_dir),
+                ])
+                self.assertEqual(mock_curate.call_args.kwargs["vlm_model"], "gemini-2.5-pro")
+
 
 if __name__ == "__main__":
     unittest.main()

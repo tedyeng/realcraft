@@ -527,12 +527,13 @@ def format_candidates_table(candidate_ids: List[int], candidates_by_id: Dict[int
 def call_gemini_json(
     parts: List[dict],
     api_key: str,
-    model: str = DEFAULT_VLM_MODEL,
+    model: Optional[str] = DEFAULT_VLM_MODEL,
     timeout_sec: int = 90,
     max_retries: int = 3,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> dict:
     """使用標準庫 urllib.request 與 HTTP Header x-goog-api-key 呼叫 Gemini API 並解析 JSON（含預設模型 404/503 自動備援）。"""
+    model = (model or "").strip() or DEFAULT_VLM_MODEL
     body = {
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
@@ -654,11 +655,12 @@ def curate_slots_with_gemini(
     format_mode: str,
     target_duration: float,
     api_key: Optional[str] = None,
-    model: str = DEFAULT_VLM_MODEL,
+    model: Optional[str] = DEFAULT_VLM_MODEL,
     allow_vlm_reorder: bool = False,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Tuple[dict, Dict[int, dict]]:
     """執行單批 (<=4 張) 或兩階段 (>4 張) Gemini Vision 槽位策展並回傳正規化結果。"""
+    model = (model or "").strip() or DEFAULT_VLM_MODEL
     key = resolve_gemini_api_key(api_key)
     if not key:
         raise RuntimeError(
@@ -739,7 +741,7 @@ def run_curation_pipeline(
     theme_id: Optional[str] = None,
     format_mode: str = "auto",
     target_duration: Optional[float] = None,
-    vlm_model: str = DEFAULT_VLM_MODEL,
+    vlm_model: Optional[str] = DEFAULT_VLM_MODEL,
     allow_vlm_reorder: bool = False,
     out_json: Optional[Path] = None,
     out_project: Optional[Path] = None,
@@ -747,6 +749,7 @@ def run_curation_pipeline(
     api_key: Optional[str] = None,
 ) -> Tuple[Path, Path, dict]:
     """完整執行 Stage 1B：讀取分析 JSON -> Gemini 槽位策展 -> 輸出 curated JSON 與 _draft.py。"""
+    eff_vlm_model = (vlm_model or "").strip() or DEFAULT_VLM_MODEL
     if not json_path.exists():
         raise FileNotFoundError(f"找不到 Stage 1A 分析檔案：{json_path}")
     analysis_data = json.loads(json_path.read_text(encoding="utf-8"))
@@ -766,7 +769,7 @@ def run_curation_pipeline(
         format_mode=eff_format,
         target_duration=eff_target_dur,
         api_key=api_key,
-        model=vlm_model,
+        model=eff_vlm_model,
         allow_vlm_reorder=allow_vlm_reorder,
     )
 

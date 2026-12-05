@@ -1,0 +1,173 @@
+"""Unified CLI and per-theme CLI runner for ReelCraft."""
+
+import argparse
+import importlib.util
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+from reelcraft.audio import detect_bgm_beats
+from reelcraft.models import REPO_ROOT, ThemeProject
+from reelcraft.renderer import render_edition
+from reelcraft.thumbnails import render_thumbnails
+
+
+def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
+    default_ed = "short" if "short" in project.editions else next(iter(project.editions.keys()))
+    parser = argparse.ArgumentParser(description=f"影片主題算圖引擎：{project.title_main}")
+    parser.add_argument("--edition", choices=[*project.editions.keys(), "all"], default=default_ed, help=f"要算圖的版本 (預設：{default_ed}，或指定 all)")
+    parser.add_argument("--output-dir", type=Path, default=None, help=f"自訂輸出資料夾路徑 (預設：{project.output_dir})")
+    parser.add_argument("--source-dir", type=Path, default=None, help=f"自訂原始素材資料夾路徑 (預設：{project.source_dir})")
+    parser.add_argument("--music-dir", type=str, default=None, help=f"自訂配樂庫資料夾路徑，若傳入 'none' 則不使用背景音樂 (預設：{project.music_dir})")
+    parser.add_argument("--no-music", action="store_true", help="不使用背景音樂，100%% 保留原始影片環境音")
+    parser.add_argument("--preview", "--draft", dest="preview", action="store_true", help="⚡ 快速預覽模式（以 720p 30fps 免底片顆粒極速算圖，供對拍與字幕確認）")
+    parser.add_argument("--preflight", action="store_true", help="🔍 算圖前快速預檢（檢查頭尾拉焦失焦、人聲電平與斷句、跨場疊影與配樂風格衝突，不執行算圖）")
+    parser.add_argument("--review", action="store_true", help="🎬 算圖後自動呼叫 Gemini 多模態審片並執行本地抽幀／音訊防幻覺核實（建議搭配 --preview）")
+    parser.add_argument("--detect-beats", action="store_true", help="🎵 自動分析並列出指定版本配樂的顯著鼓點與重拍秒數（供 beat_anchor 設定）")
+    parser.add_argument("--sync-doc", action="store_true", help="📝 算圖完成後自動將精準分鏡時間軸與 YouTube Chapters 寫入 docs/themes/<id>_timeline.md")
+    parser.add_argument("--thumbnails", action="store_true", help="產出該主題縮圖（橫式 1920x1080 YouTube 縮圖／直式 1080x1920 Reels 封面）")
+    parser.add_argument("--only-thumbnails", action="store_true", help="僅產出縮圖／封面，不進行影片算圖")
+    parser.add_argument("--clean-cache", action="store_true", help="算圖完成後清除中繼片段快取")
+    args = parser.parse_args(argv)
+
+    if args.review:
+        from theme_slot_curator import resolve_gemini_api_key
+        if not resolve_gemini_api_key():
+            raise SystemExit("[錯誤] 啟用 `--review` 需要在專案 `.env` 或環境變數設定有效的 `GEMINI_API_KEY`。")
+
+    if args.output_dir is not None:
+        project.output_dir = args.output_dir.expanduser()
+    if args.source_dir is not None:
+        project.source_dir = args.source_dir.expanduser()
+    if args.no_music or (args.music_dir is not None and args.music_dir.strip().lower() in ("", "none", "null", "false")):
+        project.music_dir = None
+    elif args.music_dir is not None:
+        project.music_dir = Path(args.music_dir).expanduser()
+
+    keys = list(project.editions.keys()) if args.edition == "all" else [args.edition]
+
+    if args.preflight:
+        from music_catalog import preflight_check_edition
+        for k in keys:
+            preflight_check_edition(project, k)
+        return
+
+    if args.detect_beats:
+        for k in keys:
+            detect_bgm_beats(project, k)
+        return
+
+    if args.only_thumbnails:
+        render_thumbnails(project)
+        return
+
+    for i, k in enumerate(keys):
+        keep = True if (i < len(keys) - 1 or not args.clean_cache) else False
+        eff_sync_doc = bool(args.sync_doc or args.review)
+        rendered_path = render_edition(project, k, keep_cache=keep, preview=args.preview, sync_doc=eff_sync_doc)
+        if args.review and rendered_path is not None:
+            from video_critic import review_rendered_video
+            timeline_md = REPO_ROOT / "docs" / "themes" / f"{project.theme_id}_timeline.md"
+            review_rendered_video(
+                video_path=rendered_path,
+                title=project.title_main,
+                format_mode=project.format_mode,
+                timeline_md_path=timeline_md if timeline_md.exists() else None,
+                project=project,
+            )
+
+    if args.thumbnails:
+        render_thumbnails(project)
+
+
+def _ensure_repo_on_sys_path():
+    repo_str = str(REPO_ROOT)
+    if repo_str not in sys.path:
+        sys.path.insert(0, repo_str)
+
+
+def _load_theme_project(theme_id: str) -> ThemeProject:
+    """動態載入 projects/<theme_id>.py 並回傳其 PROJECT 物件。"""
+    clean_id = theme_id.strip()
+    if clean_id.startswith("projects/"):
+        clean_id = clean_id[len("projects/"):]
+    if clean_id.endswith(".py"):
+        clean_id = clean_id[:-3]
+
+    projects_dir = REPO_ROOT / "projects"
+    candidate = (projects_dir / f"{clean_id}.py").resolve()
+    if candidate.parent != projects_dir.resolve() or not candidate.is_file():
+        avail = sorted(p.stem for p in projects_dir.glob("*.py") if p.stem != "theme_template")
+        raise SystemExit(
+            f"[錯誤] 找不到主題設定檔：projects/{clean_id}.py\n"
+            f"可用主題 ID：{', '.join(avail)}"
+        )
+
+    _ensure_repo_on_sys_path()
+    spec = importlib.util.spec_from_file_location(f"reelcraft_project_{clean_id}", candidate)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"[錯誤] 無法載入主題模組：{candidate}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    project = getattr(mod, "PROJECT", None)
+    if not isinstance(project, ThemeProject):
+        raise SystemExit(f"[錯誤] {candidate} 未定義有效的 ThemeProject 實例 `PROJECT`。")
+    return project
+
+
+def main(argv: Optional[List[str]] = None):
+    parser = argparse.ArgumentParser(
+        prog="reelcraft",
+        description="ReelCraft 統一命令列工具（挑片掃描 / 配樂體檢 / 預檢 / 算圖 / 審片 / GPX 地圖）",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("scan", add_help=False, help="階段一多路高召回挑片與 --theme 策展（轉導至 auto_highlight_edit）")
+    sub.add_parser("music", add_help=False, help="配樂曲庫聲學體檢與氛圍查詢（轉導至 music_catalog）")
+    sub.add_parser("preflight", add_help=False, help="算圖前品質預檢（動態載入 projects/<theme_id>.py）")
+    sub.add_parser("render", add_help=False, help="執行主題算圖、縮圖或鼓點分析（動態載入 projects/<theme_id>.py）")
+    sub.add_parser("review", add_help=False, help="Gemini 多模態成片審片與防幻覺核實（轉導至 video_critic）")
+    sub.add_parser("gpx", add_help=False, help="Garmin GPX 4K 軌跡地圖片尾生成器（轉導至 gpx_map_outro）")
+
+    args, rest = parser.parse_known_args(argv)
+    _ensure_repo_on_sys_path()
+
+    if args.command == "scan":
+        import auto_highlight_edit
+        auto_highlight_edit.main(rest)
+    elif args.command == "music":
+        import music_catalog
+        music_catalog.main(rest)
+    elif args.command == "preflight":
+        if not rest or rest[0] in ("-h", "--help"):
+            print(
+                "usage: reelcraft preflight <theme_id> [--edition {short,A,B,C,all}] "
+                "[--source-dir DIR] [--music-dir DIR]\n\n"
+                "載入 projects/<theme_id>.py 並執行算圖前品質預檢；執行 "
+                "`reelcraft preflight <theme_id> --help` 可檢視完整選項。"
+            )
+            return
+        project = _load_theme_project(rest[0])
+        tail = rest[1:]
+        if any(a in ("-h", "--help") for a in tail):
+            run_theme_cli(project, tail)
+        else:
+            clean_rest = [a for a in tail if a != "--preflight"]
+            run_theme_cli(project, ["--preflight", *clean_rest])
+    elif args.command == "render":
+        if not rest or rest[0] in ("-h", "--help"):
+            print(
+                "usage: reelcraft render <theme_id> [--edition ...] [--preview] [--review] "
+                "[--thumbnails] [--only-thumbnails] [--sync-doc] [--detect-beats] [--clean-cache]\n\n"
+                "載入 projects/<theme_id>.py 並執行算圖；執行 "
+                "`reelcraft render <theme_id> --help` 可檢視該主題之完整版本與算圖選項。"
+            )
+            return
+        project = _load_theme_project(rest[0])
+        run_theme_cli(project, rest[1:])
+    elif args.command == "review":
+        import video_critic
+        video_critic.main(rest)
+    elif args.command == "gpx":
+        import gpx_map_outro
+        gpx_map_outro.main(rest)
