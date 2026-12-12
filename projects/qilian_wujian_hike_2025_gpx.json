@@ -1,0 +1,79 @@
+{
+  "preset_id": "qilian_wujian_hike",
+  "eyebrow": "TAIPEI RIDGE HIKE",
+  "title": "唭哩岸烏尖連峰 · 軌跡",
+  "subtitle": "QILIANSHAN  ·  BATTLESHIP ROCK  ·  WUJIAN RIDGE",
+  "start_badge": "START",
+  "start_name": "捷運唭哩岸站",
+  "start_align": "left",
+  "finish_badge": "FINISH",
+  "finish_name": "中和禪寺 · 奇岩",
+  "finish_align": "left",
+  "accent_rgb": [245, 178, 64],
+  "accent_soft_rgb": [255, 222, 152],
+  "glow_outer_bgr": [64.0, 178.0, 245.0],
+  "glow_inner_bgr": [112.0, 206.0, 255.0],
+  "glow_core_bgr": [205.0, 246.0, 255.0],
+  "preview_line_bgr": [248.0, 236.0, 220.0],
+  "badge_text": "RIDGE TRAVERSE COMPLETED",
+  "outro_text": "QILIAN – WUJIAN RIDGE, TAIPEI  ·  OCT 2025",
+  "zoom": 16,
+  "tz_offset_hours": 8,
+  "tz_label": "CST",
+  "default_date_label": "2025.10.11  ·  BEITOU, TAIPEI",
+  "bar_h": 120,
+  "metrics_mode": "hike",
+  "route_card_value": "WUJIAN",
+  "route_card_unit": "RIDGE",
+  "badge_width": 620,
+  "landmarks": [
+    {
+      "lat": 25.12435,
+      "lon": 121.51119,
+      "label": "奇岩山 91m",
+      "ox": 20,
+      "oy": 40,
+      "align": "left"
+    },
+    {
+      "lat": 25.12594,
+      "lon": 121.51481,
+      "label": "唭哩岸山 164m",
+      "ox": 18,
+      "oy": 42,
+      "align": "left"
+    },
+    {
+      "lat": 25.12790,
+      "lon": 121.51895,
+      "label": "軍艦岩 188m",
+      "ox": 34,
+      "oy": 16,
+      "align": "left"
+    },
+    {
+      "lat": 25.13049,
+      "lon": 121.52278,
+      "label": "照明淨寺",
+      "ox": 32,
+      "oy": -12,
+      "align": "left"
+    },
+    {
+      "lat": 25.13234,
+      "lon": 121.51899,
+      "label": "烏尖連峰 243m",
+      "ox": 0,
+      "oy": -68,
+      "align": "center"
+    },
+    {
+      "lat": 25.13241,
+      "lon": 121.50864,
+      "label": "丹鳳山 117m",
+      "ox": -24,
+      "oy": -48,
+      "align": "right"
+    }
+  ]
+}

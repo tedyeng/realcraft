@@ -1,0 +1,61 @@
+{
+  "preset_id": "shuangxi_walk",
+  "eyebrow": "SHUANGXI RIVERSIDE WALK",
+  "title": "雙溪河濱 · 週末散步",
+  "subtitle": "SHUANGXI PARK  |  SHILIN STEAKHOUSE",
+  "start_badge": "START",
+  "start_name": "雙溪河濱公園",
+  "start_align": "left",
+  "finish_badge": "FINISH",
+  "finish_name": "士林大塊牛排",
+  "finish_align": "right",
+  "accent_rgb": [255, 168, 52],
+  "accent_soft_rgb": [255, 218, 145],
+  "glow_outer_bgr": [52.0, 168.0, 255.0],
+  "glow_inner_bgr": [105.0, 198.0, 255.0],
+  "glow_core_bgr": [196.0, 245.0, 255.0],
+  "preview_line_bgr": [245.0, 234.0, 220.0],
+  "badge_text": "WEEKEND WALK COMPLETED",
+  "outro_text": "SHUANGXI RIVERSIDE WALK, TAIPEI  ·  DEC 2026",
+  "zoom": 16,
+  "tz_offset_hours": 8,
+  "tz_label": "CST",
+  "bar_h": 120,
+  "metrics_mode": "walk",
+  "route_card_value": "SHUANGXI",
+  "route_card_unit": "WALK",
+  "landmarks": [
+    {
+      "lat": 25.10010,
+      "lon": 121.53699,
+      "label": "復興橋",
+      "ox": 6,
+      "oy": -56,
+      "align": "center"
+    },
+    {
+      "lat": 25.10069,
+      "lon": 121.53278,
+      "label": "雨農橋",
+      "ox": 0,
+      "oy": -52,
+      "align": "center"
+    },
+    {
+      "lat": 25.10009,
+      "lon": 121.52677,
+      "label": "福林橋",
+      "ox": -18,
+      "oy": -54,
+      "align": "right"
+    },
+    {
+      "lat": 25.09367,
+      "lon": 121.52618,
+      "label": "捷運士林站",
+      "ox": -26,
+      "oy": -18,
+      "align": "right"
+    }
+  ]
+}
