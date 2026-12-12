@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReelCraft Showcase・4K 2.5D 立體視差旅遊攝影展</title>
+  <meta name="description" content="ReelCraft 4K 2.5D 視差微網站公開展覽集，從靜態照片重構深度圖層、物理轉場與捲動敘事。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-stage: #0e161e;
+      --surface-card: #16222d;
+      --surface-elevated: #1c2c3b;
+      --ink-light: #f4f0e8;
+      --ink-muted: #c8d2dc;
+      --accent-amber: #e2a266;
+      --dawn-copper: #702e12;
+      --dawn-copper-hover: #8a3a18;
+      --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+      --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-stage);
+      color: var(--ink-light);
+      font-family: var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .gallery-shell {
+      max-width: 70rem;
+      margin: 0 auto;
+      padding: clamp(2.5rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 2.5rem);
+    }
+
+    .gallery-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.5rem;
+      padding-bottom: 2rem;
+      border-bottom: 1px solid rgba(244, 240, 232, 0.14);
+    }
+
+    .gallery-title {
+      margin: 0 0 0.65rem;
+      font-family: var(--font-serif);
+      font-size: clamp(2rem, 4.2vw, 3.1rem);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--ink-light);
+      line-height: 1.18;
+    }
+
+    .gallery-lead {
+      margin: 0;
+      max-width: 40rem;
+      font-size: clamp(0.95rem, 1.3vw, 1.06rem);
+      line-height: 1.7;
+      color: var(--ink-muted);
+    }
+
+    .repo-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.52rem 1rem;
+      border-radius: 6px;
+      border: 1px solid rgba(244, 240, 232, 0.28);
+      background: var(--surface-card);
+      color: var(--ink-light);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .repo-link:hover,
+    .repo-link:focus-visible {
+      background: var(--surface-elevated);
+      border-color: var(--accent-amber);
+      outline: 2px solid var(--accent-amber);
+      outline-offset: 2px;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+      gap: 1.75rem;
+      margin-top: 2.25rem;
+    }
+
+    .exhibit-card {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--surface-card);
+      border: 1px solid rgba(244, 240, 232, 0.16);
+      box-shadow: 0 20px 50px rgba(8, 12, 18, 0.45);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .exhibit-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(226, 162, 102, 0.55);
+    }
+
+    .exhibit-media {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #101a24;
+      overflow: hidden;
+    }
+
+    .exhibit-media img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .exhibit-card:hover .exhibit-media img {
+      transform: scale(1.03);
+    }
+
+    .exhibit-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    }
+
+    .exhibit-meta {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--accent-amber);
+    }
+
+    .exhibit-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+      font-weight: 700;
+      color: var(--ink-light);
+      line-height: 1.3;
+    }
+
+    .exhibit-desc {
+      margin: 0;
+      font-size: 0.96rem;
+      line-height: 1.68;
+      color: #dce2e8;
+    }
+
+    .exhibit-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: auto;
+      padding-top: 0.75rem;
+    }
+
+    .cta-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.58rem 1.2rem;
+      border-radius: 5px;
+      background: var(--dawn-copper);
+      border: 1px solid rgba(226, 162, 102, 0.45);
+      color: #faf6ee;
+      text-decoration: none;
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .cta-primary:hover,
+    .cta-primary:focus-visible {
+      background: var(--dawn-copper-hover);
+      border-color: #faf6ee;
+      outline: 2px solid #faf6ee;
+      outline-offset: 2px;
+    }
+
+    .gallery-foot {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid rgba(244, 240, 232, 0.12);
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .exhibit-card,
+      .exhibit-media img,
+      .cta-primary,
+      .repo-link {
+        transition: none !important;
+      }
+
+      .exhibit-card:hover {
+        transform: none;
+      }
+
+      .exhibit-card:hover .exhibit-media img {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="gallery-shell">
+    <header class="gallery-head">
+      <div>
+        <h1 class="gallery-title">ReelCraft・2.5D 視差展覽集</h1>
+        <p class="gallery-lead">將 Sony A7C II 實拍攝影拆解為 4K 遠／中／近景圖層與物理遮罩過場，支援滑鼠微視差、滾輪章節推進與一鍵 4K60 序章錄製。</p>
+      </div>
+      <a class="repo-link" href="https://github.com/tedyeng/realcraft" target="_blank" rel="noopener noreferrer">前往 GitHub 專案</a>
+    </header>
+
+    <main class="gallery-grid" aria-label="互動視差作品清單">
+      <article class="exhibit-card">
+        <div class="exhibit-media">
+          <img
+            src="./hakuba-sanzan-parallax/assets/layers/s1-scene-3840.webp"
+            alt="十月清晨松川河谷與遠處覆雪的白馬三山"
+            width="1920"
+            height="1080"
+          />
+        </div>
+        <div class="exhibit-body">
+          <p class="exhibit-meta">2026.10.29 ・ 長野縣白馬村 ・ 5 景 4 過場</p>
+          <h2 class="exhibit-title">白馬三山・十月晨光與三段紅葉</h2>
+          <p class="exhibit-desc">清晨六點二十五分至六點三十七分，沿松川大橋、岩岳秋林至白馬村晨霧水田，用五段 4K 多層視差重現雪峰日出與三段紅葉的空間縱深。</p>
+          <div class="exhibit-actions">
+            <a class="cta-primary" href="./hakuba-sanzan-parallax/">進入 4K 互動體驗</a>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="gallery-foot">
+      建議使用桌機瀏覽器以滑鼠滾輪或方向鍵逐幕瀏覽（或點擊右側章節圓點跳轉）。由 <code>reelcraft parallax build</code> 建置與輸出。
+    </footer>
+  </div>
+</body>
+</html>

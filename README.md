@@ -55,6 +55,7 @@
   - 腳本設定：[projects/togakushi_2026.py](./projects/togakushi_2026.py)
   - 個案文件與 YouTube 文案：[docs/themes/togakushi_2026.md](./docs/themes/togakushi_2026.md)
 - **2026 長野白馬三山 · 4K 2.5D 視差微網站 Showcase（靜態互動展覽 ＋ 4K60 序章片頭）**：
+  - 線上展覽（GitHub Pages）：<https://tedyeng.github.io/realcraft/>（白馬三山直達：<https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/>）
   - 專案設定：[projects/hakuba_sanzan_parallax.json](./projects/hakuba_sanzan_parallax.json)
   - 互動式展示網站：[showcase/hakuba-sanzan-parallax/index.html](./showcase/hakuba-sanzan-parallax/index.html)
 - **新主題起始範本**：
