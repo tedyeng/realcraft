@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>白馬三山・十月晨光與三段紅葉</title>
+  <meta name="description" content="十月二十九日清晨六點半，從松川大橋到白馬村水田，記錄北阿爾卑斯白馬三山雪峰、紅葉與村落晨霧的立體視差攝影紀實。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="stage-loader" class="stage-loader" aria-live="polite">
+    <div class="stage-loader__inner">
+      <p class="stage-loader__title">白馬三山</p>
+      <p class="stage-loader__note">正在載入 4K 層次影像</p>
+    </div>
+  </div>
+
+  <header id="corner-header" class="corner-header" inert>
+    <button type="button" id="brand-home" class="corner-wordmark" aria-label="回到松川起點">白馬三山</button>
+    <div class="corner-actions">
+      <button type="button" class="action-btn action-btn--nav-primary" data-dialog="dialog-exif">拍攝紀實</button>
+      <button type="button" class="action-btn action-btn--nav-secondary" data-dialog="dialog-notes">賞楓筆記</button>
+    </div>
+  </header>
+
+  <nav id="chapter-rail" class="chapter-rail" aria-label="章節進度" inert>
+    <button type="button" class="chapter-dot" data-target-p="0.08" aria-label="前往松川大橋遠眺" title="松川大橋遠眺"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.27" aria-label="前往三段紅葉" title="三段紅葉"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.52" aria-label="前往白馬稜線岩壁" title="白馬稜線岩壁"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.73" aria-label="前往岩岳秋林斜坡" title="岩岳秋林斜坡"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.96" aria-label="前往白馬村晨霧水田" title="白馬村晨霧水田"></button>
+  </nav>
+
+  <main class="stage-viewport" aria-label="白馬三山晨光視差攝影故事">
+    <div id="stage-frame" class="stage-frame">
+      <!-- Scene 1: 松川大橋遠眺白馬三山 -->
+      <section id="scene-1" class="scene is-active" aria-label="松川大橋遠眺白馬三山">
+        <img id="s1-scene" class="layer layer--scene" src="assets/layers/s1-scene-3840.webp" alt="十月清晨松川河谷與遠處覆雪的白馬三山" width="3840" height="2160" />
+        <div id="cover-title-wrap" class="cover-title-wrap" aria-hidden="false">
+          <h1 id="cover-title" class="cover-title">白馬三山</h1>
+        </div>
+        <img id="s1-mid" class="layer layer--mid" src="assets/layers/s1-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <img id="s1-near" class="layer layer--near" src="assets/layers/s1-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+      </section>
+
+      <!-- Scene 2: 三段紅葉 -->
+      <section id="scene-2" class="scene" aria-label="雪白、赤楓、深松同框的三段紅葉">
+        <img id="s2-scene" class="layer layer--scene" src="assets/layers/s2-scene-3840.webp" alt="白馬三山山頂初雪、山腰紅葉與山腳深綠針葉林" width="3840" height="2160" />
+        <img id="s2-mid" class="layer layer--mid" src="assets/layers/s2-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <img id="s2-near" class="layer layer--near" src="assets/layers/s2-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+      </section>
+
+      <!-- Scene 3: 白馬稜線金色岩壁 -->
+      <section id="scene-3" class="scene" aria-label="白馬稜線與冰蝕岩壁">
+        <img id="s3-scene" class="layer layer--scene" src="assets/layers/s3-scene-3840.webp" alt="百一十四毫米望遠鏡頭下的白馬岳與杓子岳金色岩壁" width="3840" height="2160" />
+        <img id="s3-near" class="layer layer--near" src="assets/layers/s3-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+      </section>
+
+      <!-- Scene 4: 岩岳秋林與雪峰 -->
+      <section id="scene-4" class="scene" aria-label="岩岳秋林與晨光雪峰">
+        <img id="s4-scene" class="layer layer--scene" src="assets/layers/s4-scene-3840.webp" alt="晨光斜照岩岳山坡秋林與後方雪峰" width="3840" height="2160" />
+        <img id="s4-mid" class="layer layer--mid" src="assets/layers/s4-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <img id="s4-near" class="layer layer--near" src="assets/layers/s4-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+      </section>
+
+      <!-- Scene 5: 晨霧白馬村與水田倒影 -->
+      <section id="scene-5" class="scene" aria-label="晨霧白馬村與水田倒影">
+        <img id="s5-scene" class="layer layer--scene" src="assets/layers/s5-scene-3840.webp" alt="白馬村晨霧屋舍與收割後蓄水田映照山嵐" width="3840" height="2160" />
+        <img id="s5-mid" class="layer layer--mid" src="assets/layers/s5-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <img id="s5-near" class="layer layer--near" src="assets/layers/s5-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+      </section>
+
+      <!-- Physical Transition Wipes -->
+      <div id="wipe-1" class="wipe-layer" aria-hidden="true">
+        <img src="assets/layers/wipe-1-3840.webp" alt="" width="3840" height="2160" />
+      </div>
+
+      <div id="wipe-2-left" class="wipe-layer wipe-wing wipe-wing--left" aria-hidden="true">
+        <img src="assets/layers/wipe-2-left-3840.webp" alt="" width="3840" height="2160" />
+      </div>
+      <div id="wipe-2-right" class="wipe-layer wipe-wing wipe-wing--right" aria-hidden="true">
+        <img src="assets/layers/wipe-2-right-3840.webp" alt="" width="3840" height="2160" />
+      </div>
+
+      <div id="wipe-3" class="wipe-layer" aria-hidden="true">
+        <img src="assets/layers/wipe-3-3840.webp" alt="" width="3840" height="2160" />
+      </div>
+
+      <div id="wipe-4" class="wipe-layer" aria-hidden="true">
+        <img src="assets/layers/wipe-4-3840.webp" alt="" width="3840" height="2160" />
+      </div>
+    </div>
+
+    <!-- Typography Copy Layer + Viewport-anchored Atmospheric Edge Washes -->
+    <div class="copy-stage">
+      <div id="wash-dark" class="stage-wash stage-wash--dark" aria-hidden="true"></div>
+      <div id="wash-sky" class="stage-wash stage-wash--sky" aria-hidden="true"></div>
+
+      <article id="copy-1" class="beat-copy beat-copy--top-left beat-copy--dark" aria-hidden="true">
+        <h2>松川清晨的第一道雪線微光</h2>
+        <p>十月底的清晨六點二十七分，站上松川大橋往西看，冰冷河谷還留在藍調陰影裡，白馬三山的積雪稜線已經先接住日出。</p>
+      </article>
+
+      <article id="copy-2" class="beat-copy beat-copy--top-center beat-copy--dark" aria-hidden="true">
+        <h2>雪白、赤楓、深松同框的瞬間</h2>
+        <p>二十八釐米退開看寬景，六十五釐米收緊三段紅葉的層次: 山頂是新雪，中段是山毛櫸與落葉松，谷底則是深綠針葉。</p>
+      </article>
+
+      <article id="copy-3" class="beat-copy beat-copy--bottom-left beat-copy--light" aria-hidden="true">
+        <h2>貼近雪線的每一道冰蝕刻痕</h2>
+        <p>太陽再升高幾度，白馬岳與杓子岳之間的大雪溪岩壁浮出立體摺痕，暖杏色的晨光沿著碎石坡與風化脊線慢慢往下推進。</p>
+      </article>
+
+      <article id="copy-4" class="beat-copy beat-copy--bottom-left beat-copy--light" aria-hidden="true">
+        <h2>朝陽沿著岩岳秋林一路滑落</h2>
+        <p>兩百釐米長焦把視線拉向岩岳滑雪道斜坡，整片金黃與赤褐交錯的秋林同時發亮，與後方高聳雪峰拉開清晰的遠近距離。</p>
+      </article>
+
+      <article id="copy-5" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>晨光走進村落，山仍在遠處</h2>
+        <p>六點三十七分回到白馬村田埂旁，薄霧沿著山腳散開，收割後的蓄水田把晴朗天光與整排北阿爾卑斯雪嶺收進同一面鏡子。</p>
+        <div class="finale-actions">
+          <button type="button" class="action-btn action-btn--dawn" data-dialog="dialog-exif">探索五景索引</button>
+          <button type="button" id="back-to-start" class="action-btn action-btn--ghost-light">回到松川起點</button>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <div id="scroll-spacer" class="scroll-spacer" aria-hidden="true"></div>
+
+  <dialog id="dialog-exif" class="story-dialog" aria-labelledby="dialog-exif-title">
+    <div class="story-dialog__card">
+      <div class="story-dialog__head">
+        <h2 id="dialog-exif-title">十月二十九日・拍攝紀實</h2>
+        <button type="button" class="dialog-close" data-close-dialog aria-label="關閉視窗">關閉</button>
+      </div>
+      <p class="story-dialog__lead">清晨六點二十五分至六點三十七分，使用 Sony A7C II 搭配 28-200mm 變焦鏡頭沿松川大橋至白馬村水田步行記錄，點選任一場景可直接跳轉畫面。</p>
+      <div class="exif-index">
+        <button type="button" class="exif-item" data-jump-p="0.27">
+          <img class="exif-thumb" src="assets/layers/s2-scene-3840.webp" alt="06:25 三段紅葉與白馬雪峰縮圖" width="160" height="90" />
+          <span class="exif-meta">
+            <span class="exif-time">06:25 ・ A7C02041 ・ 65mm</span>
+            <span class="exif-desc">三段紅葉山腰與白馬雪峰初日出</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+
+        <button type="button" class="exif-item" data-jump-p="0.08">
+          <img class="exif-thumb" src="assets/layers/s1-scene-3840.webp" alt="06:27 松川河床與白馬三山縮圖" width="160" height="90" />
+          <span class="exif-meta">
+            <span class="exif-time">06:27 ・ A7C02062 ・ 28mm</span>
+            <span class="exif-desc">松川河床卵石、芒草與全段白馬三山</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+
+        <button type="button" class="exif-item" data-jump-p="0.52">
+          <img class="exif-thumb" src="assets/layers/s3-scene-3840.webp" alt="06:30 白馬岳與杓子岳岩壁縮圖" width="160" height="90" />
+          <span class="exif-meta">
+            <span class="exif-time">06:30 ・ A7C02099 ・ 114mm</span>
+            <span class="exif-desc">白馬岳與杓子岳冰蝕岩壁特寫</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+
+        <button type="button" class="exif-item" data-jump-p="0.73">
+          <img class="exif-thumb" src="assets/layers/s4-scene-3840.webp" alt="06:30 岩岳秋林斜坡縮圖" width="160" height="90" />
+          <span class="exif-meta">
+            <span class="exif-time">06:30 ・ A7C02115 ・ 200mm</span>
+            <span class="exif-desc">岩岳秋林斜坡與遠方雪頂錯位</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+
+        <button type="button" class="exif-item" data-jump-p="0.96">
+          <img class="exif-thumb" src="assets/layers/s5-scene-3840.webp" alt="06:37 白馬村晨霧與蓄水田縮圖" width="160" height="90" />
+          <span class="exif-meta">
+            <span class="exif-time">06:37 ・ A7C02126 ・ 28mm</span>
+            <span class="exif-desc">白馬村晨霧屋舍與蓄水田倒影</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dialog-notes" class="story-dialog" aria-labelledby="dialog-notes-title">
+    <div class="story-dialog__card">
+      <div class="story-dialog__head">
+        <h2 id="dialog-notes-title">白馬三段紅葉・賞景筆記</h2>
+        <button type="button" class="dialog-close" data-close-dialog aria-label="關閉視窗">關閉</button>
+      </div>
+      <p class="story-dialog__lead">每年十月下旬至十一月初，白馬村能一次看見山頂白雪、中段紅葉與山腳綠林並存的三段紅葉景色，清晨日出後二十分鐘內光線最立體。</p>
+      <ul class="notes-list">
+        <li><strong>松川大橋河堤</strong>：視野最開闊，適合帶入溪水卵石與岸邊芒草作為前景，清晨氣溫近零度建議備手套。</li>
+        <li><strong>白馬村農道水田</strong>：朝西順光拍攝，山嵐低垂時能同時收入村舍、銀杏與雪線連峰。</li>
+        <li><strong>器材建議</strong>：28mm 廣角交代河谷空間，70 至 200mm 長焦用來壓縮山頂岩壁與山坡秋林的色彩層次。</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
