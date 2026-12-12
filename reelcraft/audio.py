@@ -155,6 +155,7 @@ def build_music_bed(
 def build_dynamic_audio_filters(ed: EditionSpec, clip_events: List[dict]) -> Tuple[str, str]:
     """根據各分鏡之 ambient / mute / duck_bgm 設定，建立不破壞視訊快取的動態環境音與配樂閃避濾鏡鏈。"""
     base_amb = max(0.001, float(ed.ambient_volume))
+    ramp = max(0.0, float(getattr(ed, "audio_ramp_sec", 0.0)))
     amb_chain = [f"[0:a]highpass=f=150,volume={base_amb:.4f}"]
     mus_chain = ["[1:a]aformat=sample_rates=48000:channel_layouts=stereo"]
 
@@ -169,11 +170,44 @@ def build_dynamic_audio_filters(ed: EditionSpec, clip_events: List[dict]) -> Tup
             amb_chain.append(f"volume=0.0:enable='between(t,{st:.3f},{et:.3f})'")
         elif custom_amb is not None:
             ratio = max(0.0, float(custom_amb)) / base_amb
-            amb_chain.append(f"volume={ratio:.4f}:enable='between(t,{st:.3f},{et:.3f})'")
+            if ramp > 0.0:
+                span = max(0.05, et - st)
+                fi = min(0.35, span / 3.0)
+                fo = min(0.50, span / 3.0)
+                amb_expr = (
+                    f"if(between(t,{st:.3f},{et:.3f}),"
+                    f"{ratio:.4f}*min(1,(t-{st:.3f})/{fi:.3f})*min(1,({et:.3f}-t)/{fo:.3f}),1)"
+                )
+                amb_chain.append(f"volume='{amb_expr}':eval=frame")
+            else:
+                amb_chain.append(f"volume={ratio:.4f}:enable='between(t,{st:.3f},{et:.3f})'")
             if duck is None and float(custom_amb) >= 0.25:
                 duck = True
 
-        if duck:
-            mus_chain.append(f"volume={ed.bgm_duck_ratio:.3f}:enable='between(t,{st:.3f},{et:.3f})'")
+        if duck is not None and duck is not False:
+            duck_ratio = (
+                max(0.01, min(1.0, float(duck)))
+                if (isinstance(duck, (int, float)) and not isinstance(duck, bool))
+                else float(ed.bgm_duck_ratio)
+            )
+            if ramp > 0.0:
+                rs = max(0.0, st - ramp)
+                re = et + ramp
+                mus_expr = (
+                    f"if(lt(t,{rs:.3f}),1,"
+                    f"if(lt(t,{st:.3f}),1-(1-{duck_ratio:.3f})*(t-{rs:.3f})/{max(0.001, st - rs):.3f},"
+                    f"if(lte(t,{et:.3f}),{duck_ratio:.3f},"
+                    f"if(lt(t,{re:.3f}),{duck_ratio:.3f}+(1-{duck_ratio:.3f})*(t-{et:.3f})/{ramp:.3f},1))))"
+                )
+                mus_chain.append(f"volume='{mus_expr}':eval=frame")
+            else:
+                mus_chain.append(f"volume={duck_ratio:.3f}:enable='between(t,{st:.3f},{et:.3f})'")
+
+    if ramp > 0.0:
+        amb_chain.append(
+            "equalizer=f=2800:t=q:w=1.2:g=2.5,"
+            "acompressor=threshold=-28dB:ratio=3.5:attack=10:release=150:makeup=2,"
+            "alimiter=limit=0.90:attack=5:release=50"
+        )
 
     return ",".join(amb_chain) + "[amb]", ",".join(mus_chain) + "[mus]"

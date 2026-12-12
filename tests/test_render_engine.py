@@ -157,6 +157,42 @@ class TestRenderEngineCore(unittest.TestCase):
         self.assertIn("volume=0.650:enable='between(t,3.000,7.000)'", mus_f)
         self.assertNotIn("7.000,10.000", mus_f)
 
+    def test_build_dynamic_audio_filters_ramped_ducking_and_subtitles(self):
+        from reelcraft.overlays import create_dialogue_subtitle_png
+
+        ed = EditionSpec(
+            name="RampTest",
+            output_stem="ramp",
+            clips=[],
+            ambient_volume="0.10",
+            bgm_duck_ratio=0.22,
+            audio_ramp_sec=0.50,
+            subtitles=[("他在釣魚啊。", 3.2, 1.8)],
+        )
+        events = [
+            {"timeline_start": 0.0, "timeline_end": 3.0, "item": clip("a.mov", 0, 3, mute=True)},
+            {"timeline_start": 3.0, "timeline_end": 7.0, "item": clip("b.mov", 0, 4, ambient=2.40, duck_bgm=True)},
+            {"timeline_start": 7.0, "timeline_end": 11.0, "item": clip("c.mov", 0, 4, ambient=3.80, duck_bgm=0.35)},
+        ]
+        amb_f, mus_f = build_dynamic_audio_filters(ed, events)
+        self.assertIn("eval=frame", amb_f)
+        self.assertIn("equalizer=", amb_f)
+        self.assertIn("acompressor=", amb_f)
+        self.assertIn("alimiter=", amb_f)
+        self.assertIn("eval=frame", mus_f)
+        self.assertIn("0.220", mus_f)
+        self.assertIn("0.350", mus_f)
+
+        with tempfile.TemporaryDirectory() as td:
+            sub_png = Path(td) / "sub.png"
+            ox, oy = create_dialogue_subtitle_png(sub_png, "他在釣魚啊。", bar_h=120, width=1280, height=720)
+            self.assertEqual(ox % 2, 0)
+            self.assertEqual(oy % 2, 0)
+            with Image.open(sub_png) as im:
+                self.assertEqual(im.mode, "RGBA")
+                self.assertGreater(im.size[0], 40)
+                self.assertGreater(im.size[1], 16)
+
     def test_format_youtube_chapters_rounding_dedup_and_subtitle_strip(self):
         ed = EditionSpec(name="Ch", output_stem="ch", clips=[])
         proj = ThemeProject(

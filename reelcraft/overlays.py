@@ -382,6 +382,63 @@ def create_lower_left_caption_png(
     return save_tight_overlay_png(final_img, out_png, pad=8, tight=tight_crop)
 
 
+def create_dialogue_subtitle_png(
+    out_png: Path,
+    text: str,
+    bar_h: int = 120,
+    width: int = TARGET_WIDTH,
+    height: int = TARGET_HEIGHT,
+    tight_crop: bool = True,
+) -> Tuple[int, int]:
+    """繪製畫面正中下方高對比簡潔對話字幕膠囊 PNG。"""
+    is_vertical = height > width
+    s = (width / 2160.0) if is_vertical else (width / 3840.0)
+    font_px = max(14, int(round((58 if is_vertical else 54) * s)))
+    tracking = max(1, int(round(4 * s)))
+    max_w = width * (0.86 if is_vertical else 0.72)
+    font = fit_font_size(FONT_SANS_CJK, 0, text, font_px, tracking, max_w, min_size=max(12, int(round(28 * s))))
+
+    probe = ImageDraw.Draw(Image.new("RGBA", (16, 16), (0, 0, 0, 0)))
+    tw = measure_tracked_text(probe, text, font, tracking)
+    pad_x = max(10, int(round(36 * s)))
+    pad_y = max(6, int(round(16 * s)))
+
+    bottom_safe = (height - int(round(height * 0.14))) if is_vertical else (height - bar_h - int(round(58 * s)))
+    bbox = probe.textbbox((0, 0), text, font=font)
+    glyph_h = bbox[3] - bbox[1]
+    box_h = glyph_h + pad_y * 2
+    box_y2 = bottom_safe
+    box_y1 = box_y2 - box_h
+    text_y = int(round(box_y1 + pad_y - bbox[1]))
+    cx = width / 2.0
+    box_x1 = int(round(cx - tw / 2.0 - pad_x))
+    box_x2 = int(round(cx + tw / 2.0 + pad_x))
+    radius = max(6, int(round(16 * s)))
+
+    base = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(base)
+    bd.rounded_rectangle(
+        [box_x1, box_y1, box_x2, box_y2],
+        radius=radius,
+        fill=(10, 14, 20, 192),
+        outline=(255, 255, 255, 68),
+        width=max(1, int(round(2 * s))),
+    )
+
+    shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sh_off = max(1, int(round(2 * s)))
+    draw_tracked_text(sd, text, font, tracking, cx + sh_off, text_y + sh_off, (0, 0, 0, 220), align="center")
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=max(1, int(round(3 * s)))))
+
+    fg = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    fd = ImageDraw.Draw(fg)
+    draw_tracked_text(fd, text, font, tracking, cx, text_y, (255, 255, 255, 252), align="center")
+
+    final_img = Image.alpha_composite(Image.alpha_composite(base, shadow), fg)
+    return save_tight_overlay_png(final_img, out_png, pad=8, tight=tight_crop)
+
+
 def create_outro_png(
     out_png: Path,
     text: str,

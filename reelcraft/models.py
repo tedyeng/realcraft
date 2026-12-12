@@ -3,7 +3,7 @@
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,7 +50,7 @@ def clip(
     beat_anchor: Optional[float] = None,
     ambient: Optional[float] = None,
     mute: bool = False,
-    duck_bgm: Optional[bool] = None,
+    duck_bgm: Optional[Union[bool, float]] = None,
     lut: Optional[str] = None,
 ) -> dict:
     """定義單一分鏡片段的通用輔助函式（支援 beat_anchor 自動對拍、ambient/mute 分鏡原音、pan_x/pan_y 連續構圖與 .cube lut 調色）。"""
@@ -91,6 +91,8 @@ class EditionSpec:
     chapter2_keyword: str = "第二章"
     bgm_loudnorm: bool = False
     bgm_duck_ratio: float = 0.68
+    audio_ramp_sec: float = 0.0
+    subtitles: List[Tuple[str, float, float]] = field(default_factory=list)
     custom_outro_video: Optional[Path] = None
     custom_outro_trans: str = "fadeblack"
     custom_outro_trans_dur: float = 0.60

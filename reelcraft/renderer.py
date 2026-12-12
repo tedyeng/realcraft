@@ -19,6 +19,7 @@ from reelcraft.cache import (
 )
 from reelcraft.models import FFMPEG_BIN, REPO_ROOT, ThemeProject
 from reelcraft.overlays import (
+    create_dialogue_subtitle_png,
     create_lower_left_caption_png,
     create_main_title_png,
     create_outro_png,
@@ -195,6 +196,14 @@ def render_edition(
             )
             cap_pngs.append((cp, cap_st, cap_dur, cap_ox, cap_oy))
 
+        sub_pngs = []
+        for s_i, (sub_text, sub_st, sub_dur) in enumerate(getattr(ed, "subtitles", []) or []):
+            sp = work_dir / f"sub_{s_i:02d}.png"
+            sub_ox, sub_oy = create_dialogue_subtitle_png(
+                sp, sub_text, bar_h=bar_h, width=target_w, height=target_h, tight_crop=True,
+            )
+            sub_pngs.append((sp, float(sub_st), float(sub_dur), sub_ox, sub_oy))
+
         outro_png = work_dir / "outro.png"
         outro_ox, outro_oy = (0, 0)
         if has_text_outro:
@@ -219,6 +228,12 @@ def render_edition(
         for cp, cap_st, cap_dur, cap_ox, cap_oy in cap_pngs:
             inputs += ["-framerate", str(target_fps), "-loop", "1", "-t", f"{cap_dur + 0.5:.2f}", "-i", str(cp)]
             cap_inputs.append((in_i, cap_st, cap_dur, cap_ox, cap_oy))
+            in_i += 1
+
+        sub_inputs = []
+        for sp, sub_st, sub_dur, sub_ox, sub_oy in sub_pngs:
+            inputs += ["-framerate", str(target_fps), "-loop", "1", "-t", f"{sub_dur + 0.3:.2f}", "-i", str(sp)]
+            sub_inputs.append((in_i, sub_st, sub_dur, sub_ox, sub_oy))
             in_i += 1
 
         outro_in = None
@@ -296,6 +311,17 @@ def render_edition(
                 f"fade=t=out:st={fade_out_cap:.2f}:d={fade_out_d:.2f}:alpha=1,setpts=PTS+{cap_st:.3f}/TB[cap_anim_{c_i}]"
             )
             filter_lines.append(f"{prev_ov}[cap_anim_{c_i}]overlay={cap_ox}:{cap_oy}:enable='between(t,{cap_st:.3f},{cap_st + cap_dur:.3f})':eof_action=pass{out_ov}")
+            prev_ov = out_ov
+
+        for s_i, (s_in, sub_st, sub_dur, sub_ox, sub_oy) in enumerate(sub_inputs):
+            out_ov = f"[v_s{s_i + 1}]"
+            fade_sub = min(0.18, max(0.05, sub_dur * 0.25))
+            fade_out_sub = max(0.1, sub_dur - fade_sub)
+            filter_lines.append(
+                f"[{s_in}:v]format=rgba,fade=t=in:st=0:d={fade_sub:.2f}:alpha=1,"
+                f"fade=t=out:st={fade_out_sub:.2f}:d={fade_sub:.2f}:alpha=1,setpts=PTS+{sub_st:.3f}/TB[sub_anim_{s_i}]"
+            )
+            filter_lines.append(f"{prev_ov}[sub_anim_{s_i}]overlay={sub_ox}:{sub_oy}:enable='between(t,{sub_st:.3f},{sub_st + sub_dur:.3f})':eof_action=pass{out_ov}")
             prev_ov = out_ov
 
         if has_custom_outro:
