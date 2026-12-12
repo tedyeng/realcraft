@@ -96,6 +96,10 @@ class EditionSpec:
     custom_outro_video: Optional[Path] = None
     custom_outro_trans: str = "fadeblack"
     custom_outro_trans_dur: float = 0.60
+    custom_intro_video: Optional[Path] = None
+    custom_intro_trans: str = "fadeblack"
+    custom_intro_trans_dur: float = 0.60
+    custom_intro_skip_title: bool = True
 
 
 @dataclass

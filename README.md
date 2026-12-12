@@ -54,6 +54,9 @@
 - **2026 長野戶隱神社 · 霧雨神木與手打蕎麥職人（16:9 橫式 4K 2.0:1）**：
   - 腳本設定：[projects/togakushi_2026.py](./projects/togakushi_2026.py)
   - 個案文件與 YouTube 文案：[docs/themes/togakushi_2026.md](./docs/themes/togakushi_2026.md)
+- **2026 長野白馬三山 · 4K 2.5D 視差微網站 Showcase（靜態互動展覽 ＋ 4K60 序章片頭）**：
+  - 專案設定：[projects/hakuba_sanzan_parallax.json](./projects/hakuba_sanzan_parallax.json)
+  - 互動式展示網站：[showcase/hakuba-sanzan-parallax/index.html](./showcase/hakuba-sanzan-parallax/index.html)
 - **新主題起始範本**：
   - 範本腳本：[projects/theme_template.py](./projects/theme_template.py)
 
@@ -73,9 +76,16 @@ reelcraft/
 │   ├── audio.py                       # 鼓點分析、配樂串接與動態環境音/閃避濾鏡
 │   ├── cache.py                       # 片段快取鍵、.cube LUT 解析與 FFmpeg 預處理濾鏡鏈
 │   ├── timeline.py                    # 純函式時間軸規劃、YouTube 章節與 Markdown 時間軸同步
-│   ├── thumbnails.py                  # NumPy 向量化縮圖漸層遮罩與橫/直式封面輸出
-│   ├── renderer.py                    # 4K/預覽/分享版多版本算圖管線
+│   ├── contrast.py                    # WCAG 2.1 像素對比度與背景標準差自動預檢（縮圖／UI）
+│   ├── parallax_assets.py             # RAW 顯影、#FF00FF/藍天色鍵去背溢色修邊與無縫過場遮罩
+│   ├── parallax.py                    # 資料驅動 2.5D 視差微網站建構與配樂對齊錄影管線
+│   ├── parallax_template/             # 響應式 2.5D 視差網頁模板 (index.html.tmpl / styles.css / app.js)
+│   ├── thumbnails.py                  # NumPy 向量化縮圖漸層遮罩與橫/直式封面輸出（含對比預檢）
+│   ├── renderer.py                    # 4K/預覽/分享版多版本算圖管線（支援 custom_intro / outro 串接）
 │   └── cli.py                         # 統一 `reelcraft` CLI 與主題執行入口
+├── tools/
+│   └── record_parallax.mjs            # Playwright + VideoToolbox 4K60/1080p/720p 自動捲動錄影器
+├── showcase/                          # 獨立 2.5D 視差微網站成品展示區（例如 hakuba-sanzan-parallax）
 ├── cinematic_render_engine.py         # 向下相容匯出層（re-export reelcraft.* 供既有 projects/*.py 使用）
 ├── auto_highlight_edit.py             # 通用階段一多路高召回挑片、縮圖聯絡表生成與策展入口
 ├── theme_slot_curator.py              # 階段 1B：Gemini Vision 看菜開槽位策展與 _draft.py 生成器
@@ -142,6 +152,11 @@ cp .env.example .env && chmod 600 .env
 .venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --preset imperial_palace --output ~/Movies/map_outro.mp4
 # 支援外部 JSON 路線設定產出任意新 GPX 地圖動畫：
 .venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --config /path/to/route.json --output ~/Movies/custom_outro.mp4
+# 2.5D 視差微網站建構、4K60 配樂錄影、色鍵去背與 WCAG 對比預檢（產出可直接指派給 EditionSpec.custom_intro_video）：
+.venv/bin/reelcraft parallax build projects/hakuba_sanzan_parallax.json --out ./showcase/hakuba-sanzan-parallax --symlink-assets
+.venv/bin/reelcraft parallax record --site ./showcase/hakuba-sanzan-parallax --config projects/hakuba_sanzan_parallax.json --bgm auto --out ./tmp/parallax_intro.mp4
+.venv/bin/reelcraft parallax key --src /path/to/layer.png --out ./showcase/hakuba-sanzan-parallax/assets/layers/s1-near-3840.webp --mode magenta
+.venv/bin/reelcraft parallax contrast --image /path/to/frame.png --box 40,60,640,320 --text-rgb 244,240,232
 # 雙機位混剪（例如 Sony S-Log3 + iPhone HDR）可在 ThemeProject 或 clip(..., lut="sony_slog3.cube") 指定 luts/ 或絕對路徑之 .cube LUT。
 # 步驟 1：針對新旅程素材執行階段一智慧挑片，預設產出「首/中/尾三聯格膠卷 (filmstrip)」縮圖聯絡表供視覺排雷
 .venv/bin/python auto_highlight_edit.py --phase 1 \

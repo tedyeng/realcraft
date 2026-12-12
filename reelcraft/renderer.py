@@ -134,8 +134,10 @@ def render_edition(
 
         outro_dur = project.outro_dur_sec
         outro_st = max(0.0, total_dur - outro_dur)
+        has_custom_intro = bool(getattr(ed, "custom_intro_video", None) and Path(ed.custom_intro_video).exists())
         has_custom_outro = bool(ed.custom_outro_video and Path(ed.custom_outro_video).exists())
-        has_title = bool(project.title_main or project.title_sub)
+        skip_title_for_intro = bool(has_custom_intro and getattr(ed, "custom_intro_skip_title", True))
+        has_title = (not skip_title_for_intro) and bool(project.title_main or project.title_sub)
         has_text_outro = (not has_custom_outro) and bool(project.outro_text)
 
         # M4: 局部背景亮度自動感知與動態壓暗保護
@@ -165,7 +167,7 @@ def render_edition(
                         )
                         fade_out_sec = rec_fade_out
 
-        has_intro_dim = intro_dim_alpha > 0.0
+        has_intro_dim = (intro_dim_alpha > 0.0) and (has_title or not has_custom_intro)
 
         # M3: 緊密邊界框字卡生成 (Tight Bounding-Box Overlay) + 支援多樣化片頭樣板 (title_style)
         title_png = work_dir / "main_title.png"
@@ -277,10 +279,11 @@ def render_edition(
             bottom_y = target_h - bar_h
             base_filters.append(f"drawbox=x=0:y=0:w={target_w}:h={bar_h}:color=black:t=fill")
             base_filters.append(f"drawbox=x=0:y={bottom_y}:w={target_w}:h={bar_h}:color=black:t=fill")
-        if has_custom_outro:
-            base_filters.append(f"fade=t=in:st=0:d={fade_in_sec:.2f}[v_base]")
-        else:
-            base_filters.append(f"fade=t=in:st=0:d={fade_in_sec:.2f},fade=t=out:st={fade_out_st:.3f}:d={fade_out_sec:.2f}[v_base]")
+        if not has_custom_intro:
+            base_filters.append(f"fade=t=in:st=0:d={fade_in_sec:.2f}")
+        if not has_custom_outro:
+            base_filters.append(f"fade=t=out:st={fade_out_st:.3f}:d={fade_out_sec:.2f}")
+        base_filters[-1] = f"{base_filters[-1]}[v_base]"
         filter_lines.append(",".join(base_filters))
 
         prev_ov = "[v_base]"
@@ -324,9 +327,16 @@ def render_edition(
             filter_lines.append(f"{prev_ov}[sub_anim_{s_i}]overlay={sub_ox}:{sub_oy}:enable='between(t,{sub_st:.3f},{sub_st + sub_dur:.3f})':eof_action=pass{out_ov}")
             prev_ov = out_ov
 
+        af_parts = []
+        if not has_custom_intro:
+            af_parts.append(f"afade=t=in:st=0:d={fade_in_sec:.2f}")
+        if not has_custom_outro:
+            af_parts.append(f"afade=t=out:st={fade_out_st:.3f}:d={fade_out_sec:.2f}")
+        af_chain = ",".join(af_parts) if af_parts else "anull"
+
         if has_custom_outro:
             filter_lines.append(f"{prev_ov}format=yuv420p[vout]")
-            filter_lines.append(f"{a_merged}afade=t=in:st=0:d={fade_in_sec:.2f}[aout]")
+            filter_lines.append(f"{a_merged}{af_chain}[aout]")
         elif has_text_outro:
             outro_fi = project.outro_fade_in_sec
             outro_fo = project.outro_fade_out_sec
@@ -335,10 +345,10 @@ def render_edition(
                 f"fade=t=out:st={max(0.3, outro_dur - outro_fo):.2f}:d={outro_fo:.2f}:alpha=1,setpts=PTS+{outro_st:.3f}/TB[outro_anim]"
             )
             filter_lines.append(f"{prev_ov}[outro_anim]overlay={outro_ox}:{outro_oy}:enable='between(t,{outro_st:.3f},{total_dur:.3f})':eof_action=pass,format=yuv420p[vout]")
-            filter_lines.append(f"{a_merged}afade=t=in:st=0:d={fade_in_sec:.2f},afade=t=out:st={fade_out_st:.3f}:d={fade_out_sec:.2f}[aout]")
+            filter_lines.append(f"{a_merged}{af_chain}[aout]")
         else:
             filter_lines.append(f"{prev_ov}format=yuv420p[vout]")
-            filter_lines.append(f"{a_merged}afade=t=in:st=0:d={fade_in_sec:.2f},afade=t=out:st={fade_out_st:.3f}:d={fade_out_sec:.2f}[aout]")
+            filter_lines.append(f"{a_merged}{af_chain}[aout]")
 
         raw_out = work_dir / f"raw_{ed_key}.mp4"
         v_codec_args = (
@@ -355,6 +365,55 @@ def render_edition(
             "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
             "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(raw_out),
         ], check=True)
+
+        if has_custom_intro:
+            intro_v_path = Path(ed.custom_intro_video)
+            intro_v_dur, intro_has_audio = probe_stream_info(intro_v_path)
+            main_actual_dur, _ = probe_stream_info(raw_out)
+            xf_dur = min(
+                float(ed.custom_intro_trans_dur),
+                max(0.05, intro_v_dur * 0.4),
+                max(0.05, main_actual_dur * 0.4),
+            )
+            xf_off = max(0.0, intro_v_dur - xf_dur)
+            merged_intro_raw = work_dir / f"raw_with_intro_{ed_key}.mp4"
+            print(
+                f"[片頭銜接] 以 {xf_dur:.2f}s {ed.custom_intro_trans} 無縫接軌自訂片頭動畫："
+                f"{intro_v_path.name} ({intro_v_dur:.2f}s) -> 總長 {intro_v_dur + main_actual_dur - xf_dur:.2f}s",
+                flush=True,
+            )
+            intro_inputs = ["-i", str(intro_v_path), "-i", str(raw_out)]
+            a0_ref = "[0:a]"
+            if not intro_has_audio:
+                intro_inputs += ["-f", "lavfi", "-t", f"{intro_v_dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
+                a0_ref = "[2:a]"
+            xf_intro_fc = (
+                f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                f"crop={target_w}:{target_h},settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v0];"
+                f"[1:v]settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v1];"
+                f"[v0][v1]xfade=transition={ed.custom_intro_trans}:duration={xf_dur:.2f}:offset={xf_off:.3f},format=yuv420p[vout];"
+                f"{a0_ref}aformat=sample_rates=48000:channel_layouts=stereo[a0];"
+                f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo[a1];"
+                f"[a0][a1]acrossfade=d={xf_dur:.2f}:c1=tri:c2=tri[aout]"
+            )
+            subprocess.run([
+                FFMPEG_BIN, "-y", "-v", "error", "-stats",
+                *intro_inputs,
+                "-filter_complex", xf_intro_fc,
+                "-map", "[vout]", "-map", "[aout]",
+                *v_codec_args,
+                "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+                "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(merged_intro_raw),
+            ], check=True)
+            raw_out = merged_intro_raw
+            total_dur, _ = probe_stream_info(raw_out)
+
+            intro_shift = max(0.0, intro_v_dur - xf_dur)
+            for ev in clip_timeline_events:
+                ev["timeline_start"] += intro_shift
+                ev["timeline_end"] += intro_shift
+            caption_events = [(cap_t, cap_st + intro_shift, cap_d) for cap_t, cap_st, cap_d in caption_events]
+            chapter2_start += intro_shift
 
         if has_custom_outro:
             outro_v_path = Path(ed.custom_outro_video)

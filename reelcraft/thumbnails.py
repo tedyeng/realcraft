@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from reelcraft.contrast import audit_region_contrast
 from reelcraft.models import (
     FFMPEG_BIN,
     FONT_HELV,
@@ -50,6 +51,25 @@ def build_thumbnail_gradient_overlay(width: int, height: int, is_vertical: bool)
         arr[:, :, 3] = alpha
 
     return Image.fromarray(arr)
+
+
+def _report_thumbnail_contrast(
+    filename: str,
+    bg_img: Image.Image,
+    checks: list,
+) -> None:
+    """在縮圖文字合成前對底圖漸層區執行 WCAG 2.1 對比預檢，輸出資訊型報告不中斷算圖。"""
+    bg_rgb = np.asarray(bg_img.convert("RGB"))
+    for label, box, text_rgb, large_text in checks:
+        try:
+            res = audit_region_contrast(bg_rgb, box, text_rgb, large_text=large_text)
+        except ValueError:
+            continue
+        status = "PASS" if res["passed"] else "WARN"
+        detail = f"median={res['median']:.2f}, p15={res['p15']:.2f}, bg_std={res['bg_std']:.3f}"
+        if not res["passed"] and res["reasons"]:
+            detail = f"{detail} ({'; '.join(res['reasons'])})"
+        print(f"  [對比預檢] {filename} ({label}): {status} | {detail}", flush=True)
 
 
 def render_thumbnails(project: ThemeProject):
@@ -131,6 +151,14 @@ def render_thumbnails(project: ThemeProject):
                 draw_tracked_text(fd, spec.en_footer, font_en, 6, cx, y_en, (240, 242, 246, 240), align="center")
 
                 out_path = project.output_dir / spec.output_filename
+                _report_thumbnail_contrast(
+                    spec.output_filename,
+                    img,
+                    [
+                        ("主標題", (int(W * 0.12), y_main - 10, int(W * 0.88), y_main + 115), (255, 255, 255), True),
+                        ("副標題", (int(W * 0.12), y_sub - 6, int(W * 0.88), y_sub + 58), spec.accent_rgba[:3], False),
+                    ],
+                )
                 final = Image.alpha_composite(Image.alpha_composite(img, sh), fg).convert("RGB")
                 final.save(out_path, "JPEG", quality=94, optimize=True)
                 print(f"[完成] Reels 直式封面已輸出：{out_path} ({out_path.stat().st_size // 1024} KB)")
@@ -166,6 +194,14 @@ def render_thumbnails(project: ThemeProject):
                 draw_tracked_text(fd, spec.en_footer, font_en, 6, x0, y_en, (235, 238, 242, 235), align="left")
 
                 out_path = project.output_dir / spec.output_filename
+                _report_thumbnail_contrast(
+                    spec.output_filename,
+                    img,
+                    [
+                        ("主標題", (x0, y_main - 8, int(W * 0.72), y_main + 124), (255, 255, 255), True),
+                        ("副標題", (x0 + 28, y_sub - 4, int(W * 0.72), y_sub + 62), spec.accent_rgba[:3], False),
+                    ],
+                )
                 final = Image.alpha_composite(Image.alpha_composite(img, sh), fg).convert("RGB")
                 final.save(out_path, "JPEG", quality=94, optimize=True)
                 print(f"[完成] YouTube 縮圖已輸出：{out_path} ({out_path.stat().st_size // 1024} KB)")

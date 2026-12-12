@@ -1,0 +1,401 @@
+{
+  "project_id": "hakuba_sanzan_parallax",
+  "lang": "zh-Hant",
+  "title": "白馬三山・十月晨光與三段紅葉",
+  "brand_title": "白馬三山",
+  "loader_note": "正在載入 4K 層次影像",
+  "description": "十月二十九日清晨六點半，從松川大橋到白馬村水田，記錄北阿爾卑斯白馬三山雪峰、紅葉與村落晨霧的立體視差攝影紀實。",
+  "stage_aria": "白馬三山晨光視差攝影故事",
+  "home_aria": "回到松川起點",
+  "back_to_start_label": "回到松川起點",
+  "finale_cta_label": "探索五景索引",
+  "scroll_height_vh": 1100,
+  "default_assets_dir": "showcase/hakuba-sanzan-parallax/assets/layers",
+  "header_actions": [
+    { "label": "拍攝紀實", "dialog": "dialog-exif", "variant": "nav-primary" },
+    { "label": "賞楓筆記", "dialog": "dialog-notes", "variant": "nav-secondary" }
+  ],
+  "config": {
+    "headerShowThreshold": 0.035,
+    "lightNavThreshold": 0.41,
+    "coverFadeRange": [0.02, 0.068],
+    "railThresholds": [0.18, 0.41, 0.63, 0.84],
+    "keyboardStops": [0.0, 0.08, 0.27, 0.52, 0.73, 0.96]
+  },
+  "scenes": [
+    {
+      "id": "scene-1",
+      "aria": "松川大橋遠眺白馬三山",
+      "rail_label": "松川大橋遠眺",
+      "target_p": 0.08,
+      "startP": 0.0,
+      "endP": 0.21,
+      "layers": [
+        {
+          "id": "s1-scene",
+          "role": "scene",
+          "src": "assets/layers/s1-scene-3840.webp",
+          "alt": "十月清晨松川河谷與遠處覆雪的白馬三山",
+          "tx": [0.5, -1.2],
+          "ty": [0.0, 0.0],
+          "scale": [1.01, 1.06],
+          "rmScale": 1.02,
+          "ptr": [-0.45, -0.35]
+        },
+        {
+          "id": "s1-mid",
+          "role": "mid",
+          "src": "assets/layers/s1-mid-3840.webp",
+          "tx": [0.0, 5.5],
+          "ty": [0.0, 3.8],
+          "scale": [1.0, 1.06],
+          "rmScale": 1.0,
+          "ptr": [0.7, 0.5, "pos", "pos"]
+        },
+        {
+          "id": "s1-near",
+          "role": "near",
+          "src": "assets/layers/s1-near-3840.webp",
+          "hideAtP": 0.149,
+          "useSceneT": false,
+          "ease": "smoothstep",
+          "tx": [0.0, 0.0],
+          "ty": [0.0, 0.0],
+          "scale": [1.02, 1.24],
+          "rmScale": 1.03,
+          "ptr": [0.9, 0.7]
+        }
+      ],
+      "copy": {
+        "id": "copy-1",
+        "title": "松川清晨的第一道雪線微光",
+        "body": "十月底的清晨六點二十七分，站上松川大橋往西看，冰冷河谷還留在藍調陰影裡，白馬三山的積雪稜線已經先接住日出。",
+        "position": "top-left",
+        "theme": "dark",
+        "wash": "none",
+        "fadeIn": [0.055, 0.075],
+        "fadeOut": [0.132, 0.15]
+      }
+    },
+    {
+      "id": "scene-2",
+      "aria": "雪白、赤楓、深松同框的三段紅葉",
+      "rail_label": "三段紅葉",
+      "target_p": 0.27,
+      "startP": 0.15,
+      "endP": 0.41,
+      "layers": [
+        {
+          "id": "s2-scene",
+          "role": "scene",
+          "src": "assets/layers/s2-scene-3840.webp",
+          "alt": "白馬三山山頂初雪、山腰紅葉與山腳深綠針葉林",
+          "tx": [-1.0, 1.0],
+          "ty": [0.0, 0.0],
+          "scale": [1.01, 1.055],
+          "rmScale": 1.02,
+          "ptr": [-0.45, -0.35]
+        },
+        {
+          "id": "s2-mid",
+          "role": "mid",
+          "src": "assets/layers/s2-mid-3840.webp",
+          "tx": [0.0, 5.2],
+          "ty": [0.0, 3.2],
+          "scale": [1.0, 1.05],
+          "rmScale": 1.0,
+          "ptr": [0.7, 0.5, "pos", "pos"]
+        },
+        {
+          "id": "s2-near",
+          "role": "near",
+          "src": "assets/layers/s2-near-3840.webp",
+          "tx": [0.0, 0.0],
+          "ty": [0.0, 0.0],
+          "scale": [1.02, 1.15],
+          "rmScale": 1.03,
+          "ptr": [0.85, 0.65]
+        }
+      ],
+      "copy": {
+        "id": "copy-2",
+        "title": "雪白、赤楓、深松同框的瞬間",
+        "body": "二十八釐米退開看寬景，六十五釐米收緊三段紅葉的層次: 山頂是新雪，中段是山毛櫸與落葉松，谷底則是深綠針葉。",
+        "position": "top-center",
+        "theme": "dark",
+        "wash": "none",
+        "fadeIn": [0.215, 0.24],
+        "fadeOut": [0.355, 0.38]
+      }
+    },
+    {
+      "id": "scene-3",
+      "aria": "白馬稜線與冰蝕岩壁",
+      "rail_label": "白馬稜線岩壁",
+      "target_p": 0.52,
+      "startP": 0.41,
+      "endP": 0.66,
+      "inclusiveEnd": true,
+      "layers": [
+        {
+          "id": "s3-scene",
+          "role": "scene",
+          "src": "assets/layers/s3-scene-3840.webp",
+          "alt": "百一十四毫米望遠鏡頭下的白馬岳與杓子岳金色岩壁",
+          "tx": [0.8, -0.8],
+          "ty": [0.6, -0.6],
+          "scale": [1.01, 1.055],
+          "rmScale": 1.02,
+          "ptr": [-0.45, -0.35]
+        },
+        {
+          "id": "s3-near",
+          "role": "near",
+          "src": "assets/layers/s3-near-3840.webp",
+          "tx": [0.0, 5.5],
+          "ty": [0.0, -3.8],
+          "scale": [1.01, 1.12],
+          "rmScale": 1.02,
+          "ptr": [0.9, 0.7, "pos", "neg"],
+          "blur": [0.41, 0.485, 3.2]
+        }
+      ],
+      "copy": {
+        "id": "copy-3",
+        "title": "貼近雪線的每一道冰蝕刻痕",
+        "body": "太陽再升高幾度，白馬岳與杓子岳之間的大雪溪岩壁浮出立體摺痕，暖杏色的晨光沿著碎石坡與風化脊線慢慢往下推進。",
+        "position": "bottom-left",
+        "theme": "light",
+        "wash": "dark",
+        "fadeIn": [0.45, 0.475],
+        "fadeOut": [0.575, 0.6]
+      }
+    },
+    {
+      "id": "scene-4",
+      "aria": "岩岳秋林與晨光雪峰",
+      "rail_label": "岩岳秋林斜坡",
+      "target_p": 0.73,
+      "startP": 0.6,
+      "endP": 0.87,
+      "inclusiveEnd": true,
+      "layers": [
+        {
+          "id": "s4-scene",
+          "role": "scene",
+          "src": "assets/layers/s4-scene-3840.webp",
+          "alt": "晨光斜照岩岳山坡秋林與後方雪峰",
+          "tx": [-0.9, 0.9],
+          "ty": [0.4, -0.5],
+          "scale": [1.01, 1.055],
+          "rmScale": 1.02,
+          "ptr": [-0.45, -0.35]
+        },
+        {
+          "id": "s4-mid",
+          "role": "mid",
+          "src": "assets/layers/s4-mid-3840.webp",
+          "tx": [0.0, 5.2],
+          "ty": [0.0, 3.4],
+          "scale": [1.0, 1.06],
+          "rmScale": 1.0,
+          "ptr": [0.7, 0.5, "pos", "pos"]
+        },
+        {
+          "id": "s4-near",
+          "role": "near",
+          "src": "assets/layers/s4-near-3840.webp",
+          "hideAtP": 0.809,
+          "useSceneT": false,
+          "tx": [0.0, 7.5],
+          "ty": [0.0, -5.0],
+          "scale": [1.0, 1.12],
+          "rmScale": 1.01,
+          "ptr": [0.9, 0.7, "pos", "neg"]
+        }
+      ],
+      "copy": {
+        "id": "copy-4",
+        "title": "朝陽沿著岩岳秋林一路滑落",
+        "body": "兩百釐米長焦把視線拉向岩岳滑雪道斜坡，整片金黃與赤褐交錯的秋林同時發亮，與後方高聳雪峰拉開清晰的遠近距離。",
+        "position": "bottom-left",
+        "theme": "light",
+        "wash": "dark",
+        "fadeIn": [0.665, 0.69],
+        "fadeOut": [0.785, 0.81]
+      }
+    },
+    {
+      "id": "scene-5",
+      "aria": "晨霧白馬村與水田倒影",
+      "rail_label": "白馬村晨霧水田",
+      "target_p": 0.96,
+      "startP": 0.81,
+      "endP": 1.0,
+      "layers": [
+        {
+          "id": "s5-scene",
+          "role": "scene",
+          "src": "assets/layers/s5-scene-3840.webp",
+          "alt": "白馬村晨霧屋舍與收割後蓄水田映照山嵐",
+          "tx": [0.8, -0.8],
+          "ty": [0.0, 0.0],
+          "scale": [1.01, 1.05],
+          "rmScale": 1.02,
+          "ptr": [-0.45, -0.35]
+        },
+        {
+          "id": "s5-mid",
+          "role": "mid",
+          "src": "assets/layers/s5-mid-3840.webp",
+          "tx": [0.0, 4.2],
+          "ty": [0.0, 2.5],
+          "scale": [1.0, 1.05],
+          "rmScale": 1.0,
+          "ptr": [0.7, 0.5, "pos", "pos"]
+        },
+        {
+          "id": "s5-near",
+          "role": "near",
+          "src": "assets/layers/s5-near-3840.webp",
+          "tx": [0.0, 4.8],
+          "ty": [0.0, -2.8],
+          "scale": [1.0, 1.09],
+          "rmScale": 1.01,
+          "ptr": [0.9, 0.7, "pos", "neg"]
+        }
+      ],
+      "copy": {
+        "id": "copy-5",
+        "title": "晨光走進村落，山仍在遠處",
+        "body": "六點三十七分回到白馬村田埂旁，薄霧沿著山腳散開，收割後的蓄水田把晴朗天光與整排北阿爾卑斯雪嶺收進同一面鏡子。",
+        "position": "top-left",
+        "theme": "light",
+        "wash": "sky",
+        "fadeIn": [0.87, 0.9],
+        "fadeOut": null
+      }
+    }
+  ],
+  "wipes": [
+    {
+      "id": "wipe-1",
+      "type": "lateral",
+      "src": "assets/layers/wipe-1-3840.webp",
+      "startP": 0.15,
+      "endP": 0.21,
+      "tx": [67.5, -67.5],
+      "seamOffset": 49.85,
+      "targetSceneId": "scene-2"
+    },
+    {
+      "type": "wings",
+      "leftId": "wipe-2-left",
+      "rightId": "wipe-2-right",
+      "leftSrc": "assets/layers/wipe-2-left-3840.webp",
+      "rightSrc": "assets/layers/wipe-2-right-3840.webp",
+      "startP": 0.38,
+      "endP": 0.44,
+      "txSpread": 36.0,
+      "maxScaleX": 2.22
+    },
+    {
+      "id": "wipe-3",
+      "type": "vertical",
+      "src": "assets/layers/wipe-3-3840.webp",
+      "startP": 0.6,
+      "endP": 0.66,
+      "ty": [70.0, -70.0],
+      "seamOffset": 50.11,
+      "targetSceneId": "scene-4"
+    },
+    {
+      "id": "wipe-4",
+      "type": "lateral",
+      "src": "assets/layers/wipe-4-3840.webp",
+      "startP": 0.81,
+      "endP": 0.87,
+      "tx": [68.0, -68.0],
+      "seamOffset": 50.0,
+      "targetSceneId": "scene-5"
+    }
+  ],
+  "exif_dialog": {
+    "title": "十月二十九日・拍攝紀實",
+    "lead": "清晨六點二十五分至六點三十七分，使用 Sony A7C II 搭配 28-200mm 變焦鏡頭沿松川大橋至白馬村水田步行記錄，點選任一場景可直接跳轉畫面。",
+    "items": [
+      {
+        "thumb": "assets/layers/s2-scene-3840.webp",
+        "thumb_alt": "06:25 三段紅葉與白馬雪峰縮圖",
+        "time": "06:25 ・ A7C02041 ・ 65mm",
+        "desc": "三段紅葉山腰與白馬雪峰初日出",
+        "jump_p": 0.27
+      },
+      {
+        "thumb": "assets/layers/s1-scene-3840.webp",
+        "thumb_alt": "06:27 松川河床與白馬三山縮圖",
+        "time": "06:27 ・ A7C02062 ・ 28mm",
+        "desc": "松川河床卵石、芒草與全段白馬三山",
+        "jump_p": 0.08
+      },
+      {
+        "thumb": "assets/layers/s3-scene-3840.webp",
+        "thumb_alt": "06:30 白馬岳與杓子岳岩壁縮圖",
+        "time": "06:30 ・ A7C02099 ・ 114mm",
+        "desc": "白馬岳與杓子岳冰蝕岩壁特寫",
+        "jump_p": 0.52
+      },
+      {
+        "thumb": "assets/layers/s4-scene-3840.webp",
+        "thumb_alt": "06:30 岩岳秋林斜坡縮圖",
+        "time": "06:30 ・ A7C02115 ・ 200mm",
+        "desc": "岩岳秋林斜坡與遠方雪頂錯位",
+        "jump_p": 0.73
+      },
+      {
+        "thumb": "assets/layers/s5-scene-3840.webp",
+        "thumb_alt": "06:37 白馬村晨霧與蓄水田縮圖",
+        "time": "06:37 ・ A7C02126 ・ 28mm",
+        "desc": "白馬村晨霧屋舍與蓄水田倒影",
+        "jump_p": 0.96
+      }
+    ]
+  },
+  "notes_dialog": {
+    "title": "白馬三段紅葉・賞景筆記",
+    "lead": "每年十月下旬至十一月初，白馬村能一次看見山頂白雪、中段紅葉與山腳綠林並存的三段紅葉景色，清晨日出後二十分鐘內光線最立體。",
+    "items": [
+      {
+        "label": "松川大橋河堤",
+        "text": "視野最開闊，適合帶入溪水卵石與岸邊芒草作為前景，清晨氣溫近零度建議備手套。"
+      },
+      {
+        "label": "白馬村農道水田",
+        "text": "朝西順光拍攝，山嵐低垂時能同時收入村舍、銀杏與雪線連峰。"
+      },
+      {
+        "label": "器材建議",
+        "text": "28mm 廣角交代河谷空間，70 至 200mm 長焦用來壓縮山頂岩壁與山坡秋林的色彩層次。"
+      }
+    ]
+  },
+  "recording": {
+    "duration": 29.0,
+    "bgm_hint": "audiojungle-26691354-emotional-uplifting-cinematic-piano-orchestra/Emotional Uplifting Cinematic Piano Orchestra (End 30s) wav.wav",
+    "keyframes": [
+      [0.0, 0.0],
+      [3.0, 0.0],
+      [4.5, 0.088],
+      [6.2, 0.125],
+      [8.4, 0.24],
+      [11.8, 0.355],
+      [14.0, 0.47],
+      [17.4, 0.58],
+      [19.6, 0.685],
+      [22.8, 0.795],
+      [25.0, 0.9],
+      [27.4, 0.968],
+      [29.0, 0.985]
+    ]
+  }
+}

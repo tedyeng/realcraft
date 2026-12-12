@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__PAGE_TITLE__</title>
+  <meta name="description" content="__PAGE_DESCRIPTION__" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />__THEME_STYLE_TAG__
+</head>
+<body>
+  <div id="stage-loader" class="stage-loader" aria-live="polite">
+    <div class="stage-loader__inner">
+      <p class="stage-loader__title">__BRAND_TITLE__</p>
+      <p class="stage-loader__note">__LOADER_NOTE__</p>
+    </div>
+  </div>
+
+  <header id="corner-header" class="corner-header" inert>
+    <button type="button" id="brand-home" class="corner-wordmark" aria-label="__HOME_ARIA__">__BRAND_TITLE__</button>
+    <div class="corner-actions">
+__HEADER_ACTIONS_HTML__
+    </div>
+  </header>
+
+  <nav id="chapter-rail" class="chapter-rail" aria-label="章節進度" inert>
+__CHAPTER_RAIL_HTML__
+  </nav>
+
+  <main class="stage-viewport" aria-label="__STAGE_ARIA__">
+    <div id="stage-frame" class="stage-frame">
+__SCENES_HTML__
+__WIPES_HTML__
+    </div>
+
+    <div class="copy-stage">
+      <div id="wash-dark" class="stage-wash stage-wash--dark" aria-hidden="true"></div>
+      <div id="wash-sky" class="stage-wash stage-wash--sky" aria-hidden="true"></div>
+
+__COPIES_HTML__
+    </div>
+  </main>
+
+  <div id="scroll-spacer" class="scroll-spacer" aria-hidden="true" style="height: __SCROLL_HEIGHT_VH__vh;"></div>
+
+__DIALOGS_HTML__
+
+  <script>window.PARALLAX_CONFIG = __PARALLAX_CONFIG_JSON__;</script>
+  <script src="app.js"></script>
+</body>
+</html>

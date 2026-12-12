@@ -118,7 +118,7 @@ def _load_theme_project(theme_id: str) -> ThemeProject:
 def main(argv: Optional[List[str]] = None):
     parser = argparse.ArgumentParser(
         prog="reelcraft",
-        description="ReelCraft 統一命令列工具（挑片掃描 / 配樂體檢 / 預檢 / 算圖 / 審片 / GPX 地圖）",
+        description="ReelCraft 統一命令列工具（挑片掃描 / 配樂體檢 / 預檢 / 算圖 / 審片 / GPX 地圖 / 2.5D 視差）",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -128,6 +128,7 @@ def main(argv: Optional[List[str]] = None):
     sub.add_parser("render", add_help=False, help="執行主題算圖、縮圖或鼓點分析（動態載入 projects/<theme_id>.py）")
     sub.add_parser("review", add_help=False, help="Gemini 多模態成片審片與防幻覺核實（轉導至 video_critic）")
     sub.add_parser("gpx", add_help=False, help="Garmin GPX 4K 軌跡地圖片尾生成器（轉導至 gpx_map_outro）")
+    sub.add_parser("parallax", add_help=False, help="4K 2.5D 視差微網站建構、錄影、去背與 WCAG 對比預檢")
 
     args, rest = parser.parse_known_args(argv)
     _ensure_repo_on_sys_path()
@@ -171,3 +172,6 @@ def main(argv: Optional[List[str]] = None):
     elif args.command == "gpx":
         import gpx_map_outro
         gpx_map_outro.main(rest)
+    elif args.command == "parallax":
+        from reelcraft import parallax
+        parallax.main(rest)

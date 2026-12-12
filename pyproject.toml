@@ -19,3 +19,6 @@ reelcraft = "reelcraft.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["reelcraft*"]
+
+[tool.setuptools.package-data]
+reelcraft = ["parallax_template/*"]

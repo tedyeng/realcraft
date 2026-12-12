@@ -17,6 +17,7 @@ from reelcraft.cache import (
     resolve_lut_path,
 )
 from reelcraft.cli import main, run_theme_cli
+from reelcraft.contrast import audit_image_boxes, audit_region_contrast, contrast_ratio, relative_luminance
 from reelcraft.models import (
     BAR_H,
     CACHE_SCHEMA_VERSION,
@@ -47,6 +48,14 @@ from reelcraft.overlays import (
     measure_tracked_text,
     save_tight_overlay_png,
 )
+from reelcraft.parallax import build_parallax_site, load_parallax_config, record_parallax_video
+from reelcraft.parallax_assets import (
+    build_horizontal_wipe_from_vertical,
+    chroma_key_file,
+    chroma_key_magenta_to_rgba,
+    develop_raw_plate,
+    key_blue_sky_to_rgba,
+)
 from reelcraft.renderer import render_edition
 from reelcraft.thumbnails import build_thumbnail_gradient_overlay, render_thumbnails
 from reelcraft.timeline import (
@@ -74,27 +83,39 @@ __all__ = [
     "TARGET_WIDTH",
     "ThemeProject",
     "ThumbnailSpec",
+    "audit_image_boxes",
+    "audit_region_contrast",
     "beats",
     "build_clip_cache_key",
     "build_clip_vf",
     "build_dynamic_audio_filters",
+    "build_horizontal_wipe_from_vertical",
     "build_music_bed",
+    "build_parallax_site",
     "build_thumbnail_gradient_overlay",
+    "chroma_key_file",
+    "chroma_key_magenta_to_rgba",
     "clip",
     "compute_timeline_plan",
+    "contrast_ratio",
     "create_lower_left_caption_png",
     "create_main_title_png",
     "create_outro_png",
     "detect_bgm_beats",
+    "develop_raw_plate",
     "draw_tracked_text",
     "escape_ffmpeg_filter_path",
     "fit_font_size",
     "format_youtube_chapters",
     "get_cached_clip",
+    "key_blue_sky_to_rgba",
+    "load_parallax_config",
     "main",
     "measure_region_luma",
     "measure_tracked_text",
     "probe_stream_info",
+    "record_parallax_video",
+    "relative_luminance",
     "render_edition",
     "render_thumbnails",
     "resolve_lut_path",
