@@ -19,7 +19,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Interactive Showcase & GitHub Pages Deployment (`showcase/` & `.github/workflows/pages.yml`)**:
   - Added responsive gallery index `showcase/index.html` and the 5-scene Hakuba Sanzan 4K 2.5D showcase (`showcase/hakuba-sanzan-parallax/` + whitelisted 4K WebP layers in `.gitignore`), alongside an automated GitHub Actions Pages workflow (`.github/workflows/pages.yml`).
 - **Ramped Audio Ducking, Dialogue Subtitles & GPX Walk Mode**:
-  - Added `audio_ramp_sec`, per-clip float `duck_bgm`, and `EditionSpec.subtitles` dialogue overlays in `reelcraft/audio.py` / `renderer.py` (`create_dialogue_subtitle_png`), GPX `walk` mode with finish markers and Traditional Chinese glyph fallback in `gpx_map_outro.py`, plus new hike projects (`qilian_wujian_2026_reel`, `shuangxi_2026`).
+  - Added `audio_ramp_sec`, per-clip float `duck_bgm`, and `EditionSpec.subtitles` dialogue overlays in `reelcraft/audio.py` / `renderer.py` (`create_dialogue_subtitle_png`), GPX `walk` mode with finish markers and Traditional Chinese glyph fallback in `gpx_map_outro.py`, plus new outdoor projects (`qilian_wujian_hike_2025.py`, `shuangxi_walk_2026.py`, and their paired `*_gpx.json` configs).
 - **Expanded Test Suite (60 Total Tests)**:
   - Added `tests/test_contrast.py` and `tests/test_parallax.py` covering luminance math, region contrast thresholds, magenta/blue-sky keying, seamless wipe generation, static site build hygiene, CLI dispatch, and end-to-end FFmpeg `custom_intro_video` rendering (up from 47 tests in `v2.3.0`).
 

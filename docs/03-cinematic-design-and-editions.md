@@ -78,7 +78,7 @@
 
 ---
 
-## 五、v2.2 實戰精修規範（轉場防疊影、人聲對白混音、雙機位中性銜接与尾音對齊）
+## 五、v2.2 實戰精修規範（轉場防疊影、人聲對白混音、雙機位中性銜接與尾音對齊）
 
 1. **密集枝幹與跨特寫一律硬切（`trans="none"`）**：
    - 在櫻花林、樹林等線條極度密集的畫面間，或「人臉／美食特寫 ↔ 風景遠景」切換處，使用 `fade` 會產生半透明枝幹混濁感或人臉浮在風景上的殘影；此類鏡頭一律採用乾淨硬切，`fade` 僅保留給開闊水面／同空間平移或片尾收束。
@@ -103,3 +103,16 @@
 2. **`.cube` 3D LUT 雙機位色彩統一（`ThemeProject.lut` / `clip(..., lut=...)`）**：
    - 混剪 Sony 全片幅 Log（S-Log3 / S-Cinetone）與 iPhone HLG HDR 素材時，可於 `ThemeProject(lut="sony_slog3.cube")` 設定全域 LUT 或於單鏡 `clip(..., lut="...")` 指定專屬 `.cube` 檔（支援絕對路徑或相對 `luts/` 目錄）；單鏡傳入 `lut=""` 可覆蓋關閉全域 LUT。
    - 引擎於 `build_clip_vf()` 中固定將 `lut3d=file='...'` 置於 `format=yuv420p` **之前**以保留 10-bit Log 色階深度，並將解析後路徑納入快取鍵雜湊與算圖前 Fail-fast 路徑驗證。
+
+---
+
+## 七、v2.4.0 進階敘事功能（漸進閃避、對話字幕、自訂序章／GPX 片尾）
+
+1. **平滑音量漸進閃避（`audio_ramp_sec`）與單鏡客製閃避比例（`clip(..., duck_bgm=...)`）**：
+   - 於 `EditionSpec(audio_ramp_sec=0.50)` 設定配樂閃避與現場音進出之平滑斜坡時間，避免對話或環境聲前後音量突降突升。
+   - 單一分鏡可透過 `clip(..., duck_bgm=0.35)` 指定浮點數比例（取代布林開關），為鳥鳴、溪水或輕聲對話微調合適的壓低深度（參考範例：[qilian_wujian_hike_2025.py](../projects/qilian_wujian_hike_2025.py)、[shuangxi_walk_2026.py](../projects/shuangxi_walk_2026.py)）。
+2. **繁體中文對話字幕（`EditionSpec.subtitles`）**：
+   - 以 `(text, start_sec, end_sec)` 元組清單宣告對白或旁白字幕，引擎會透過 Pillow RGBA 生成緊密透明字幕圖卡（`create_dialogue_subtitle_png`）並精準疊加於對應時間區間，適合健行談笑、街訪或美食心得片段。
+3. **自訂序章與 GPX 軌跡片尾串接（`custom_intro_video` / `custom_outro_video`）**：
+   - **`custom_intro_video`**：可將 `reelcraft parallax record` 生成的 4K 60fps 視差微電影或自訂片頭透過 `custom_intro_trans="fadeblack"`、`custom_intro_trans_dur=0.60` 前置串接至主片；引擎會自動執行等比填滿縮放裁切、為無音軌序章合成靜音流，並自動平移主片時間軸與 YouTube Chapters（可搭配 `custom_intro_skip_title=True` 略過重複的主片大標題）。
+   - **`custom_outro_video`**：可串接由 `reelcraft gpx`（`gpx_map_outro.py`）生成之 4K Garmin GPX 動態軌跡地圖片尾（支援 `imperial_palace` / `neihu_heart` 內建 preset 或 `--config <route>_gpx.json` 外部路線設定，含 `hike` 與 `walk` 雙模式）。

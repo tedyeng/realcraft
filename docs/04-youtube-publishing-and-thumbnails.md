@@ -38,6 +38,15 @@ ThumbnailSpec(
 ```
 儲存時設定 `JPEG quality=94, optimize=True`，檔案大小約 `450 KB～650 KB`，遠低於 YouTube 的 **2 MB** 上限且畫質極致銳利。
 
+### 4. WCAG 2.1 像素對比度自動預檢（v2.4.0 `reelcraft/contrast.py`）
+為避免亮部天空、反光水面或高頻背景造成縮圖標題難以閱讀，`render_thumbnails()` 在產出橫式 YouTube 縮圖與直式 Reels 封面時，會自動對文字安全區執行**非阻塞像素級對比預檢**並於終端機輸出 `[對比預檢] PASS / WARN` 報告：
+- **一般文字預設門檻**：整體中位數對比 `median >= 4.5`、3×2 網格最差區域 `cell_min >= 4.0`、第 15 百分位 `p15 >= 3.8`、末行底部 22% `last_line >= 4.0`、背景相對亮度標準差 `bg_std <= 0.20`。
+- **大字體（`large_text=True`）門檻**：`median >= 3.0`、`cell_min >= 2.8`、`p15 >= 2.6`、`last_line >= 2.8`、`bg_std <= 0.24`。
+- **獨立 CLI 抽檢**：亦可用以下指令檢查任意截圖或底圖之特定文字框：
+  ```bash
+  .venv/bin/reelcraft parallax contrast --image /path/to/frame.png --box 40,60,640,320 --text-rgb 244,240,232 --large-text
+  ```
+
 ---
 
 ## 二、YouTube 自動章節時間軸（Chapters）精準計算規則

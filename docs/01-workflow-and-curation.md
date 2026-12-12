@@ -93,3 +93,5 @@ $$\text{Composite Score} = 0.60 \times \text{Stability} + 0.40 \times \text{Visu
 4. **雙重自我審查：雲端 Gemini API 連續審片 ＋ 本地防幻覺核實與全鏡首/中/尾複核**：
    - **第一層（雲端 `video_critic.py` 連續影音把關）**：透過 Gemini Files API 暫存上傳輕量預覽片（審畢於 `finally` 強制自動刪除雲端暫存檔），發揮獨立視角（Fresh-Context Review）優勢：直接**聽懂整條音軌的語意斷句與配樂情緒契合度**，並捕捉靜態抽樣容易漏掉的**連續動態穿幫**（如鏡頭尾端最後 1 秒舉起單眼遮光罩或邊緣掠過半張人臉）。
    - **第二層（本地確定性核實 ＋ Agent 全鏡 IN/MID/OUT 總覽圖複核）**：針對雲端模型回報的每個時間點自動核對引擎 `caption_y_ratio` / `bar_h` 安全區座標（過濾模型偶發的像素位置幻覺）、以 `0.35s` 步進掃描清晰度定位精準失焦秒數，並檢視全片每鏡實際算圖後的首／中／尾畫面與最後 5 秒尾音衰減曲線，將所有修正一次寫回腳本後才執行最終 4K 算圖。
+
+> **統一 `reelcraft` CLI 捷徑（v2.3+）**：上述步驟亦可直接透過統一命令列執行：`reelcraft scan --phase 1 ...`、`reelcraft music ...`、`reelcraft preflight <theme_id>`、`reelcraft render <theme_id> --edition short --preview --review`，以及獨立審片 `reelcraft review --video <path>`。

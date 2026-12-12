@@ -13,7 +13,7 @@
   - `music_catalog.py`（配樂曲庫聲學體檢、後半段 EDM 暴衝排雷、自然尾音和弦匹配與 `--preflight` 算圖前預檢）
   - `video_critic.py`（階段三 `--review` Gemini Files API 多模態看片聽音審片與本地抽幀／音訊防幻覺核實）
   - `gpx_map_outro.py`（`GpxOutroConfig` 資料驅動之 GPX 軌跡動態地圖片尾生成器）
-- **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>_timeline.md` 時間軸紀錄檔。
+- **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>_timeline.md`（或 `<theme_id>.md`）時間軸與文案紀錄檔。
 
 ---
 
@@ -30,36 +30,12 @@
 5. **[docs/05-prompt-templates.md](./docs/05-prompt-templates.md) — 未來新旅程「一鍵開工」萬用提示詞範本庫**
    - 收錄「新增主題並製作 80–95 秒終極電影版」、「一鍵擴充三種長片版本（A/B/C）」、「一鍵產出 YouTube 章節文案＋專屬縮圖」與「4 秒無損換配樂」四大即貼即用範本。
 6. **[docs/06-v2-workflow-upgrade-plan.md](./docs/06-v2-workflow-upgrade-plan.md) — ReelCraft v2.0 六大工作流與引擎全面升級計劃書**
-   - 詳述「首/中/尾三聯格膠卷排雷」、「鼓點錨點 `beat_anchor` 自動對拍与 `--detect-beats`」、「緊密字卡裁切 (Tight Bounding-Box Overlay) 與 `--preview` 秒級預覽」、「首尾文字區背景亮度自動感知壓暗」、「分鏡 ASMR 原音權重與 BGM 自動閃避 (Auto Ducking)」及「`pan_x`/`pan_y` 連續構圖與 `--sync-doc` 章節自動同步」。
+   - 詳述「首/中/尾三聯格膠卷排雷」、「鼓點錨點 `beat_anchor` 自動對拍與 `--detect-beats`」、「緊密字卡裁切 (Tight Bounding-Box Overlay) 與 `--preview` 秒級預覽」、「首尾文字區背景亮度自動感知壓暗」、「分鏡 ASMR 原音權重與 BGM 自動閃避 (Auto Ducking)」及「`pan_x`/`pan_y` 連續構圖與 `--sync-doc` 章節自動同步」。
 
 ### 🗺 已完成之影片主題個案（`projects/` & `docs/themes/`）
-- **2026 白馬八方池賞雪／賞楓**：
-  - 腳本設定：[projects/hakuba_happo_2026.py](./projects/hakuba_happo_2026.py)
-  - 個案文件與 YouTube 四版本文案：[docs/themes/hakuba_happo_2026.md](./docs/themes/hakuba_happo_2026.md)
-- **2026 白馬大橋日出 · 白馬三山晨光鎏金**：
-  - 腳本設定：[projects/hakuba_ohashi_2026.py](./projects/hakuba_ohashi_2026.py)
-  - 個案文件與 YouTube 文案：[docs/themes/hakuba_ohashi_2026.md](./docs/themes/hakuba_ohashi_2026.md)
-- **2026 東京深大寺 · 秋日古剎（9:16 直式 Reels / Shorts）**：
-  - 腳本設定：[projects/jindaiji_2026_reel.py](./projects/jindaiji_2026_reel.py)
-  - 個案文件與 Reels / Shorts 文案：[docs/themes/jindaiji_2026_reel.md](./docs/themes/jindaiji_2026_reel.md)
-- **2026 東京神代植物公園 · 秋日玫瑰與熱帶大溫室（9:16 直式 Reels / Shorts）**：
-  - 腳本設定：[projects/jindai_botanical_2026_reel.py](./projects/jindai_botanical_2026_reel.py)
-  - 個案文件與 Reels / Shorts 文案：[docs/themes/jindai_botanical_2026_reel.md](./docs/themes/jindai_botanical_2026_reel.md)
-- **2026 國營昭和記念公園 · 金秋銀杏微電影（16:9 橫式 4K 2.0:1）**：
-  - 腳本設定：[projects/showa_kinen_2026.py](./projects/showa_kinen_2026.py)
-  - 個案文件與 YouTube 文案：[docs/themes/showa_kinen_2026.md](./docs/themes/showa_kinen_2026.md)
-- **2026 國營昭和記念公園 · 金秋銀杏（9:16 直式 Reels / Shorts）**：
-  - 腳本設定：[projects/showa_kinen_2026_reel.py](./projects/showa_kinen_2026_reel.py)
-  - 個案文件與 Reels / Shorts 文案：[docs/themes/showa_kinen_2026_reel.md](./docs/themes/showa_kinen_2026_reel.md)
-- **2026 長野戶隱神社 · 霧雨神木與手打蕎麥職人（16:9 橫式 4K 2.0:1）**：
-  - 腳本設定：[projects/togakushi_2026.py](./projects/togakushi_2026.py)
-  - 個案文件與 YouTube 文案：[docs/themes/togakushi_2026.md](./docs/themes/togakushi_2026.md)
-- **2026 長野白馬三山 · 4K 2.5D 視差微網站 Showcase（靜態互動展覽 ＋ 4K60 序章片頭）**：
-  - 線上展覽（GitHub Pages）：<https://tedyeng.github.io/realcraft/>（白馬三山直達：<https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/>）
-  - 專案設定：[projects/hakuba_sanzan_parallax.json](./projects/hakuba_sanzan_parallax.json)
-  - 互動式展示網站：[showcase/hakuba-sanzan-parallax/index.html](./showcase/hakuba-sanzan-parallax/index.html)
-- **新主題起始範本**：
-  - 範本腳本：[projects/theme_template.py](./projects/theme_template.py)
+- **完整主題專案總覽（25 支完成影片 ＋ 2 份 GPX 軌跡設定 ＋ 1 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
+- **2.5D 視差微網站線上展覽（GitHub Pages）**：<https://tedyeng.github.io/realcraft/>（白馬三山直達：<https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/>）
+- **新主題起始範本**：[projects/theme_template.py](./projects/theme_template.py)
 
 ---
 
@@ -99,7 +75,7 @@ reelcraft/
 ├── tests/                             # Python unittest 自動化測試套件
 ├── tmp/                               # 中繼分析 JSON 與聯絡表輸出目錄（已加入 .gitignore）
 ├── .venv/                             # Python 虛擬環境 (opencv-python-headless, numpy, pillow)
-├── projects/                          # 各影片主題獨立設定檔（含 theme_template.py）
+├── projects/                          # 各影片主題獨立設定檔與專案總覽（見 projects/README.md）
 └── docs/                              # 完整經驗知識庫、設計規格與計畫文件
     ├── 01-workflow-and-curation.md
     ├── 02-ffmpeg9-apple-silicon-guide.md
@@ -129,7 +105,13 @@ reelcraft/
 
 ---
 
-## 🚀 環境安裝與通用執行指令參考
+## 🚀 系統前置需求、安裝與 CLI 指令參考
+
+### 系統前置需求
+- **macOS Apple Silicon** ＋ **Python `>= 3.11`**
+- **Homebrew `ffmpeg` 9.0+**：提供 VideoToolbox 硬體編解碼（`hevc_videotoolbox` / `h264_videotoolbox`）與核心濾鏡
+- **Node.js ＋ Playwright Chromium**（選用）：僅 `reelcraft parallax record` 錄製 2.5D 視差網站時需要
+- **`GEMINI_API_KEY`**（選用）：填入專案 `.env` 後，可啟用 `--theme` AI 槽位策展與 `--review` Gemini 多模態審片
 
 ### 首次環境安裝（相容 `uv` / `pip`）
 ```bash
@@ -139,87 +121,70 @@ uv sync
 uv pip install --python .venv/bin/python -e . --no-deps
 # 或標準 pip：
 pip install -e .
+
+# 複製環境變數範本並填入 GEMINI_API_KEY（之後所有指令自動讀取）
+cp .env.example .env && chmod 600 .env
 ```
 
-### 統一 `reelcraft` CLI 與各步驟指令
+### 統一 `reelcraft` CLI 速查（7 大子命令）
 
 ```bash
-# 步驟 0（首次設定）：複製 .env.example 為 .env 並填入 GEMINI_API_KEY（之後所有指令自動讀取，免手動帶環境變數）
-cp .env.example .env && chmod 600 .env
-
-# 統一 CLI 快速總覽（亦可直接使用 .venv/bin/python -m reelcraft --help）
+# 查看總覽（亦可直接使用 .venv/bin/python -m reelcraft --help）
 .venv/bin/reelcraft --help
-.venv/bin/reelcraft scan --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" --theme "霧雨古剎與職人手打蕎麥"
+
+# 1. scan：階段一多路高召回挑片＋聯絡表＋主題驅動槽位策展（產出 projects/<theme_id>_draft.py）
+.venv/bin/reelcraft scan --phase 1 \
+  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
+  --theme "霧雨古剎與職人手打蕎麥" \
+  --theme-id "my_trip" \
+  --format auto \
+  --contact-sheet "./tmp/contact_sheets_trip"
+
+# 2. music：掃描配樂庫並依氛圍與目標秒數挑選具自然尾音和弦之曲目
 .venv/bin/reelcraft music --query-mood poetic_calm --target-duration 60
+
+# 3. preflight：算圖前約 2 秒預檢（拉焦失焦、人聲電平與斷句、跨場疊影、配樂衝突）
 .venv/bin/reelcraft preflight togakushi_2026
+
+# 4. render：預覽並交由 Gemini 審片，確認無誤後正式算圖 4K + 分享版 + 縮圖 + 同步章節
 .venv/bin/reelcraft render togakushi_2026 --edition short --preview --review
+.venv/bin/reelcraft render togakushi_2026 --edition short --thumbnails --sync-doc --clean-cache
+
+# 5. review：獨立對既有 MP4 預覽片執行 Gemini 多模態審片與本地抽幀核實
+.venv/bin/reelcraft review --video ~/Movies/<preview>.mp4 --title "主題名稱"
+
+# 6. gpx：依內建 preset 或外部 JSON 設定產出 4K GPX 軌跡地圖片尾
 .venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --preset imperial_palace --output ~/Movies/map_outro.mp4
-# 支援外部 JSON 路線設定產出任意新 GPX 地圖動畫：
-.venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --config /path/to/route.json --output ~/Movies/custom_outro.mp4
-# 2.5D 視差微網站建構、4K60 配樂錄影、色鍵去背與 WCAG 對比預檢（產出可直接指派給 EditionSpec.custom_intro_video）：
+.venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --config projects/qilian_wujian_hike_2025_gpx.json --output ~/Movies/qilian_outro.mp4
+
+# 7. parallax：2.5D 視差微網站建構、4K60 配樂錄影、色鍵去背與 WCAG 對比預檢
 .venv/bin/reelcraft parallax build projects/hakuba_sanzan_parallax.json --out ./showcase/hakuba-sanzan-parallax --symlink-assets
 .venv/bin/reelcraft parallax record --site ./showcase/hakuba-sanzan-parallax --config projects/hakuba_sanzan_parallax.json --bgm auto --out ./tmp/parallax_intro.mp4
 .venv/bin/reelcraft parallax key --src /path/to/layer.png --out ./showcase/hakuba-sanzan-parallax/assets/layers/s1-near-3840.webp --mode magenta
 .venv/bin/reelcraft parallax contrast --image /path/to/frame.png --box 40,60,640,320 --text-rgb 244,240,232
-# 雙機位混剪（例如 Sony S-Log3 + iPhone HDR）可在 ThemeProject 或 clip(..., lut="sony_slog3.cube") 指定 luts/ 或絕對路徑之 .cube LUT。
-# 步驟 1：針對新旅程素材執行階段一智慧挑片，預設產出「首/中/尾三聯格膠卷 (filmstrip)」縮圖聯絡表供視覺排雷
-.venv/bin/python auto_highlight_edit.py --phase 1 \
-  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
-  --json "./tmp/analysis_trip.json" \
-  --contact-sheet "./tmp/contact_sheets"
+```
 
-# 步驟 1（主題驅動高召回槽位策展）：輸入一句主題，自動分離邊框手震與局部手作動作、救回低飽和遺珠並生成 projects/<theme_id>_draft.py
-GEMINI_API_KEY="..." .venv/bin/python auto_highlight_edit.py --phase 1 \
-  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
-  --theme "霧雨古剎、千年杉並木與手打蕎麥職人，靜謐慢節奏" \
-  --theme-id "my_trip" \
-  --format auto \
-  --json "./tmp/recall_trip.json" \
-  --contact-sheet "./tmp/contact_sheets_trip"
+#### 常用進階參數與腳本直呼
+```bash
+# 離線高召回快取（免重複解碼，可於 10 秒內更換主題詞重跑策展）
+.venv/bin/reelcraft scan --phase 1 --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" --recall-pool --json "./tmp/recall_trip.json" --contact-sheet "./tmp/contact_sheets_trip"
+.venv/bin/python theme_slot_curator.py --json "./tmp/recall_trip.json" --contact-sheet "./tmp/contact_sheets_trip" --theme "霧雨古剎參拜與職人手打蕎麥" --theme-id "my_trip" --format auto
 
-# （或僅離線執行 --recall-pool 本地高召回，之後免重跑解碼、10 秒內更換主題詞重跑槽位策展）
-.venv/bin/python auto_highlight_edit.py --phase 1 \
-  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
-  --recall-pool --json "./tmp/recall_trip.json" \
-  --contact-sheet "./tmp/contact_sheets_trip"
+# 長片多段高光掃描（供 3–8 分鐘 A/B/C 版本使用）
+.venv/bin/reelcraft scan --phase 1 --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" --multi-pool --json "./tmp/multi_pool_trip.json" --contact-sheet "./tmp/contact_sheets_multi"
 
-GEMINI_API_KEY="..." .venv/bin/python theme_slot_curator.py \
-  --json "./tmp/recall_trip.json" \
-  --contact-sheet "./tmp/contact_sheets_trip" \
-  --theme "霧雨古剎參拜與職人手打蕎麥刀工特寫" \
-  --theme-id "my_trip" \
-  --format auto
+# 鼓點偵測、無配樂純環境音、全版本一次算圖、僅重出縮圖
+.venv/bin/reelcraft render <theme_id> --detect-beats
+.venv/bin/reelcraft render <theme_id> --edition short --no-music
+.venv/bin/reelcraft render <theme_id> --edition all --thumbnails --clean-cache
+.venv/bin/reelcraft render <theme_id> --only-thumbnails
+```
+*(各主題檔亦可直接以 `.venv/bin/python projects/<theme_id>.py ...` 執行；雙機位混剪可在 `ThemeProject` 或 `clip(..., lut="sony_slog3.cube")` 指定 `luts/` 或絕對路徑之 `.cube` LUT。)*
 
-# （若需挖掘長片多段精華供 3~8 分鐘長版使用，加上 --multi-pool）
-.venv/bin/python auto_highlight_edit.py --phase 1 \
-  --source "/Volumes/<ExternalSSD>/Video/<TripFolder>" \
-  --multi-pool --json "./tmp/multi_pool_trip.json" \
-  --contact-sheet "./tmp/contact_sheets_multi"
-
-# 步驟 2（v2.2 新增）：掃描配樂庫並依曲風氛圍與目標秒數挑選具有自然收尾和弦的配樂
-.venv/bin/python music_catalog.py --query-mood poetic_calm --target-duration 60
-
-# 步驟 2B（v2.0 新增）：自動分析配樂顯著鼓點與重拍秒數（供 clip(..., beat_anchor=秒數) 自動對拍使用）
-.venv/bin/python projects/<theme_id>.py --detect-beats
-
-# 步驟 3（v2.2 新增）：算圖前 2 秒預檢（檢查頭尾拉焦失焦、人聲電平與斷句、跨場人臉疊影、配樂衝突）
-.venv/bin/python projects/<theme_id>.py --preflight
-
-# 步驟 3B（v2.2 閉環工作流）：10~15 秒產出 5Mbps 輕量預覽片並自動讀取 .env 交由 Gemini 多模態審片＋本地抽幀核實（確認無誤再算 4K）
-.venv/bin/python projects/<theme_id>.py --edition short --preview --review
-
-# 步驟 4：正式算圖指定版本 (4K + 720p/1080p)，並加上 --sync-doc 自動輸出精準 YouTube Chapters 時間軸文件
-.venv/bin/python projects/<theme_id>.py --edition short --thumbnails --sync-doc
-.venv/bin/python projects/<theme_id>.py --edition A --output-dir "~/Movies" --music-dir "~/Music/audiojungle"
-
-# 若不提供背景音樂（加上 --no-music、--music-dir none 或在主題檔中留空 bgm_tracks），則自動不使用背景音樂，100% 保留原始現場環境音：
-.venv/bin/python projects/<theme_id>.py --edition short --no-music
-
-# 一次算圖該主題全部版本 + 1920x1080 YouTube 縮圖（預設輸出至 ~/Movies/），並在完成後清除快取
-.venv/bin/python projects/<theme_id>.py --edition all --thumbnails --clean-cache
-
-# 僅重新生成該主題的所有 YouTube 縮圖（約 8 秒）
-.venv/bin/python projects/<theme_id>.py --only-thumbnails
+### 執行自動化測試
+```bash
+# 離線 unittest 測試套件（共 60 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比與 2.5D 視差）
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 下次開始剪輯新旅程時，請直接開啟 **[docs/05-prompt-templates.md](./docs/05-prompt-templates.md)** 複製萬用提示詞即可！

@@ -13,7 +13,7 @@
 幫我製作一部旅遊紀錄影片和一部 Reel（若無直式素材則僅做橫式紀錄片），配樂不要跟之前重複。
 ```
 
-*(Agent 將自動執行 `travel-video-edit` v2.2 五階段閉環流程：先在 `5Mbps` 預覽版完成 Gemini API 連續影音審片 ＋ 全鏡首/中/尾抽幀複核，修除所有動態穿幫、斷句與疊影後，才輸出最終 4K 成品至 `~/Movies/`。)*
+*(Agent 將自動執行 `travel-video-edit` 五階段閉環流程：先在 `5Mbps` 預覽版完成 Gemini API 連續影音審片 ＋ 全鏡首/中/尾抽幀複核，修除所有動態穿幫、斷句與疊影後，才輸出最終 4K 成品至 `~/Movies/`；若為戶外健行／跑步並附帶 `.gpx` 檔，亦可一併套用 `outdoor_hud` 片頭、對話字幕與 4K GPX 軌跡片尾。)*
 
 ---
 
@@ -78,4 +78,39 @@
 
 ```text
 畫面完全不用重算，請直接用 ffmpeg -c:v copy 視訊無損直拷的方式，幫我把 `~/Movies/【某支已完成的 4K 影片】` 換成 `~/Music/audiojungle` 裡的【指定配樂名稱或曲風】，原始環境音比例設為【8% / 15% / 0%】，並同步轉出一份 720p 版本。
+```
+
+---
+
+## 範本五：戶外健行／跑步紀實（`outdoor_hud` 片頭 ＋ 對話字幕 ＋ 4K GPX 軌跡片尾）
+
+適用情境：登山縱走、城市路跑或河濱散步影片，擁有 Garmin `.gpx` 軌跡檔與現場好友對話，想套用戶外數據 HUD 片頭、繁中對話字幕與動態軌跡地圖結尾。
+
+```text
+請用這趟戶外活動的影音素材：'【/Volumes/<ExternalSSD>/Video/<TripFolder>】'
+與 Garmin GPX 軌跡檔：'【/path/to/activity.gpx】'
+幫我建立專案 `projects/【theme_id】.py` 與片尾設定檔 `projects/【theme_id】_gpx.json`：
+
+1. 片頭採用 `title_style="outdoor_hud"`，並填入距離、總爬升與最高海拔等 `title_stats`。
+2. 保留精彩現場對話與自然鳥鳴（設定 `audio_ramp_sec=0.50` 與適當 `bgm_duck_ratio`／單鏡 `duck_bgm`），並在 `EditionSpec.subtitles` 補上繁體中文對話字幕。
+3. 使用 `reelcraft gpx --gpx ... --config projects/【theme_id】_gpx.json` 產出 4K GPX 地圖片尾，串接至 `custom_outro_video`。
+4. 走完 `--preflight` 與 `--preview --review` 雙重自審確認無穿幫與斷句後，輸出最終 4K 成片與縮圖。
+```
+
+---
+
+## 範本六：4K 2.5D 視差微網站 Showcase ＋ 序章片頭錄影（`reelcraft parallax`）
+
+適用情境：針對具備明顯前／中／遠景層次的攝影照片或 RAW 素材（`.ARW` / `.DNG`），建立可捲動互動的 2.5D 視差微網站並錄製成 4K60 影片，獨立發布或作為正片的 `custom_intro_video`。
+
+```text
+請參考 `projects/hakuba_sanzan_parallax.json` 與 `reelcraft parallax` 指令，為以下素材建立 2.5D 視差微網站並錄製 4K60 影片：
+- 素材資料夾：'【/path/to/photos_or_layers】'
+- 專案設定檔：`projects/【theme_id】_parallax.json`
+- 輸出展覽目錄：`./showcase/【slug】`
+
+請執行：
+1. 若有前景去背圖層需求，使用 `reelcraft parallax key`（`magenta` 或 `bluesky` 模式）去背修邊。
+2. 撰寫 `projects/【theme_id】_parallax.json`，並以 `reelcraft parallax build` 建置網站，再用 `reelcraft parallax contrast` 確認文字框符合 WCAG 2.1 對比標準。
+3. 使用 `reelcraft parallax record --bgm auto --resolution 4k` 錄製對齊配樂自然尾音的 4K60 視差影片（可視需要串接至主片 `EditionSpec.custom_intro_video`）。
 ```
