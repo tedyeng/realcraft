@@ -219,6 +219,86 @@ class TestGpxMapOutro(unittest.TestCase):
         self.assertNotEqual(res_missing.returncode, 0)
         self.assertIn("--gpx", res_missing.stderr)
 
+    def test_walk_point_to_point_finish_pin_and_open_route(self):
+        with tempfile.TemporaryDirectory() as td:
+            gpx_path = Path(td) / "walk.gpx"
+            coords = [
+                (25.0983, 121.5394, 14.0, 90),
+                (25.1000, 121.5367, 13.8, 86),
+                (25.1005, 121.5334, 12.0, 84),
+                (25.0995, 121.5298, 10.0, 83),
+                (25.0999, 121.5264, 8.8, 82),
+                (25.0986, 121.5242, 11.0, 85),
+                (25.0967, 121.5252, 9.0, 84),
+                (25.0947, 121.5258, 11.0, 83),
+                (25.0932, 121.5265, 11.0, 84),
+                (25.0928, 121.5259, 12.2, 85),
+            ]
+            pts = []
+            for i, (lat, lon, ele, hr) in enumerate(coords):
+                mm, ss = divmod(i * 300, 60)
+                hh, mm = divmod(mm, 60)
+                pts.append(
+                    f"""      <trkpt lat="{lat}" lon="{lon}">
+        <ele>{ele}</ele>
+        <time>2026-12-06T{3 + hh:02d}:{mm:02d}:{ss:02d}Z</time>
+        <extensions><ns3:TrackPointExtension><ns3:hr>{hr}</ns3:hr></ns3:TrackPointExtension></extensions>
+      </trkpt>"""
+                )
+            xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<gpx version="1.1" creator="ReelCraftTest"\n'
+                '     xmlns="http://www.topografix.com/GPX/1/1"\n'
+                '     xmlns:ns3="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">\n'
+                "  <trk><name>Point to Point Walk</name><trkseg>\n"
+                + "\n".join(pts)
+                + "\n  </trkseg></trk>\n</gpx>\n"
+            )
+            gpx_path.write_text(xml, encoding="utf-8")
+
+            summary = parse_and_resample_gpx(gpx_path, n_samples=30, tz_offset_hours=8)
+            self.assertGreater(
+                gpx_mod.haversine_m(
+                    float(summary.points_resampled[0, 0]),
+                    float(summary.points_resampled[0, 1]),
+                    float(summary.points_resampled[-1, 0]),
+                    float(summary.points_resampled[-1, 1]),
+                ),
+                50.0,
+            )
+
+            cfg = GpxOutroConfig(
+                preset_id="walk_test",
+                eyebrow="RIVERSIDE WALK",
+                title="雙溪散步 · 軌跡",
+                subtitle="START -> FINISH",
+                start_badge="START",
+                start_name="雙溪公園",
+                start_align="right",
+                finish_badge="FINISH",
+                finish_name="牛排午餐",
+                finish_align="left",
+                tz_offset_hours=8,
+                tz_label="CST",
+                metrics_mode="walk",
+                route_card_value="SHUANGXI",
+                route_card_unit="WALK",
+            )
+            pts_xy = np.column_stack([
+                np.linspace(2900.0, 2100.0, 30),
+                np.linspace(700.0, 1450.0, 30),
+            ]).astype(np.float32)
+            base_rgba, stats_rgba, _ = build_static_overlays(
+                summary,
+                pts_xy,
+                lambda lat, lon: (2400.0, 1000.0),
+                config=cfg,
+            )
+            # Finish pin + leader line drawn near pts_xy[-1] (x=2100, y=1450)
+            fx, fy = int(pts_xy[-1, 0]), int(pts_xy[-1, 1])
+            self.assertTrue(np.any(base_rgba[fy, fx + 35 : fx + 75, 3] > 0))
+            self.assertGreater(int(stats_rgba[:, :, 3].max()), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

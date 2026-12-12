@@ -50,8 +50,44 @@ DRAW_FRAMES = int(round(DRAW_SEC * FPS))    # 270 frames
 TOTAL_FRAMES = int(round(TOTAL_SEC * FPS))  # 450 frames
 
 FONT_MINCHO = "/System/Library/Fonts/ヒラギノ明朝 ProN.ttc"
+FONT_SONGTI_TC = "/System/Library/Fonts/Supplemental/Songti.ttc"
 FONT_SANS_CJK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 FONT_HELV = "/System/Library/Fonts/HelveticaNeue.ttc"
+
+
+def _font_supports_text(font: ImageFont.FreeTypeFont, text: str) -> bool:
+    """檢查字型是否包含字串中所有非空白字元（避免日文字型缺繁中罕用字產生方框）。"""
+    ref = Image.new("L", (48, 48), 0)
+    ImageDraw.Draw(ref).text((2, 2), "\uffff", font=font, fill=255)
+    ref_data = list(ref.get_flattened_data()) if hasattr(ref, "get_flattened_data") else list(ref.getdata())
+    for ch in text:
+        if ch.isspace():
+            continue
+        im = Image.new("L", (48, 48), 0)
+        ImageDraw.Draw(im).text((2, 2), ch, font=font, fill=255)
+        data = list(im.get_flattened_data()) if hasattr(im, "get_flattened_data") else list(im.getdata())
+        if data == ref_data or sum(data) == 0:
+            return False
+    return True
+
+
+def _load_title_font(text: str, size: int) -> ImageFont.FreeTypeFont:
+    """優先載入ヒラギノ明朝；若缺字（如台灣地名「唭」）則自動改用宋體 TC Bold 或 Hiragino Sans GB。"""
+    candidates = [
+        (FONT_MINCHO, 1),
+        (FONT_SONGTI_TC, 2),
+        (FONT_SANS_CJK, 0),
+    ]
+    for path, idx in candidates:
+        if not Path(path).exists():
+            continue
+        try:
+            f = ImageFont.truetype(path, size, index=idx)
+            if _font_supports_text(f, text):
+                return f
+        except Exception:
+            continue
+    return ImageFont.truetype(FONT_MINCHO, size, index=1)
 
 DEFAULT_OUT = Path.home() / "Movies" / "gpx_map_outro.mp4"
 TILE_CACHE_DIR = Path(__file__).resolve().parent / ".clip_cache" / "map_tiles"
@@ -87,6 +123,9 @@ class GpxOutroConfig:
     start_badge: str
     start_name: str
     start_align: Literal["left", "right"] = "right"
+    finish_badge: str = ""
+    finish_name: str = ""
+    finish_align: Literal["left", "right"] = "left"
     accent_rgb: Tuple[int, int, int] = (255, 159, 28)
     accent_soft_rgb: Tuple[int, int, int] = (255, 212, 130)
     glow_outer_bgr: Tuple[float, float, float] = (28.0, 159.0, 255.0)
@@ -100,17 +139,19 @@ class GpxOutroConfig:
     tz_label: str = "JST"
     default_date_label: str = ""
     bar_h: int = BAR_H
-    metrics_mode: Literal["run", "hike"] = "run"
+    metrics_mode: Literal["run", "hike", "walk"] = "run"
     route_card_value: str = "HEART"
     route_card_unit: str = "LOOP"
     badge_width: Optional[int] = None
     landmarks: List[GpxLandmark] = field(default_factory=list)
 
     def __post_init__(self):
-        if self.metrics_mode not in ("run", "hike"):
-            raise ValueError(f"不支援的 metrics_mode：{self.metrics_mode!r}（僅支援 'run' 或 'hike'）")
+        if self.metrics_mode not in ("run", "hike", "walk"):
+            raise ValueError(f"不支援的 metrics_mode：{self.metrics_mode!r}（僅支援 'run'、'hike' 或 'walk'）")
         if self.start_align not in ("left", "right"):
             raise ValueError(f"不支援的 start_align：{self.start_align!r}（僅支援 'left' 或 'right'）")
+        if self.finish_align not in ("left", "right"):
+            raise ValueError(f"不支援的 finish_align：{self.finish_align!r}（僅支援 'left' 或 'right'）")
         self.accent_rgb = tuple(int(v) for v in self.accent_rgb)  # type: ignore[assignment]
         self.accent_soft_rgb = tuple(int(v) for v in self.accent_soft_rgb)  # type: ignore[assignment]
         self.glow_outer_bgr = tuple(float(v) for v in self.glow_outer_bgr)  # type: ignore[assignment]
@@ -132,6 +173,9 @@ class GpxOutroConfig:
             start_badge=str(data.get("start_badge", "START")),
             start_name=str(data.get("start_name", "")),
             start_align=data.get("start_align", "right"),
+            finish_badge=str(data.get("finish_badge", "")),
+            finish_name=str(data.get("finish_name", "")),
+            finish_align=data.get("finish_align", "left"),
             accent_rgb=tuple(data.get("accent_rgb", (255, 159, 28))),  # type: ignore[arg-type]
             accent_soft_rgb=tuple(data.get("accent_soft_rgb", (255, 212, 130))),  # type: ignore[arg-type]
             glow_outer_bgr=tuple(data.get("glow_outer_bgr", (28.0, 159.0, 255.0))),  # type: ignore[arg-type]
@@ -538,16 +582,33 @@ def build_static_overlays(
         fill=(255, 238, 235, 248) if cfg.metrics_mode == "hike" else (255, 245, 215, 245),
     )
 
-    f_pin_en = ImageFont.truetype(FONT_HELV, 26, index=1)
-    f_pin_zh = ImageFont.truetype(FONT_SANS_CJK, 28, index=0)
+    f_pin_en = ImageFont.truetype(FONT_HELV, 28, index=1)
+    f_pin_zh = ImageFont.truetype(FONT_SANS_CJK, 34, index=0)
     if is_left_start:
         d.line([(sx + 26, sy), (sx + 84, sy)], fill=(*acc_soft, 185), width=2)
-        draw_tracked_text(d, cfg.start_badge, f_pin_en, 4, sx + 98, sy - 36, (*acc_rgb, 245), align="left")
-        draw_tracked_text(d, cfg.start_name, f_pin_zh, 4, sx + 98, sy + 6, (242, 246, 252, 240), align="left")
+        draw_tracked_text(d, cfg.start_badge, f_pin_en, 4, sx + 98, sy - 38, (*acc_rgb, 248), align="left")
+        draw_tracked_text(d, cfg.start_name, f_pin_zh, 4, sx + 98, sy + 4, (248, 250, 255, 248), align="left")
     else:
         d.line([(sx - 26, sy), (sx - 76, sy)], fill=(*acc_soft, 170), width=2)
-        draw_tracked_text(d, cfg.start_badge, f_pin_en, 5, sx - 90, sy - 38, (*acc_rgb, 240), align="right")
-        draw_tracked_text(d, cfg.start_name, f_pin_zh, 4, sx - 90, sy + 6, (240, 244, 250, 235), align="right")
+        draw_tracked_text(d, cfg.start_badge, f_pin_en, 5, sx - 90, sy - 38, (*acc_rgb, 248), align="right")
+        draw_tracked_text(d, cfg.start_name, f_pin_zh, 4, sx - 90, sy + 4, (248, 250, 255, 248), align="right")
+
+    if cfg.finish_badge or cfg.finish_name:
+        fx, fy = float(pts_xy[-1, 0]), float(pts_xy[-1, 1])
+        d.ellipse([fx - 20, fy - 20, fx + 20, fy + 20], outline=(*acc_soft, 175), width=3)
+        d.ellipse([fx - 9, fy - 9, fx + 9, fy + 9], fill=(255, 245, 215, 248))
+        if cfg.finish_align == "left":
+            d.line([(fx + 26, fy), (fx + 84, fy)], fill=(*acc_soft, 185), width=2)
+            if cfg.finish_badge:
+                draw_tracked_text(d, cfg.finish_badge, f_pin_en, 4, fx + 98, fy - 38, (*acc_rgb, 248), align="left")
+            if cfg.finish_name:
+                draw_tracked_text(d, cfg.finish_name, f_pin_zh, 4, fx + 98, fy + 4, (248, 250, 255, 248), align="left")
+        else:
+            d.line([(fx - 26, fy), (fx - 76, fy)], fill=(*acc_soft, 170), width=2)
+            if cfg.finish_badge:
+                draw_tracked_text(d, cfg.finish_badge, f_pin_en, 5, fx - 90, fy - 38, (*acc_rgb, 248), align="right")
+            if cfg.finish_name:
+                draw_tracked_text(d, cfg.finish_name, f_pin_zh, 4, fx - 90, fy + 4, (248, 250, 255, 248), align="right")
 
     f_lm = ImageFont.truetype(FONT_SANS_CJK, 26, index=0)
     for lm in cfg.landmarks:
@@ -558,7 +619,7 @@ def build_static_overlays(
     # 左側紀錄片標題區（x=210 起算）
     lx0 = 210
     f_eyebrow = ImageFont.truetype(FONT_HELV, 30, index=1)
-    f_title = ImageFont.truetype(FONT_MINCHO, 88, index=1)
+    f_title = _load_title_font(cfg.title, 88)
     f_sub = ImageFont.truetype(FONT_HELV, 28, index=0)
 
     d.rectangle([lx0, 396, lx0 + 7, 434], fill=(*acc_rgb, 245))
@@ -574,29 +635,41 @@ def build_static_overlays(
         sub_track = 4 if is_left_start else 5
         draw_tracked_text(d, cfg.subtitle, f_sub, sub_track, lx0 + 2, 588, (192, 208, 226, 205))
 
-    # 動態里程上方微標籤 + 分隔線
+    # 動態里程上方微標籤 + 分隔線（walk / hike 模式將於結算時動態淡換為 TOTAL DISTANCE）
     f_lbl_sm = ImageFont.truetype(FONT_HELV, 26, index=1)
-    draw_tracked_text(d, "LIVE DISTANCE", f_lbl_sm, 6, lx0 + 2, 725, (158, 180, 204, 205))
+    if cfg.metrics_mode not in ("walk", "hike"):
+        draw_tracked_text(d, "LIVE DISTANCE", f_lbl_sm, 6, lx0 + 2, 725, (158, 180, 204, 205))
     d.rectangle([lx0, 998, lx0 + 920, 1001], fill=(*acc_rgb, 135))
 
-    # 2. 4.5s 完成後淡入的 2x2 真實數據摘要面板
+    # 2. 4.5s 完成後淡入的真實數據摘要面板
     stats_img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     sd = ImageDraw.Draw(stats_img)
 
-    elapsed_m, elapsed_s = divmod(int(round(summary.elapsed_sec)), 60)
+    elapsed_total = int(round(summary.elapsed_sec))
+    elapsed_h, rem_s = divmod(elapsed_total, 3600)
+    elapsed_m, elapsed_s = divmod(rem_s, 60)
     pace_m, pace_s = divmod(int(round(summary.pace_sec_per_km)), 60)
 
     if cfg.metrics_mode == "hike":
+        dur_str = f"{elapsed_h}:{elapsed_m:02d}:{elapsed_s:02d}" if elapsed_h > 0 else f"{elapsed_m:02d}:{elapsed_s:02d}"
         metrics = [
-            ("DISTANCE", f"{summary.dist_km:.2f}", "KM", lx0, 1075),
+            ("DURATION", dur_str, "", lx0, 1075),
             ("ELEV GAIN", f"+{int(round(summary.elev_gain_m))}", "M", lx0 + 480, 1075),
             ("MAX PEAK", f"{int(round(summary.max_ele_m))}", "M", lx0, 1340),
             ("ROUTE", cfg.route_card_value, cfg.route_card_unit, lx0 + 480, 1340),
         ]
+    elif cfg.metrics_mode == "walk":
+        tot_m = elapsed_h * 60 + elapsed_m
+        metrics = [
+            ("DURATION", f"{tot_m:02d}:{elapsed_s:02d}", "", lx0, 1075),
+            ("AVG HR", f"{int(round(summary.avg_hr))}" if summary.avg_hr > 0 else "--", "BPM" if summary.avg_hr > 0 else "", lx0 + 480, 1075),
+            ("ROUTE", cfg.route_card_value, cfg.route_card_unit, lx0, 1340),
+        ]
     else:
+        tot_m = elapsed_h * 60 + elapsed_m
         metrics = [
             ("DISTANCE", f"{summary.dist_km:.2f}", "KM", lx0, 1075),
-            ("TIME", f"{elapsed_m:02d}:{elapsed_s:02d}", "MIN", lx0 + 480, 1075),
+            ("TIME", f"{tot_m:02d}:{elapsed_s:02d}", "MIN", lx0 + 480, 1075),
             ("AVG PACE", f"{pace_m}'{pace_s:02d}\"", "/KM", lx0, 1340),
             ("AVG HR", f"{int(round(summary.avg_hr))}", "BPM", lx0 + 480, 1340),
         ]
@@ -707,10 +780,19 @@ def render_map_outro_video(
 
     base_bgr, pts_xy, project_fn = build_4k_dark_map(summary.points_resampled, zoom=cfg.zoom, style="esri_dark_gray")
 
+    is_loop = bool(
+        haversine_m(
+            float(summary.points_resampled[0, 0]),
+            float(summary.points_resampled[0, 1]),
+            float(summary.points_resampled[-1, 0]),
+            float(summary.points_resampled[-1, 1]),
+        ) < 50.0
+    )
+
     # 疊加極淡 20% 不透明度完整路線預覽（抗鋸齒）
     preview_mask = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
     pts_int = np.round(pts_xy).astype(np.int32).reshape(-1, 1, 2)
-    cv2.polylines(preview_mask, [pts_int], isClosed=True, color=255, thickness=4, lineType=cv2.LINE_AA)
+    cv2.polylines(preview_mask, [pts_int], isClosed=is_loop, color=255, thickness=4, lineType=cv2.LINE_AA)
     pv_a = (preview_mask.astype(np.float32) / 255.0) * 0.22
     pv_color = np.array(cfg.preview_line_bgr, dtype=np.float32)
     base_bgr = np.clip(base_bgr.astype(np.float32) * (1.0 - pv_a[:, :, None]) + pv_color * pv_a[:, :, None], 0, 255).astype(np.uint8)
@@ -733,14 +815,14 @@ def render_map_outro_video(
 
     full_outer = np.zeros((gh, gw), dtype=np.uint8)
     full_inner = np.zeros((gh, gw), dtype=np.uint8)
-    cv2.polylines(full_outer, [pts_half], isClosed=True, color=255, thickness=10, lineType=cv2.LINE_AA)
-    cv2.polylines(full_inner, [pts_half], isClosed=True, color=255, thickness=5, lineType=cv2.LINE_AA)
+    cv2.polylines(full_outer, [pts_half], isClosed=is_loop, color=255, thickness=10, lineType=cv2.LINE_AA)
+    cv2.polylines(full_inner, [pts_half], isClosed=is_loop, color=255, thickness=5, lineType=cv2.LINE_AA)
     full_outer_blur = cv2.GaussianBlur(full_outer.astype(np.float32) / 255.0, (0, 0), sigmaX=15.0)
     full_inner_blur = cv2.GaussianBlur(full_inner.astype(np.float32) / 255.0, (0, 0), sigmaX=4.5)
     full_outer_4k = cv2.resize(full_outer_blur, (WIDTH, HEIGHT), interpolation=cv2.INTER_LINEAR)
     full_inner_4k = cv2.resize(full_inner_blur, (WIDTH, HEIGHT), interpolation=cv2.INTER_LINEAR)
     full_core_4k = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
-    cv2.polylines(full_core_4k, [pts_int], isClosed=True, color=255, thickness=5, lineType=cv2.LINE_AA)
+    cv2.polylines(full_core_4k, [pts_int], isClosed=is_loop, color=255, thickness=5, lineType=cv2.LINE_AA)
     full_core_f = full_core_4k.astype(np.float32) / 255.0
 
     font_live_num = ImageFont.truetype(FONT_HELV, 168, index=1)
@@ -783,6 +865,18 @@ def render_map_outro_video(
     if has_outro_roi:
         oy0, oy1, ox0, ox1 = int(outro_ys.min()), int(outro_ys.max()) + 1, int(outro_xs.min()), int(outro_xs.max()) + 1
         outro_roi = outro_rgba[oy0:oy1, ox0:ox1]
+
+    # walk / hike 模式：預渲染 LIVE DISTANCE 與 TOTAL DISTANCE 標籤小圖層，於結算時平滑切換
+    live_lbl_roi = total_lbl_roi = None
+    lx_lbl, ly_lbl, lw_lbl, lh_lbl = 210, 720, 420, 44
+    if cfg.metrics_mode in ("walk", "hike"):
+        f_lbl_dyn = ImageFont.truetype(FONT_HELV, 26, index=1)
+        im_live = Image.new("RGBA", (lw_lbl, lh_lbl), (0, 0, 0, 0))
+        draw_tracked_text(ImageDraw.Draw(im_live), "LIVE DISTANCE", f_lbl_dyn, 6, 2, 5, (158, 180, 204, 205))
+        live_lbl_roi = np.array(im_live)
+        im_tot = Image.new("RGBA", (lw_lbl, lh_lbl), (0, 0, 0, 0))
+        draw_tracked_text(ImageDraw.Draw(im_tot), "TOTAL DISTANCE", f_lbl_dyn, 6, 2, 5, (*cfg.accent_soft_rgb, 235))
+        total_lbl_roi = np.array(im_tot)
 
     cx0, cy0 = 202, 768
     preview_frames = {90: "map_t1_5s.jpg", 210: "map_t3_5s.jpg", 279: "map_t4_65s_flash.jpg", 340: "map_t5_65s_stats.jpg"}
@@ -847,6 +941,10 @@ def render_map_outro_video(
                 cnt_patch = render_live_counter_patch(cur_km, font_live_num, font_live_unit, config=cfg)
                 ph, pw = cnt_patch.shape[:2]
                 frame[cy0 : cy0 + ph, cx0 : cx0 + pw] = alpha_blend_rgba(frame[cy0 : cy0 + ph, cx0 : cx0 + pw], cnt_patch, 1.0)
+                if live_lbl_roi is not None:
+                    frame[ly_lbl : ly_lbl + lh_lbl, lx_lbl : lx_lbl + lw_lbl] = alpha_blend_rgba(
+                        frame[ly_lbl : ly_lbl + lh_lbl, lx_lbl : lx_lbl + lw_lbl], live_lbl_roi, 1.0
+                    )
             else:
                 dt_hold = t - DRAW_SEC
                 flash = math.exp(-((dt_hold - 0.16) / 0.26) ** 2)
@@ -867,18 +965,29 @@ def render_map_outro_video(
                 ph, pw = final_counter_patch.shape[:2]
                 frame[cy0 : cy0 + ph, cx0 : cx0 + pw] = alpha_blend_rgba(frame[cy0 : cy0 + ph, cx0 : cx0 + pw], final_counter_patch, 1.0)
 
+                if live_lbl_roi is not None and total_lbl_roi is not None:
+                    sw_a = min(1.0, max(0.0, dt_hold / 0.50))
+                    sw_a = sw_a * sw_a * (3.0 - 2.0 * sw_a)
+                    roi_bg = frame[ly_lbl : ly_lbl + lh_lbl, lx_lbl : lx_lbl + lw_lbl]
+                    if sw_a < 0.999:
+                        roi_bg = alpha_blend_rgba(roi_bg, live_lbl_roi, 1.0 - sw_a)
+                    if sw_a > 0.001:
+                        roi_bg = alpha_blend_rgba(roi_bg, total_lbl_roi, sw_a)
+                    frame[ly_lbl : ly_lbl + lh_lbl, lx_lbl : lx_lbl + lw_lbl] = roi_bg
+
                 if has_stats_roi:
                     stats_a = min(1.0, max(0.0, dt_hold / 0.75))
                     stats_a = stats_a * stats_a * (3.0 - 2.0 * stats_a)
                     frame[sy0:sy1, sx0:sx1] = alpha_blend_rgba(frame[sy0:sy1, sx0:sx1], stats_roi, stats_a)
 
-                if has_outro_roi:
-                    outro_a = min(1.0, max(0.0, (dt_hold - 0.15) / 0.75))
-                    outro_a = outro_a * outro_a * (3.0 - 2.0 * outro_a)
-                    frame[oy0:oy1, ox0:ox1] = alpha_blend_rgba(frame[oy0:oy1, ox0:ox1], outro_roi, outro_a)
-
             if bar_h > 0:
                 frame[:bar_h, :] = 0
+                frame[HEIGHT - bar_h :, :] = 0
+
+            if has_outro_roi:
+                outro_a = min(1.0, max(0.0, (t - 0.30) / 0.60))
+                outro_a = outro_a * outro_a * (3.0 - 2.0 * outro_a)
+                frame[oy0:oy1, ox0:ox1] = alpha_blend_rgba(frame[oy0:oy1, ox0:ox1], outro_roi, outro_a)
 
             if t >= TOTAL_SEC - FADE_OUT_SEC:
                 fade_ratio = max(0.0, (TOTAL_SEC - t) / FADE_OUT_SEC)
