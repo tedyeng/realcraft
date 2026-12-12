@@ -5,6 +5,26 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.4.0] - 2026-12-12
+
+### Added
+- **4K 2.5D Parallax Microsite & Video Pipeline (`reelcraft parallax`)**:
+  - Added `reelcraft/parallax.py`, `reelcraft/parallax_assets.py`, `reelcraft/parallax_template/` (`index.html.tmpl`, `styles.css`, `app.js`), `projects/hakuba_sanzan_parallax.json`, and `tools/record_parallax.mjs` for data-driven 2.5D scroll-parallax sites and native `720p`/`1080p`/`4K60` Playwright + FFmpeg VideoToolbox recording synced with `music_catalog.py` (`--bgm auto` and `natural_end_sec` duration alignment).
+  - Registered unified CLI subcommands `reelcraft parallax {build,record,key,contrast}` supporting RAW `.ARW`/`.DNG` plate development, `#FF00FF` magenta & blue-sky chroma-keying with despill cleanup, seamless horizontal wipe synthesis, and local contrast verification.
+- **WCAG 2.1 Pixel Contrast Auditor (`reelcraft/contrast.py`)**:
+  - Added pure-NumPy `srgb_to_linear()`, `relative_luminance()`, `contrast_ratio()`, `audit_region_contrast()` (`median`, `p15`, 3×2 `cell_min`, `last_line`, and `bg_std`), and `audit_image_boxes()`.
+  - Hooked non-blocking contrast preflight checks (`[對比預檢] PASS / WARN`) into `reelcraft/thumbnails.py` for landscape YouTube thumbnails and vertical Reels covers.
+- **Custom Intro Video Prepending (`EditionSpec.custom_intro_video`)**:
+  - Added `custom_intro_video`, `custom_intro_trans`, `custom_intro_trans_dur`, and `custom_intro_skip_title` on `EditionSpec` in `reelcraft/models.py` and `reelcraft/renderer.py`, with automatic aspect-fill scaling/cropping, silent `anullsrc` synthesis for video-only intros, and timeline offset shifting (`clip_timeline_events`, `caption_events`, `chapter2_start`) for accurate audio ducking and YouTube Chapters.
+- **Interactive Showcase & GitHub Pages Deployment (`showcase/` & `.github/workflows/pages.yml`)**:
+  - Added responsive gallery index `showcase/index.html` and the 5-scene Hakuba Sanzan 4K 2.5D showcase (`showcase/hakuba-sanzan-parallax/` + whitelisted 4K WebP layers in `.gitignore`), alongside an automated GitHub Actions Pages workflow (`.github/workflows/pages.yml`).
+- **Ramped Audio Ducking, Dialogue Subtitles & GPX Walk Mode**:
+  - Added `audio_ramp_sec`, per-clip float `duck_bgm`, and `EditionSpec.subtitles` dialogue overlays in `reelcraft/audio.py` / `renderer.py` (`create_dialogue_subtitle_png`), GPX `walk` mode with finish markers and Traditional Chinese glyph fallback in `gpx_map_outro.py`, plus new hike projects (`qilian_wujian_2026_reel`, `shuangxi_2026`).
+- **Expanded Test Suite (60 Total Tests)**:
+  - Added `tests/test_contrast.py` and `tests/test_parallax.py` covering luminance math, region contrast thresholds, magenta/blue-sky keying, seamless wipe generation, static site build hygiene, CLI dispatch, and end-to-end FFmpeg `custom_intro_video` rendering (up from 47 tests in `v2.3.0`).
+
+---
+
 ## [2.3.0] - 2026-12-05
 
 ### Added

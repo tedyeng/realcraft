@@ -1,12 +1,12 @@
-# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.3.0）
+# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.4.0）
 
-**ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、配樂聲學體檢、Gemini 多模態成片審片與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
+**ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、配樂聲學體檢、Gemini 多模態成片審片、4K 2.5D 視差微網站與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
 
-> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.3.0`）。
+> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.4.0`）。
 
 核心引擎與具體影片主題完全解耦：
 - **通用核心引擎（`reelcraft/` 套件 ＋ 相容入口）**：
-  - `reelcraft/`（模組化算圖核心套件：`models`、`overlays`、`audio`、`cache`、`timeline`、`thumbnails`、`renderer`、`cli`，並提供統一 `reelcraft` CLI 命令）
+  - `reelcraft/`（模組化算圖核心套件：`models`、`overlays`、`audio`、`cache`、`timeline`、`contrast`、`parallax_assets`、`parallax`、`parallax_template`、`thumbnails`、`renderer`、`cli`，並提供統一 `reelcraft` CLI 命令）
   - `cinematic_render_engine.py`（向下相容匯出層，確保所有 `projects/*.py` 零修改運作）
   - `auto_highlight_edit.py`（階段一多路高召回分析 `--recall-pool`、橫／直向 HDR 三聯格聯絡表與一鍵 `--theme` 策展入口）
   - `theme_slot_curator.py`（階段 1B Gemini Vision 看菜開槽位策展與安全護欄 `_draft.py` 生成器）
@@ -84,6 +84,9 @@ reelcraft/
 │   ├── thumbnails.py                  # NumPy 向量化縮圖漸層遮罩與橫/直式封面輸出（含對比預檢）
 │   ├── renderer.py                    # 4K/預覽/分享版多版本算圖管線（支援 custom_intro / outro 串接）
 │   └── cli.py                         # 統一 `reelcraft` CLI 與主題執行入口
+├── .github/
+│   └── workflows/
+│       └── pages.yml                  # GitHub Pages 自動部署 workflow（僅發布 showcase/）
 ├── tools/
 │   └── record_parallax.mjs            # Playwright + VideoToolbox 4K60/1080p/720p 自動捲動錄影器
 ├── showcase/                          # 獨立 2.5D 視差微網站成品展示區（例如 hakuba-sanzan-parallax）
