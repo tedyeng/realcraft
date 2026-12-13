@@ -48,7 +48,12 @@ from reelcraft.overlays import (
     measure_tracked_text,
     save_tight_overlay_png,
 )
-from reelcraft.parallax import build_parallax_site, load_parallax_config, record_parallax_video
+from reelcraft.parallax import (
+    build_parallax_site,
+    load_parallax_config,
+    record_parallax_video,
+    resolve_default_parallax_output,
+)
 from reelcraft.parallax_assets import (
     build_horizontal_wipe_from_vertical,
     chroma_key_file,
@@ -118,6 +123,7 @@ __all__ = [
     "relative_luminance",
     "render_edition",
     "render_thumbnails",
+    "resolve_default_parallax_output",
     "resolve_lut_path",
     "run_theme_cli",
     "save_tight_overlay_png",

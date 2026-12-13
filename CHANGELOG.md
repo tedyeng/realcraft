@@ -14,8 +14,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   - Added `projects/hakuba_happo_parallax.json` (5 alpine elevation scenes from 2026-10-29 Sony A7C II photos `A7C02268`–`A7C02458` with 3-plane RGBA layers and 4 physical wipes), built `showcase/hakuba-happo-parallax/`, whitelisted its 4K WebP layers in `.gitignore`, added its exhibition card to `showcase/index.html`, and added automated hygiene verification in `tests/test_parallax.py`.
 
 ### Changed
+- **Default Parallax Recording Output to `~/Movies` (`reelcraft parallax record`)**:
+  - Made `--out` optional in `reelcraft parallax record` (`resolve_default_parallax_output()`), defaulting output to `~/Movies/<project_id>_<res>.mp4` (or `_PREVIEW.mp4` with `--preview`, respecting `VIDEO_OUTPUT_DIR` and `--output-dir`).
 - **Integrated 2.5D Parallax Intros into `projects/hakuba_happo_2026.py`**:
-  - Updated `DEFAULT_SSD` to `/Volumes/Super SSD/Video/2026/長野白馬村賞楓/10-29/八白馬方池影片素材`.
+  - Updated `DEFAULT_SSD` to `/Volumes/Super SSD/Video/2026/長野白馬村賞楓/10-29/八白馬方池影片素材` and pointed `PARALLAX_INTRO_15S` / `PARALLAX_INTRO_29S` to `DEFAULT_OUTPUT_DIR` (`~/Movies` / `VIDEO_OUTPUT_DIR`).
   - Prepended `--clean-ui --bgm none` 4K60 parallax intros via `custom_intro_video` (`15s` intro on `short`; `29s` intro on `A`, `B`, `C`) with `fadeblack` `0.60s` transitions and `custom_intro_skip_title=True`, and extended `A`'s `bgm_tracks` with `THE_FOLK` to cover the ~3m38s runtime.
 
 ---

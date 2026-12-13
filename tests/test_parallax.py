@@ -11,7 +11,12 @@ from PIL import Image
 
 from reelcraft.cache import probe_stream_info
 from reelcraft.models import REPO_ROOT, EditionSpec, FFMPEG_BIN, ThemeProject, clip
-from reelcraft.parallax import build_parallax_site, load_parallax_config, main as parallax_main
+from reelcraft.parallax import (
+    build_parallax_site,
+    load_parallax_config,
+    main as parallax_main,
+    resolve_default_parallax_output,
+)
 from reelcraft.parallax_assets import (
     build_horizontal_wipe_from_vertical,
     chroma_key_magenta_to_rgba,
@@ -129,6 +134,33 @@ class ParallaxAssetsAndSiteTests(unittest.TestCase):
         )
         self.assertIn("--resolution", rec_help.stdout)
         self.assertIn("--clean-ui", rec_help.stdout)
+
+    def test_resolve_default_parallax_output(self):
+        import os
+        from unittest.mock import patch
+
+        site = Path("/tmp/showcase/hakuba-happo-parallax")
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("VIDEO_OUTPUT_DIR", None)
+            out_default = resolve_default_parallax_output(site)
+            self.assertEqual(out_default, Path.home() / "Movies" / "hakuba-happo-parallax_4k.mp4")
+
+            out_cfg = resolve_default_parallax_output(
+                site, config={"project_id": "hakuba_happo_parallax"}, resolution="1080p"
+            )
+            self.assertEqual(out_cfg, Path.home() / "Movies" / "hakuba_happo_parallax_1080p.mp4")
+
+            out_prev = resolve_default_parallax_output(
+                site, config={"project_id": "hakuba_happo_parallax"}, resolution="720p", preview=True
+            )
+            self.assertEqual(out_prev, Path.home() / "Movies" / "hakuba_happo_parallax_PREVIEW.mp4")
+
+        with patch.dict(os.environ, {"VIDEO_OUTPUT_DIR": "/tmp/custom_movies"}):
+            out_env = resolve_default_parallax_output(site)
+            self.assertEqual(out_env, Path("/tmp/custom_movies/hakuba-happo-parallax_4k.mp4"))
+
+            out_cli = resolve_default_parallax_output(site, output_dir=Path("/tmp/cli_movies"))
+            self.assertEqual(out_cli, Path("/tmp/cli_movies/hakuba-happo-parallax_4k.mp4"))
 
 
 class CustomIntroIntegrationTests(unittest.TestCase):

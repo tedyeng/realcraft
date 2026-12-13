@@ -157,10 +157,10 @@ cp .env.example .env && chmod 600 .env
 .venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --preset imperial_palace --output ~/Movies/map_outro.mp4
 .venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --config projects/qilian_wujian_hike_2025_gpx.json --output ~/Movies/qilian_outro.mp4
 
-# 7. parallax：2.5D 視差微網站建構、4K60 配樂錄影（支援 --clean-ui 純電影模式）、色鍵去背與 WCAG 對比預檢
+# 7. parallax：2.5D 視差微網站建構、4K60 配樂錄影（預設輸出至 ~/Movies，支援 --clean-ui 純電影模式）、色鍵去背與 WCAG 對比預檢
 .venv/bin/reelcraft parallax build projects/hakuba_sanzan_parallax.json --out ./showcase/hakuba-sanzan-parallax --symlink-assets
-.venv/bin/reelcraft parallax record --site ./showcase/hakuba-sanzan-parallax --config projects/hakuba_sanzan_parallax.json --bgm auto --out ./tmp/parallax_intro.mp4
-.venv/bin/reelcraft parallax record --site ./showcase/hakuba-happo-parallax --config projects/hakuba_happo_parallax.json --bgm none --clean-ui --out ./hakuba-happo-parallax-intro-29s-4k.mp4
+.venv/bin/reelcraft parallax record --site ./showcase/hakuba-sanzan-parallax --config projects/hakuba_sanzan_parallax.json --bgm auto
+.venv/bin/reelcraft parallax record --site ./showcase/hakuba-happo-parallax --config projects/hakuba_happo_parallax.json --bgm none --clean-ui --out ~/Movies/hakuba-happo-parallax-intro-29s-4k.mp4
 .venv/bin/reelcraft parallax key --src /path/to/layer.png --out ./showcase/hakuba-sanzan-parallax/assets/layers/s1-near-3840.webp --mode magenta
 .venv/bin/reelcraft parallax contrast --image /path/to/frame.png --box 40,60,640,320 --text-rgb 244,240,232
 ```

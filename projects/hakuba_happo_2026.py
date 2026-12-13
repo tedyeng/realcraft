@@ -19,8 +19,9 @@ sys.path.insert(0, str(REPO_ROOT))
 from cinematic_render_engine import EditionSpec, ThemeProject, ThumbnailSpec, clip, run_theme_cli
 
 DEFAULT_SSD = Path(os.environ.get("VIDEO_SOURCE_DIR", "/Volumes/Super SSD/Video/2026/長野白馬村賞楓/10-29/八白馬方池影片素材"))
-PARALLAX_INTRO_15S = REPO_ROOT / "hakuba-happo-parallax-intro-15s-4k.mp4"
-PARALLAX_INTRO_29S = REPO_ROOT / "hakuba-happo-parallax-intro-29s-4k.mp4"
+DEFAULT_OUTPUT_DIR = Path(os.environ.get("VIDEO_OUTPUT_DIR", str(Path.home() / "Movies")))
+PARALLAX_INTRO_15S = DEFAULT_OUTPUT_DIR / "hakuba-happo-parallax-intro-15s-4k.mp4"
+PARALLAX_INTRO_29S = DEFAULT_OUTPUT_DIR / "hakuba-happo-parallax-intro-29s-4k.mp4"
 
 # 1. 終極電影版 (83 秒導演精剪版，23 段分鏡)
 SHORT_CLIPS = [
@@ -269,7 +270,7 @@ PROJECT = ThemeProject(
     theme_id="hakuba_happo_2026",
     source_dir=DEFAULT_SSD,
     music_dir=Path.home() / "Music" / "audiojungle",
-    output_dir=Path(os.environ.get("VIDEO_OUTPUT_DIR", str(Path.home() / "Movies"))),
+    output_dir=DEFAULT_OUTPUT_DIR,
     title_main="八方池 · 雲上秋色",
     title_sub="HAPPO-IKE, HAKUBA  |  2,060M",
     outro_text="HAKUBA, NAGANO  ·  OCTOBER 2026",

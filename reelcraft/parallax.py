@@ -337,9 +337,28 @@ def resolve_parallax_bgm(
         return candidate, None
 
 
+def resolve_default_parallax_output(
+    site_dir: Path,
+    *,
+    config: Optional[dict] = None,
+    resolution: str = "4k",
+    preview: bool = False,
+    output_dir: Optional[Path] = None,
+) -> Path:
+    """Resolve the default output MP4 path under `~/Movies` (or `VIDEO_OUTPUT_DIR` / `--output-dir`)."""
+    base_dir = (
+        Path(output_dir).expanduser()
+        if output_dir is not None
+        else Path(os.environ.get("VIDEO_OUTPUT_DIR", str(Path.home() / "Movies"))).expanduser()
+    )
+    stem = (config.get("project_id") if isinstance(config, dict) else None) or Path(site_dir).resolve().name
+    suffix = "_PREVIEW.mp4" if preview else f"_{resolution}.mp4"
+    return base_dir / f"{stem}{suffix}"
+
+
 def record_parallax_video(
     site_dir: Path,
-    out_mp4: Path,
+    out_mp4: Optional[Path] = None,
     *,
     bgm_path: Optional[Path] = None,
     duration: float = 29.0,
@@ -356,13 +375,22 @@ def record_parallax_video(
     if not (site_dir / "index.html").is_file():
         raise FileNotFoundError(f"網站目錄缺少 index.html：{site_dir}")
 
+    if out_mp4 is None:
+        eff_out_mp4 = resolve_default_parallax_output(
+            site_dir,
+            resolution=resolution,
+            preview=(resolution == "720p" and fps == 30),
+        )
+    else:
+        eff_out_mp4 = Path(out_mp4).expanduser()
+
     cmd = [
         "node",
         str(RECORDER_SCRIPT),
         "--site",
         str(site_dir),
         "--out",
-        str(out_mp4),
+        str(eff_out_mp4),
         "--duration",
         f"{float(duration):.2f}",
         "--resolution",
@@ -391,7 +419,7 @@ def record_parallax_video(
         if tmp_kf_path is not None and tmp_kf_path.exists():
             tmp_kf_path.unlink()
 
-    return Path(out_mp4)
+    return eff_out_mp4
 
 
 def main(argv: Optional[List[str]] = None):
@@ -409,7 +437,8 @@ def main(argv: Optional[List[str]] = None):
 
     p_rec = sub.add_parser("record", help="以 Playwright + FFmpeg 錄製視差網站並混入配樂")
     p_rec.add_argument("--site", type=Path, required=True, help="已建置的視差網站目錄")
-    p_rec.add_argument("--out", type=Path, required=True, help="輸出 MP4 路徑")
+    p_rec.add_argument("--out", type=Path, default=None, help="輸出 MP4 路徑（省略時預設輸出至 ~/Movies/<project_id>_<res>.mp4，支援 VIDEO_OUTPUT_DIR）")
+    p_rec.add_argument("--output-dir", type=Path, default=None, help="省略 --out 時之自訂輸出資料夾（預設：~/Movies 或 VIDEO_OUTPUT_DIR）")
     p_rec.add_argument("--bgm", type=str, default=None, help="配樂檔路徑、'auto'（從曲庫推薦）或 'none'")
     p_rec.add_argument("--music-dir", type=Path, default=None, help="自訂配樂庫根目錄")
     p_rec.add_argument("--resolution", choices=["720p", "1080p", "4k"], default="4k", help="輸出解析度")
@@ -453,10 +482,11 @@ def main(argv: Optional[List[str]] = None):
         kf_data = None
         bgm_spec = args.bgm
         dur_hint = args.duration or 29.0
+        cfg_loaded: Optional[dict] = None
 
         if args.config:
-            cfg = load_parallax_config(args.config)
-            rec_cfg = cfg.get("recording") or {}
+            cfg_loaded = load_parallax_config(args.config)
+            rec_cfg = cfg_loaded.get("recording") or {}
             kf_data = rec_cfg.get("keyframes")
             if args.duration is None and rec_cfg.get("duration"):
                 dur_hint = float(rec_cfg["duration"])
@@ -472,9 +502,21 @@ def main(argv: Optional[List[str]] = None):
         if bgm_path:
             print(f"[配樂對齊] {bgm_path.name} -> 錄製片長 {eff_dur:.2f}s")
 
+        target_out = (
+            args.out.expanduser()
+            if args.out is not None
+            else resolve_default_parallax_output(
+                args.site,
+                config=cfg_loaded,
+                resolution=res_mode,
+                preview=args.preview,
+                output_dir=args.output_dir,
+            )
+        )
+
         out = record_parallax_video(
             args.site,
-            args.out,
+            target_out,
             bgm_path=bgm_path,
             duration=eff_dur,
             resolution=res_mode,

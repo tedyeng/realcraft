@@ -133,9 +133,9 @@
 .venv/bin/reelcraft parallax build projects/hakuba_sanzan_parallax.json \
   --out ./showcase/hakuba-sanzan-parallax --symlink-assets
 
-# 4K60 自動捲動錄製並對齊配樂（加 `--clean-ui` 可隱藏網頁按鈕與進度點供電影序章使用）
+# 4K60 自動捲動錄製並對齊配樂（省略 --out 預設輸出至 ~/Movies；加 --clean-ui 可隱藏網頁按鈕供電影序章使用）
 .venv/bin/reelcraft parallax record --site ./showcase/hakuba-sanzan-parallax \
-  --config projects/hakuba_sanzan_parallax.json --bgm auto --out ./tmp/parallax_intro.mp4
+  --config projects/hakuba_sanzan_parallax.json --bgm auto
 .venv/bin/reelcraft parallax record --site ./showcase/hakuba-happo-parallax \
-  --config projects/hakuba_happo_parallax.json --bgm none --clean-ui --out ./hakuba-happo-parallax-intro-29s-4k.mp4
+  --config projects/hakuba_happo_parallax.json --bgm none --clean-ui --out ~/Movies/hakuba-happo-parallax-intro-29s-4k.mp4
 ```
