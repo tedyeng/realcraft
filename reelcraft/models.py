@@ -92,6 +92,8 @@ class EditionSpec:
     bgm_loudnorm: bool = False
     bgm_duck_ratio: float = 0.68
     audio_ramp_sec: float = 0.0
+    bgm_fade_out_sec: Optional[float] = None
+    bgm_fade_out_curve: str = "tri"
     subtitles: List[Tuple[str, float, float]] = field(default_factory=list)
     custom_outro_video: Optional[Path] = None
     custom_outro_trans: str = "fadeblack"
@@ -139,6 +141,8 @@ class ThemeProject:
     target_fps: int = TARGET_FPS
     bar_h: Optional[int] = None
     intro_dim_alpha: Optional[float] = None
+    intro_dim_fade_out_start: Optional[float] = None
+    intro_dim_fade_out_sec: Optional[float] = None
     scene_xfade_sec: Optional[float] = None
     fade_in_sec: Optional[float] = None
     fade_out_sec: Optional[float] = None

@@ -86,18 +86,21 @@ def build_music_bed(
     fade_in_sec: float = 1.0,
     fade_out_sec: float = 3.0,
     bgm_start_override: Optional[float] = None,
+    fade_out_curve: str = "tri",
 ):
     track_paths = [music_dir / rel for rel in ed.bgm_tracks]
     fade_st = max(0.0, total_dur - fade_out_sec)
     eff_bgm_start = bgm_start_override if bgm_start_override is not None else ed.bgm_start
     gain_filter = "loudnorm=I=-16:TP=-1.5:LRA=11" if ed.bgm_loudnorm else "volume=-2.5dB"
+    curve_arg = f":curve={fade_out_curve}" if fade_out_curve and fade_out_curve != "tri" else ""
+    fade_out_expr = f"afade=t=out:st={fade_st:.3f}:d={fade_out_sec:.2f}{curve_arg}"
 
     if ed.bgm_mode == "single" or len(track_paths) == 1:
         ss_args = ["-ss", f"{eff_bgm_start:.3f}"] if eff_bgm_start > 0 else []
         fc = (
             f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,apad,"
             f"atrim=0:{total_dur:.3f},{gain_filter},"
-            f"afade=t=in:st=0:d={fade_in_sec:.2f},afade=t=out:st={fade_st:.3f}:d={fade_out_sec:.2f}[aout]"
+            f"afade=t=in:st=0:d={fade_in_sec:.2f},{fade_out_expr}[aout]"
         )
         subprocess.run([FFMPEG_BIN, "-y", "-v", "error", *ss_args, "-i", str(track_paths[0]), "-filter_complex", fc, "-map", "[aout]", str(out_wav)], check=True)
 
@@ -132,21 +135,38 @@ def build_music_bed(
     else:
         inputs = []
         norm_lines = []
+        try:
+            from music_catalog import analyze_bgm_track
+        except Exception:
+            analyze_bgm_track = None
+
         for i, tp in enumerate(track_paths):
-            if i == 0 and eff_bgm_start > 0:
-                inputs += ["-ss", f"{eff_bgm_start:.3f}", "-i", str(tp)]
+            offset_i = eff_bgm_start if (i == 0 and eff_bgm_start > 0) else 0.0
+            if offset_i > 0:
+                inputs += ["-ss", f"{offset_i:.3f}", "-i", str(tp)]
             else:
                 inputs += ["-i", str(tp)]
-            norm_lines.append(f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo[a{i}]")
+            trim_suffix = ""
+            if i < len(track_paths) - 1 and analyze_bgm_track is not None:
+                try:
+                    info = analyze_bgm_track(tp, music_root=music_dir)
+                    nat_end = float(info.get("natural_end_sec") or 0.0)
+                    full_dur = float(info.get("duration") or 0.0)
+                    if info.get("has_natural_tail") and nat_end + 0.8 < full_dur - 0.5:
+                        trim_dur = max(5.0, nat_end + 0.8 - offset_i)
+                        trim_suffix = f",atrim=0:{trim_dur:.3f},asetpts=PTS-STARTPTS"
+                except Exception:
+                    pass
+            norm_lines.append(f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo{trim_suffix}[a{i}]")
         prev = "[a0]"
         xf_lines = []
         for i in range(1, len(track_paths)):
             out_lbl = f"[ax{i}]" if i < len(track_paths) - 1 else "[achain]"
-            xf_lines.append(f"{prev}[a{i}]acrossfade=d=2.5:c1=tri:c2=tri{out_lbl}")
+            xf_lines.append(f"{prev}[a{i}]acrossfade=d=3.0:c1=tri:c2=tri{out_lbl}")
             prev = out_lbl
         tail = (
             f"{prev}apad,atrim=0:{total_dur:.3f},{gain_filter},"
-            f"afade=t=in:st=0:d={fade_in_sec:.2f},afade=t=out:st={fade_st:.3f}:d={fade_out_sec:.2f}[aout]"
+            f"afade=t=in:st=0:d={fade_in_sec:.2f},{fade_out_expr}[aout]"
         )
         fc = ";".join(norm_lines + xf_lines + [tail])
         subprocess.run([FFMPEG_BIN, "-y", "-v", "error", *inputs, "-filter_complex", fc, "-map", "[aout]", str(out_wav)], check=True)
@@ -159,55 +179,135 @@ def build_dynamic_audio_filters(ed: EditionSpec, clip_events: List[dict]) -> Tup
     amb_chain = [f"[0:a]highpass=f=150,volume={base_amb:.4f}"]
     mus_chain = ["[1:a]aformat=sample_rates=48000:channel_layouts=stereo"]
 
+    parsed_events = []
     for ev in clip_events:
         c_item = ev["item"]
-        st, et = ev["timeline_start"], ev["timeline_end"]
+        st, et = float(ev["timeline_start"]), float(ev["timeline_end"])
         is_mute = bool(c_item.get("mute", False))
         custom_amb = c_item.get("ambient")
-        duck = c_item.get("duck_bgm")
-
-        if is_mute:
-            amb_chain.append(f"volume=0.0:enable='between(t,{st:.3f},{et:.3f})'")
-        elif custom_amb is not None:
-            ratio = max(0.0, float(custom_amb)) / base_amb
-            if ramp > 0.0:
-                span = max(0.05, et - st)
-                fi = min(0.35, span / 3.0)
-                fo = min(0.50, span / 3.0)
-                amb_expr = (
-                    f"if(between(t,{st:.3f},{et:.3f}),"
-                    f"{ratio:.4f}*min(1,(t-{st:.3f})/{fi:.3f})*min(1,({et:.3f}-t)/{fo:.3f}),1)"
-                )
-                amb_chain.append(f"volume='{amb_expr}':eval=frame")
-            else:
-                amb_chain.append(f"volume={ratio:.4f}:enable='between(t,{st:.3f},{et:.3f})'")
-            if duck is None and float(custom_amb) >= 0.25:
-                duck = True
-
-        if duck is not None and duck is not False:
-            duck_ratio = (
-                max(0.01, min(1.0, float(duck)))
-                if (isinstance(duck, (int, float)) and not isinstance(duck, bool))
+        amb_ratio = None if (is_mute or custom_amb is None) else max(0.0, float(custom_amb)) / base_amb
+        eff_duck = (
+            True
+            if (not is_mute and custom_amb is not None and c_item.get("duck_bgm") is None and float(custom_amb) >= 0.25)
+            else c_item.get("duck_bgm")
+        )
+        if eff_duck is not None and eff_duck is not False:
+            duck_ratio: Optional[float] = (
+                max(0.01, min(1.0, float(eff_duck)))
+                if (isinstance(eff_duck, (int, float)) and not isinstance(eff_duck, bool))
                 else float(ed.bgm_duck_ratio)
             )
+        else:
+            duck_ratio = None
+        parsed_events.append((st, et, is_mute, amb_ratio, duck_ratio))
+
+    n_ev = len(parsed_events)
+    for i, (st, et, is_mute, amb_ratio, duck_ratio) in enumerate(parsed_events):
+        if is_mute:
+            amb_chain.append(f"volume=0.0:enable='between(t,{st:.3f},{et:.3f})'")
+        elif amb_ratio is not None:
             if ramp > 0.0:
-                rs = max(0.0, st - ramp)
-                re = et + ramp
-                mus_expr = (
-                    f"if(lt(t,{rs:.3f}),1,"
-                    f"if(lt(t,{st:.3f}),1-(1-{duck_ratio:.3f})*(t-{rs:.3f})/{max(0.001, st - rs):.3f},"
-                    f"if(lte(t,{et:.3f}),{duck_ratio:.3f},"
-                    f"if(lt(t,{re:.3f}),{duck_ratio:.3f}+(1-{duck_ratio:.3f})*(t-{et:.3f})/{ramp:.3f},1))))"
+                prev_contig_amb = (
+                    i > 0
+                    and st <= parsed_events[i - 1][1] + 0.05
+                    and parsed_events[i - 1][3] is not None
                 )
+                next_contig_amb = (
+                    i + 1 < n_ev
+                    and parsed_events[i + 1][0] <= et + 0.05
+                    and parsed_events[i + 1][3] is not None
+                )
+                eff_st = max(st, parsed_events[i - 1][1]) if prev_contig_amb else st
+                span = max(0.05, et - eff_st)
+                if prev_contig_amb:
+                    in_val = 0.5 * (float(parsed_events[i - 1][3]) + amb_ratio)
+                    fi = min(0.18, span / 4.0)
+                else:
+                    in_val = 1.0
+                    fi = min(0.35, span / 3.0)
+                if next_contig_amb:
+                    out_val = 0.5 * (amb_ratio + float(parsed_events[i + 1][3]))
+                    fo = min(0.18, span / 4.0)
+                    active_cond = f"gte(t,{eff_st:.3f})*lt(t,{et:.3f})"
+                else:
+                    out_val = 1.0
+                    fo = min(0.50, span / 3.0)
+                    active_cond = f"between(t,{eff_st:.3f},{et:.3f})"
+
+                fi_den = max(0.001, fi)
+                fo_den = max(0.001, fo)
+                t_in_end = eff_st + fi
+                t_out_start = et - fo
+                in_expr = f"{in_val:.4f}+({amb_ratio - in_val:.4f})*(t-{eff_st:.3f})/{fi_den:.3f}"
+                out_expr = f"{out_val:.4f}+({amb_ratio - out_val:.4f})*({et:.3f}-t)/{fo_den:.3f}"
+                inner_expr = (
+                    f"if(lte(t,{t_in_end:.3f}),{in_expr},"
+                    f"if(gt(t,{t_out_start:.3f}),{out_expr},{amb_ratio:.4f}))"
+                )
+                amb_expr = f"if({active_cond},{inner_expr},1)"
+                assert amb_expr.count("(") == amb_expr.count(")"), f"Unbalanced amb_expr: {amb_expr}"
+                amb_chain.append(f"volume='{amb_expr}':eval=frame")
+            else:
+                amb_chain.append(f"volume={amb_ratio:.4f}:enable='between(t,{st:.3f},{et:.3f})'")
+
+        if duck_ratio is not None:
+            if ramp > 0.0:
+                prev_contig_duck = (
+                    i > 0
+                    and st <= parsed_events[i - 1][1] + 0.05
+                    and parsed_events[i - 1][4] is not None
+                )
+                next_contig_duck = (
+                    i + 1 < n_ev
+                    and parsed_events[i + 1][0] <= et + 0.05
+                    and parsed_events[i + 1][4] is not None
+                )
+                eff_st = max(st, parsed_events[i - 1][1]) if prev_contig_duck else st
+                span = max(0.05, et - eff_st)
+
+                if prev_contig_duck:
+                    prev_duck = float(parsed_events[i - 1][4])
+                    pre_branch = f"if(lt(t,{eff_st:.3f}),1,"
+                    if abs(duck_ratio - prev_duck) > 1e-4:
+                        g_in = min(0.20, span / 4.0)
+                        t_g_end = eff_st + g_in
+                        mid_entry = (
+                            f"if(lt(t,{t_g_end:.3f}),"
+                            f"{prev_duck:.3f}+({duck_ratio - prev_duck:.3f})*(t-{eff_st:.3f})/{max(0.001, g_in):.3f},"
+                        )
+                        close_parens = "))"
+                    else:
+                        mid_entry = ""
+                        close_parens = ")"
+                else:
+                    rs = max(0.0, eff_st - ramp)
+                    pre_branch = (
+                        f"if(lt(t,{rs:.3f}),1,"
+                        f"if(lt(t,{eff_st:.3f}),1-(1-{duck_ratio:.3f})*(t-{rs:.3f})/{max(0.001, eff_st - rs):.3f},"
+                    )
+                    mid_entry = ""
+                    close_parens = "))"
+
+                if next_contig_duck:
+                    plateau_and_tail = f"if(lt(t,{et:.3f}),{duck_ratio:.3f},1)"
+                else:
+                    re = et + ramp
+                    plateau_and_tail = (
+                        f"if(lte(t,{et:.3f}),{duck_ratio:.3f},"
+                        f"if(lt(t,{re:.3f}),{duck_ratio:.3f}+(1-{duck_ratio:.3f})*(t-{et:.3f})/{ramp:.3f},1))"
+                    )
+
+                mus_expr = pre_branch + mid_entry + plateau_and_tail + close_parens
+                assert mus_expr.count("(") == mus_expr.count(")"), f"Unbalanced mus_expr: {mus_expr}"
                 mus_chain.append(f"volume='{mus_expr}':eval=frame")
             else:
                 mus_chain.append(f"volume={duck_ratio:.3f}:enable='between(t,{st:.3f},{et:.3f})'")
 
     if ramp > 0.0:
         amb_chain.append(
-            "equalizer=f=2800:t=q:w=1.2:g=2.5,"
-            "acompressor=threshold=-28dB:ratio=3.5:attack=10:release=150:makeup=2,"
-            "alimiter=limit=0.90:attack=5:release=50"
+            "equalizer=f=2800:t=q:w=1.2:g=3.0,"
+            "acompressor=threshold=-22dB:ratio=2.8:attack=8:release=140:makeup=1.5,"
+            "alimiter=limit=0.95:attack=5:release=50"
         )
 
     return ",".join(amb_chain) + "[amb]", ",".join(mus_chain) + "[mus]"

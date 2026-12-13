@@ -186,7 +186,17 @@ def render_edition(
             )
         title_end = project.title_fade_out_start + project.title_fade_out_sec
         title_loop_dur = title_end + 0.5
-        dim_dur = title_end + 0.3
+        dim_fo_start = (
+            project.intro_dim_fade_out_start
+            if project.intro_dim_fade_out_start is not None
+            else project.title_fade_out_start
+        )
+        dim_fo_sec = (
+            project.intro_dim_fade_out_sec
+            if project.intro_dim_fade_out_sec is not None
+            else project.title_fade_out_sec
+        )
+        dim_dur = dim_fo_start + dim_fo_sec + 0.3
 
         cap_pngs = []
         for c_i, (cap_text, cap_st, cap_dur) in enumerate(caption_events):
@@ -290,7 +300,7 @@ def render_edition(
         if has_intro_dim:
             filter_lines.append(
                 f"color=c=black@{intro_dim_alpha:.2f}:s={target_w}x{target_h}:r={target_fps}:d={dim_dur:.2f},"
-                f"format=rgba,fade=t=out:st={project.title_fade_out_start:.2f}:d={project.title_fade_out_sec:.2f}:alpha=1[dim_bg]"
+                f"format=rgba,fade=t=out:st={dim_fo_start:.2f}:d={dim_fo_sec:.2f}:alpha=1[dim_bg]"
             )
             filter_lines.append(f"{prev_ov}[dim_bg]overlay=0:0:shortest=0:eof_action=pass[v_dimmed]")
             prev_ov = "[v_dimmed]"
@@ -458,11 +468,16 @@ def render_edition(
         if use_bgm:
             music_bed = work_dir / f"music_bed_{ed_key}.wav"
             bgm_fi = 0.25 if is_vertical else 1.0
-            bgm_fo = 1.6 if has_custom_outro else (2.0 if is_vertical else 3.0)
+            bgm_fo = (
+                ed.bgm_fade_out_sec
+                if ed.bgm_fade_out_sec is not None
+                else (1.6 if has_custom_outro else (2.0 if is_vertical else 3.0))
+            )
             build_music_bed(
                 project.music_dir, ed, total_dur, music_bed,
                 chapter2_start=chapter2_start, fade_in_sec=bgm_fi, fade_out_sec=bgm_fo,
                 bgm_start_override=eff_bgm_start,
+                fade_out_curve=ed.bgm_fade_out_curve,
             )
 
             amb_filter, mus_filter = build_dynamic_audio_filters(ed, clip_timeline_events)

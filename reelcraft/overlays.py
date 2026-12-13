@@ -317,12 +317,12 @@ def create_lower_left_caption_png(
     # 全滿版（特別是 9:16 Reels / Shorts）：固定左邊距 x=54 (@1080p) 與固定膠囊 Y 高度，長字串自動微縮 10% 防貼邊
     if is_vertical:
         s = width / 2160.0
-        base_font_px = max(14, int(round(width * 0.024)))
+        base_font_px = max(14, int(round(width * 0.024 * font_scale)))
         is_long = len(text) >= 28
         init_font_px = max(12, int(round(base_font_px * 0.90))) if is_long else base_font_px
         tracking = max(1, int(round(width * (0.0022 if is_long else 0.0028))))
         x_box = int(round(width * x_ratio))
-        max_text_w = width * 0.64
+        max_text_w = width * min(0.82, 0.64 * max(1.0, font_scale))
         font = fit_font_size(FONT_SANS_CJK, 0, text, init_font_px, tracking, max_text_w, min_size=max(10, int(round(26 * s))))
         pad_x = max(8, int(round(width * 0.022)))
         base_pad_y = max(4, int(round(base_font_px * 0.44)))
