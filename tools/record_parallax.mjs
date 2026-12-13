@@ -57,6 +57,7 @@ Options:
   --bgm-volume <float>    BGM gain multiplier (default: 0.88)
   --fade-in <sec>         Audio fade-in duration (default: 0.5)
   --fade-out <sec>        Audio fade-out duration (default: 1.8)
+  --clean-ui              Hide corner header, chapter rail, and finale action buttons (?cinema=1)
   --software              Force libx264 software encoding instead of h264_videotoolbox
   -h, --help              Show this help message`);
 }
@@ -68,6 +69,7 @@ function parseArgs(argv) {
     bgmVolume: 0.88,
     fadeIn: 0.5,
     fadeOut: 1.8,
+    cleanUi: false,
     software: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -90,6 +92,7 @@ function parseArgs(argv) {
     else if (k === '--bgm-volume') args.bgmVolume = parseFloat(next());
     else if (k === '--fade-in') args.fadeIn = parseFloat(next());
     else if (k === '--fade-out') args.fadeOut = parseFloat(next());
+    else if (k === '--clean-ui') args.cleanUi = true;
     else if (k === '--software') args.software = true;
     else throw new Error(`Unknown option: ${k}`);
   }
@@ -283,8 +286,9 @@ async function main() {
     const page = await context.newPage();
     page.on('pageerror', (err) => console.error('Page error:', err.message));
 
-    console.log(`Loading ${url}`);
-    await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+    const targetUrl = args.cleanUi ? `${url}?cinema=1` : url;
+    console.log(`Loading ${targetUrl}`);
+    await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 30000 });
     await page.waitForSelector('#screenshot-ready', { state: 'attached', timeout: 25000 });
     await page.evaluate(() => document.fonts.ready);
 

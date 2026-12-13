@@ -70,8 +70,33 @@ class ParallaxAssetsAndSiteTests(unittest.TestCase):
             self.assertIn("data-jump-p", index_html)
             self.assertIn("PARALLAX_CONFIG", index_html)
             self.assertIn("evaluateWipes", app_js)
+            self.assertIn("is-cinema", app_js)
+            self.assertIn("body.is-cinema", styles_css)
 
             # Enforce design hygiene constraints (zero pure black/white, zero em/en-dashes)
+            for content in (index_html, styles_css):
+                lower = content.lower()
+                self.assertNotIn("#000000", lower)
+                self.assertNotIn("#ffffff", lower)
+                self.assertNotIn("—", content)
+                self.assertNotIn("–", content)
+
+    def test_build_parallax_site_from_hakuba_happo_config_and_hygiene(self):
+        cfg_path = REPO_ROOT / "projects" / "hakuba_happo_parallax.json"
+        cfg = load_parallax_config(cfg_path)
+        self.assertEqual(len(cfg["scenes"]), 5)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            site_dir = Path(tmp) / "site"
+            build_parallax_site(cfg_path, site_dir)
+
+            index_html = (site_dir / "index.html").read_text(encoding="utf-8")
+            styles_css = (site_dir / "styles.css").read_text(encoding="utf-8")
+
+            for sc_id in ("scene-1", "scene-2", "scene-3", "scene-4", "scene-5"):
+                self.assertIn(f'id="{sc_id}"', index_html)
+            self.assertIn("白馬八方池", index_html)
+
             for content in (index_html, styles_css):
                 lower = content.lower()
                 self.assertNotIn("#000000", lower)
@@ -103,6 +128,7 @@ class ParallaxAssetsAndSiteTests(unittest.TestCase):
             check=True,
         )
         self.assertIn("--resolution", rec_help.stdout)
+        self.assertIn("--clean-ui", rec_help.stdout)
 
 
 class CustomIntroIntegrationTests(unittest.TestCase):

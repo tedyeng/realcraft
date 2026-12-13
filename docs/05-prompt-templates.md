@@ -112,5 +112,5 @@
 請執行：
 1. 若有前景去背圖層需求，使用 `reelcraft parallax key`（`magenta` 或 `bluesky` 模式）去背修邊。
 2. 撰寫 `projects/【theme_id】_parallax.json`，並以 `reelcraft parallax build` 建置網站，再用 `reelcraft parallax contrast` 確認文字框符合 WCAG 2.1 對比標準。
-3. 使用 `reelcraft parallax record --bgm auto --resolution 4k` 錄製對齊配樂自然尾音的 4K60 視差影片（可視需要串接至主片 `EditionSpec.custom_intro_video`）。
+3. 使用 `reelcraft parallax record --bgm auto --resolution 4k` 錄製對齊配樂自然尾音的 4K60 視差展示影片；若要串接至主片 `EditionSpec.custom_intro_video`，請改用 `--clean-ui --bgm none` 錄製潔淨靜音序章避免重複疊加按鈕與配樂。
 ```

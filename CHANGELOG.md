@@ -5,6 +5,21 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Clean-UI Cinema Recording Mode (`--clean-ui` / `?cinema=1`)**:
+  - Added `?cinema=1` support in `reelcraft/parallax_template/app.js` and `styles.css` (`body.is-cinema`) plus `--clean-ui` CLI flags on `tools/record_parallax.mjs` and `reelcraft/parallax.py` (`record_parallax_video(clean_ui=True)`) to hide corner navigation, right-edge chapter dots, and finale action buttons when recording parallax intros for films.
+- **Hakuba Happo-ike 4K 2.5D Parallax Showcase (`showcase/hakuba-happo-parallax/`)**:
+  - Added `projects/hakuba_happo_parallax.json` (5 alpine elevation scenes from 2026-10-29 Sony A7C II photos `A7C02268`–`A7C02458` with 3-plane RGBA layers and 4 physical wipes), built `showcase/hakuba-happo-parallax/`, whitelisted its 4K WebP layers in `.gitignore`, added its exhibition card to `showcase/index.html`, and added automated hygiene verification in `tests/test_parallax.py`.
+
+### Changed
+- **Integrated 2.5D Parallax Intros into `projects/hakuba_happo_2026.py`**:
+  - Updated `DEFAULT_SSD` to `/Volumes/Super SSD/Video/2026/長野白馬村賞楓/10-29/八白馬方池影片素材`.
+  - Prepended `--clean-ui --bgm none` 4K60 parallax intros via `custom_intro_video` (`15s` intro on `short`; `29s` intro on `A`, `B`, `C`) with `fadeblack` `0.60s` transitions and `custom_intro_skip_title=True`, and extended `A`'s `bgm_tracks` with `THE_FOLK` to cover the ~3m38s runtime.
+
+---
+
 ## [2.4.0] - 2026-12-12
 
 ### Added

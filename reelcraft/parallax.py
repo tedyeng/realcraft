@@ -346,6 +346,7 @@ def record_parallax_video(
     resolution: str = "4k",
     fps: Optional[int] = None,
     keyframes: Optional[List[List[float]]] = None,
+    clean_ui: bool = False,
     software: bool = False,
 ) -> Path:
     """Invoke `tools/record_parallax.mjs` to render a music-synced MP4 from a parallax site."""
@@ -371,6 +372,8 @@ def record_parallax_video(
         cmd.extend(["--bgm", str(bgm_path)])
     if fps is not None:
         cmd.extend(["--fps", str(int(fps))])
+    if clean_ui:
+        cmd.append("--clean-ui")
     if software:
         cmd.append("--software")
 
@@ -415,6 +418,7 @@ def main(argv: Optional[List[str]] = None):
     p_rec.add_argument("--fps", type=int, default=None, help="影格率")
     p_rec.add_argument("--keyframes", type=Path, default=None, help="自訂關鍵影格 JSON 檔")
     p_rec.add_argument("--config", type=Path, default=None, help="從專案 JSON 載入預設 keyframes 與配樂設定")
+    p_rec.add_argument("--clean-ui", action="store_true", help="電影潔淨錄影模式（隱藏角落按鈕、進度點與結尾行動鈕）")
     p_rec.add_argument("--software", action="store_true", help="使用 libx264 軟體編碼")
 
     p_key = sub.add_parser("key", help="執行洋紅 #FF00FF 或藍天前景色鍵去背與溢色修邊")
@@ -476,6 +480,7 @@ def main(argv: Optional[List[str]] = None):
             resolution=res_mode,
             fps=fps_val,
             keyframes=kf_data,
+            clean_ui=args.clean_ui,
             software=args.software,
         )
         print(f"[完成] 視差影片已輸出：{out}")

@@ -33,8 +33,8 @@
    - 詳述「首/中/尾三聯格膠卷排雷」、「鼓點錨點 `beat_anchor` 自動對拍與 `--detect-beats`」、「緊密字卡裁切 (Tight Bounding-Box Overlay) 與 `--preview` 秒級預覽」、「首尾文字區背景亮度自動感知壓暗」、「分鏡 ASMR 原音權重與 BGM 自動閃避 (Auto Ducking)」及「`pan_x`/`pan_y` 連續構圖與 `--sync-doc` 章節自動同步」。
 
 ### 🗺 已完成之影片主題個案（`projects/` & `docs/themes/`）
-- **完整主題專案總覽（25 支完成影片 ＋ 2 份 GPX 軌跡設定 ＋ 1 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
-- **2.5D 視差微網站線上展覽（GitHub Pages）**：<https://tedyeng.github.io/realcraft/>（白馬三山直達：<https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/>）
+- **完整主題專案總覽（25 支完成影片 ＋ 2 份 GPX 軌跡設定 ＋ 2 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
+- **2.5D 視差微網站線上展覽（GitHub Pages）**：<https://tedyeng.github.io/realcraft/>（白馬三山：<https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/>｜白馬八方池：<https://tedyeng.github.io/realcraft/hakuba-happo-parallax/>）
 - **新主題起始範本**：[projects/theme_template.py](./projects/theme_template.py)
 
 ---
@@ -65,7 +65,7 @@ reelcraft/
 │       └── pages.yml                  # GitHub Pages 自動部署 workflow（僅發布 showcase/）
 ├── tools/
 │   └── record_parallax.mjs            # Playwright + VideoToolbox 4K60/1080p/720p 自動捲動錄影器
-├── showcase/                          # 獨立 2.5D 視差微網站成品展示區（例如 hakuba-sanzan-parallax）
+├── showcase/                          # 獨立 2.5D 視差微網站成品展示區（hakuba-sanzan-parallax / hakuba-happo-parallax）
 ├── cinematic_render_engine.py         # 向下相容匯出層（re-export reelcraft.* 供既有 projects/*.py 使用）
 ├── auto_highlight_edit.py             # 通用階段一多路高召回挑片、縮圖聯絡表生成與策展入口
 ├── theme_slot_curator.py              # 階段 1B：Gemini Vision 看菜開槽位策展與 _draft.py 生成器
@@ -157,9 +157,10 @@ cp .env.example .env && chmod 600 .env
 .venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --preset imperial_palace --output ~/Movies/map_outro.mp4
 .venv/bin/reelcraft gpx --gpx /path/to/activity.gpx --config projects/qilian_wujian_hike_2025_gpx.json --output ~/Movies/qilian_outro.mp4
 
-# 7. parallax：2.5D 視差微網站建構、4K60 配樂錄影、色鍵去背與 WCAG 對比預檢
+# 7. parallax：2.5D 視差微網站建構、4K60 配樂錄影（支援 --clean-ui 純電影模式）、色鍵去背與 WCAG 對比預檢
 .venv/bin/reelcraft parallax build projects/hakuba_sanzan_parallax.json --out ./showcase/hakuba-sanzan-parallax --symlink-assets
 .venv/bin/reelcraft parallax record --site ./showcase/hakuba-sanzan-parallax --config projects/hakuba_sanzan_parallax.json --bgm auto --out ./tmp/parallax_intro.mp4
+.venv/bin/reelcraft parallax record --site ./showcase/hakuba-happo-parallax --config projects/hakuba_happo_parallax.json --bgm none --clean-ui --out ./hakuba-happo-parallax-intro-29s-4k.mp4
 .venv/bin/reelcraft parallax key --src /path/to/layer.png --out ./showcase/hakuba-sanzan-parallax/assets/layers/s1-near-3840.webp --mode magenta
 .venv/bin/reelcraft parallax contrast --image /path/to/frame.png --box 40,60,640,320 --text-rgb 244,240,232
 ```

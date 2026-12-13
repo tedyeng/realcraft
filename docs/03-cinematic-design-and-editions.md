@@ -114,5 +114,5 @@
 2. **繁體中文對話字幕（`EditionSpec.subtitles`）**：
    - 以 `(text, start_sec, end_sec)` 元組清單宣告對白或旁白字幕，引擎會透過 Pillow RGBA 生成緊密透明字幕圖卡（`create_dialogue_subtitle_png`）並精準疊加於對應時間區間，適合健行談笑、街訪或美食心得片段。
 3. **自訂序章與 GPX 軌跡片尾串接（`custom_intro_video` / `custom_outro_video`）**：
-   - **`custom_intro_video`**：可將 `reelcraft parallax record` 生成的 4K 60fps 視差微電影或自訂片頭透過 `custom_intro_trans="fadeblack"`、`custom_intro_trans_dur=0.60` 前置串接至主片；引擎會自動執行等比填滿縮放裁切、為無音軌序章合成靜音流，並自動平移主片時間軸與 YouTube Chapters（可搭配 `custom_intro_skip_title=True` 略過重複的主片大標題）。
+   - **`custom_intro_video`**：可將 `reelcraft parallax record --bgm none --clean-ui` 生成的 4K 60fps 純電影視差微電影或自訂片頭透過 `custom_intro_trans="fadeblack"`、`custom_intro_trans_dur=0.60` 前置串接至主片；引擎會自動執行等比填滿縮放裁切、為無音軌序章合成靜音流，並自動平移主片時間軸與 YouTube Chapters（可搭配 `custom_intro_skip_title=True` 略過重複的主片大標題）。
    - **`custom_outro_video`**：可串接由 `reelcraft gpx`（`gpx_map_outro.py`）生成之 4K Garmin GPX 動態軌跡地圖片尾（支援 `imperial_palace` / `neihu_heart` 內建 preset 或 `--config <route>_gpx.json` 外部路線設定，含 `hike` 與 `walk` 雙模式）。

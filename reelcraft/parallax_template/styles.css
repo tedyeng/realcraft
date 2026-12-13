@@ -737,3 +737,9 @@ body.is-screenshot .cover-title {
     animation: none !important;
   }
 }
+
+body.is-cinema .corner-header,
+body.is-cinema .chapter-rail,
+body.is-cinema .finale-actions {
+  display: none !important;
+}

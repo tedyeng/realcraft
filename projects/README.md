@@ -2,10 +2,10 @@
 
 本目錄收錄所有 ReelCraft 獨立影片主題設定檔、GPX 軌跡片尾設定檔、2.5D 視差微網站專案設定與新主題起始範本，與核心算圖引擎完全解耦。
 
-目前共收錄 **29 個檔案**：
+目前共收錄 **30 個檔案**：
 - **25 支完成影片主題（`*.py`）**：17 支 **16:9 橫式** 4K 紀錄片／微電影 ＋ 8 支 **9:16 直式** Reels / YouTube Shorts
 - **2 份 GPX 軌跡片尾設定檔（`*_gpx.json`）**：供 `gpx_map_outro.py` / `reelcraft gpx` 生成 4K 動態地圖片尾
-- **1 份 2.5D 視差微網站設定檔（`*_parallax.json`）**：供 `reelcraft parallax` 建構 4K 視差互動展覽網站與錄製序章影片
+- **2 份 2.5D 視差微網站設定檔（`*_parallax.json`）**：供 `reelcraft parallax` 建構 4K 視差互動展覽網站與錄製序章影片
 - **1 份新主題起始範本（`theme_template.py`）**：複製即可建立新旅程專案
 
 > 完整引擎架構與工作流說明請見根目錄 **[README.md](../README.md)**。
@@ -18,7 +18,7 @@
 | --- | --- | --- | --- | --- |
 | [asahi_funakawa_2026.py](./asahi_funakawa_2026.py) | **朝日町舟川 · 春之四重奏**（加長版紀錄片）<br>北陸新幹線出發、鬱金香×油菜花×舟川櫻並木×北阿爾卑斯雪山四重奏、櫻花隧道與新幹線歸途 | 16:9 橫式 (2.0:1)<br>`classic_center` | `short`：37 鏡，約 `161.9s` (`02:42`) | 1 款 YouTube 縮圖；[時間軸](../docs/themes/asahi_funakawa_2026_timeline.md) |
 | [asahi_funakawa_2026_reel.py](./asahi_funakawa_2026_reel.py) | **舟川 · 春之四重奏**（Reels / Shorts 精修版）<br>春日四重奏精華、三隻絨毛吊飾輕快跳切與舟川溪流櫻花峽谷 | 9:16 直式滿版<br>`classic_center` | `short`：22 鏡，約 `52.0s` | 清新原聲室內樂收束；1 款封面；[時間軸](../docs/themes/asahi_funakawa_2026_reel_timeline.md) |
-| [hakuba_happo_2026.py](./hakuba_happo_2026.py) | **八方池 · 雲上秋色**<br>白馬八方尾根纜車登山、紅葉雪景交錯與八方池倒映白馬三山 | 16:9 橫式 (2.39:1 院線遮幅)<br>`classic_center` | `short`：23 鏡 (`~83.8s`)<br>`A`：46 鏡 (`~3:10`)<br>`B`：64 鏡 (`~5:14` 雙樂章)<br>`C`：71 鏡 (`~8:16` Slow TV) | 四種完整片長版本＋4 款 YouTube 縮圖；[個案文件](../docs/themes/hakuba_happo_2026.md) |
+| [hakuba_happo_2026.py](./hakuba_happo_2026.py) | **八方池 · 雲上秋色**<br>白馬八方尾根纜車登山、紅葉雪景交錯與八方池倒映白馬三山（含 15s / 29s 2.5D 視差序章） | 16:9 橫式 (2.39:1 院線遮幅)<br>2.5D 視差序章 | `short`：23 鏡＋15s 序章 (`~97.8s`)<br>`A`：46 鏡＋29s 序章 (`~3:38`)<br>`B`：64 鏡＋29s 序章 (`~5:42`)<br>`C`：71 鏡＋29s 序章 (`~8:44`) | 四種完整片長版本＋4 款 YouTube 縮圖；搭配 `hakuba_happo_parallax.json`；[個案文件](../docs/themes/hakuba_happo_2026.md) |
 | [hakuba_ohashi_2026.py](./hakuba_ohashi_2026.py) | **白馬三山 · 晨光鎏金**<br>白馬大橋日出晨光灑落白馬三山雪峰的極簡晨景微電影 | 16:9 橫式 (2.0:1)<br>`classic_center` | `short`：4 鏡，約 `48.0s` | 鋼琴管弦晨光精剪；1 款縮圖；[個案文件](../docs/themes/hakuba_ohashi_2026.md) |
 | [togakushi_2026.py](./togakushi_2026.py) | **戶隱神社 · 霧雨神木與手打蕎麥**<br>霧雨千年杉並木參拜→`0.8s` 過黑轉場→「なおすけ」職人手打蕎麥雙樂章 | 16:9 橫式 (2.0:1)<br>`classic_center` | `short`：12 鏡，約 `63.7s` | 穿門鼓點踩點＋雙樂章轉場；2 款縮圖；[個案文件](../docs/themes/togakushi_2026.md) |
 
@@ -88,6 +88,7 @@
 | 設定檔 | 標題與內容簡介 | 場景與規格 | 成品連結 |
 | --- | --- | --- | --- |
 | [hakuba_sanzan_parallax.json](./hakuba_sanzan_parallax.json) | **白馬三山・十月晨光與三段紅葉**<br>記錄北阿爾卑斯白馬三山雪峰、紅葉與村落晨霧的 4K 捲動視差互動攝影故事 | 5 大視差場景（松川大橋遠眺、三段紅葉、白馬稜線岩壁、岩岳秋林斜坡、白馬村晨霧水田），內建 `29.0s` 錄影關鍵幀與鋼琴管弦配樂提示 | 本地：[showcase/hakuba-sanzan-parallax/index.html](../showcase/hakuba-sanzan-parallax/index.html)<br>線上：[GitHub Pages](https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/) |
+| [hakuba_happo_parallax.json](./hakuba_happo_parallax.json) | **白馬八方池・從金黃秋谷走入 2,060M 天空之鏡**<br>記錄八方雲海、尾根初雪、石塚稜線、2,060M 八方池鏡面與木棧道歸途之 4K 視差故事 | 5 大視差場景（雲海層巒、八方尾根初雪、雪嶺石塚、八方池倒影、木棧道歸途），已輸出 `15s` / `29s` `--clean-ui` 序章供 `hakuba_happo_2026.py` 串接 | 本地：[showcase/hakuba-happo-parallax/index.html](../showcase/hakuba-happo-parallax/index.html)<br>線上：[GitHub Pages](https://tedyeng.github.io/realcraft/hakuba-happo-parallax/) |
 
 ---
 
@@ -132,7 +133,9 @@
 .venv/bin/reelcraft parallax build projects/hakuba_sanzan_parallax.json \
   --out ./showcase/hakuba-sanzan-parallax --symlink-assets
 
-# 4K60 自動捲動錄製並對齊配樂
+# 4K60 自動捲動錄製並對齊配樂（加 `--clean-ui` 可隱藏網頁按鈕與進度點供電影序章使用）
 .venv/bin/reelcraft parallax record --site ./showcase/hakuba-sanzan-parallax \
   --config projects/hakuba_sanzan_parallax.json --bgm auto --out ./tmp/parallax_intro.mp4
+.venv/bin/reelcraft parallax record --site ./showcase/hakuba-happo-parallax \
+  --config projects/hakuba_happo_parallax.json --bgm none --clean-ui --out ./hakuba-happo-parallax-intro-29s-4k.mp4
 ```

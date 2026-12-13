@@ -14,10 +14,13 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
 from cinematic_render_engine import EditionSpec, ThemeProject, ThumbnailSpec, clip, run_theme_cli
 
-DEFAULT_SSD = Path(os.environ.get("VIDEO_SOURCE_DIR", "/Volumes/Super SSD/Video/2026/長野白馬村賞楓/八白馬方池"))
+DEFAULT_SSD = Path(os.environ.get("VIDEO_SOURCE_DIR", "/Volumes/Super SSD/Video/2026/長野白馬村賞楓/10-29/八白馬方池影片素材"))
+PARALLAX_INTRO_15S = REPO_ROOT / "hakuba-happo-parallax-intro-15s-4k.mp4"
+PARALLAX_INTRO_29S = REPO_ROOT / "hakuba-happo-parallax-intro-29s-4k.mp4"
 
 # 1. 終極電影版 (83 秒導演精剪版，23 段分鏡)
 SHORT_CLIPS = [
@@ -272,37 +275,53 @@ PROJECT = ThemeProject(
     outro_text="HAKUBA, NAGANO  ·  OCTOBER 2026",
     editions={
         "short": EditionSpec(
-            name="終極電影版 (83秒導演精剪)",
+            name="終極電影版 (83秒導演精剪 + 2.5D視差序章)",
             output_stem="2026_白馬八方池賞楓_終極電影版",
             clips=SHORT_CLIPS,
             bgm_mode="single",
             bgm_tracks=[ACOUSTIC_01],
             ambient_volume="0.08",
+            custom_intro_video=PARALLAX_INTRO_15S,
+            custom_intro_trans="fadeblack",
+            custom_intro_trans_dur=0.60,
+            custom_intro_skip_title=True,
         ),
         "A": EditionSpec(
-            name="方案 A：3分鐘完整敘事微電影版",
+            name="方案 A：3分鐘完整敘事微電影版 (+ 2.5D視差序章)",
             output_stem="2026_白馬八方池賞楓_方案A_3分鐘完整敘事版",
             clips=PLAN_A_CLIPS,
             bgm_mode="chain",
-            bgm_tracks=[ACOUSTIC_01, ACOUSTIC_02],
+            bgm_tracks=[ACOUSTIC_01, ACOUSTIC_02, THE_FOLK],
             ambient_volume="0.08",
+            custom_intro_video=PARALLAX_INTRO_29S,
+            custom_intro_trans="fadeblack",
+            custom_intro_trans_dur=0.60,
+            custom_intro_skip_title=True,
         ),
         "B": EditionSpec(
-            name="方案 B：5分鐘雙樂章紀實版",
+            name="方案 B：5分鐘雙樂章紀實版 (+ 2.5D視差序章)",
             output_stem="2026_白馬八方池賞楓_方案B_5分鐘雙樂章紀實版",
             clips=PLAN_B_CLIPS,
             bgm_mode="two_chapter",
             bgm_tracks=[ACOUSTIC_01, THE_FOLK, CELLO_PIANO],
             ambient_volume="0.12",
             chapter2_keyword="第二章",
+            custom_intro_video=PARALLAX_INTRO_29S,
+            custom_intro_trans="fadeblack",
+            custom_intro_trans_dur=0.60,
+            custom_intro_skip_title=True,
         ),
         "C": EditionSpec(
-            name="方案 C：8分鐘沉浸式家庭完整紀念版",
+            name="方案 C：8分鐘沉浸式家庭完整紀念版 (+ 2.5D視差序章)",
             output_stem="2026_白馬八方池賞楓_方案C_7分半完整紀念版",
             clips=PLAN_C_CLIPS,
             bgm_mode="chain",
             bgm_tracks=[ACOUSTIC_01, THE_FOLK, INDIE_FOLK, CELLO_PIANO],
             ambient_volume="0.16",
+            custom_intro_video=PARALLAX_INTRO_29S,
+            custom_intro_trans="fadeblack",
+            custom_intro_trans_dur=0.60,
+            custom_intro_skip_title=True,
         ),
     },
     thumbnails=[

@@ -2,11 +2,15 @@
   const cfg = window.PARALLAX_CONFIG || {};
   const params = new URLSearchParams(window.location.search);
   const screenshotMode = params.get("screenshot") === "1";
+  const cinemaMode = params.get("cinema") === "1";
   const reducedMotionParam = params.get("reducedMotion") === "1";
   const pParam = params.get("p");
 
   if (screenshotMode) {
     document.body.classList.add("is-screenshot");
+  }
+  if (cinemaMode) {
+    document.body.classList.add("is-cinema");
   }
 
   const mqlReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
