@@ -316,6 +316,43 @@ body {
   contain: layout style paint;
 }
 
+.stage-canvas {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+html.is-mobile-canvas,
+body.is-mobile-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.is-mobile-canvas .scroll-spacer {
+  display: none;
+}
+
+body.is-mobile-canvas #stage-frame {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  contain: strict;
+}
+
+body.is-mobile-canvas .stage-canvas {
+  display: block;
+}
+
 /* Shared 16:9 cover-sized overscan container (lvh keeps size locked across mobile URL bar resize) */
 .stage-frame {
   position: absolute;

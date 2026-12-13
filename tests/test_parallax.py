@@ -86,6 +86,10 @@ class ParallaxAssetsAndSiteTests(unittest.TestCase):
             self.assertIn("overflow-x: clip;", styles_css)
             self.assertIn("108lvh", styles_css)
             self.assertIn("isTouchInput", app_js)
+            self.assertIn('id="stage-canvas"', index_html)
+            self.assertIn("is-mobile-canvas", styles_css)
+            self.assertIn("renderCanvas", app_js)
+            self.assertIn("findWipeEscapeTarget", app_js)
             self.assertTrue((site_dir / "assets" / "layers" / "s1-scene-1600.webp").is_file())
 
             # Enforce design hygiene constraints (zero pure black/white, zero em/en-dashes)
