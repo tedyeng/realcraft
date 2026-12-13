@@ -361,3 +361,30 @@ def build_horizontal_wipe_from_vertical(
     cy = (height - bh) // 2
     canvas[cy : cy + bh, :] = np.clip(blended + 0.5, 0.0, 255.0).astype(np.uint8)
     return canvas
+
+
+def generate_mobile_layer_variant(
+    src_path: Path,
+    dst_path: Path,
+    *,
+    width: int = 1600,
+    height: int = 900,
+    quality: int = 82,
+) -> Path:
+    """Downscale a 4K parallax layer WebP/PNG to a mobile-friendly 1600x900 variant."""
+    src_path = Path(src_path)
+    dst_path = Path(dst_path)
+    if not src_path.is_file():
+        raise FileNotFoundError(f"找不到來源圖層：{src_path}")
+
+    with Image.open(src_path) as im:
+        has_alpha = im.mode in ("RGBA", "LA") or "transparency" in im.info
+        if has_alpha:
+            rgba = np.asarray(im.convert("RGBA"))
+            resized_rgba = _resize_rgba_premultiplied(rgba, width, height, bleed_rgb=(14, 18, 16))
+            out_im = Image.fromarray(resized_rgba, mode="RGBA")
+        else:
+            rgb_im = im.convert("RGB")
+            out_im = rgb_im.resize((width, height), Image.Resampling.LANCZOS)
+
+    return _save_image_by_suffix(out_im, dst_path, quality=quality)

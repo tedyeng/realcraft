@@ -52,10 +52,15 @@
   const sceneRefs = scenesCfg.map((s) => ({
     cfg: s,
     el: document.getElementById(s.id),
+    wasActive: null,
+    lastClip: null,
     copyEl: s.copy && s.copy.id ? document.getElementById(s.copy.id) : null,
+    copyState: { wasVisible: null, lastOp: "", lastY: "" },
     layers: (s.layers || []).map((l) => ({
       cfg: l,
       el: document.getElementById(l.id),
+      wasVisible: null,
+      lastBlur: null,
     })),
   }));
 
@@ -64,8 +69,12 @@
     el: w.id ? document.getElementById(w.id) : null,
     leftEl: w.leftId ? document.getElementById(w.leftId) : null,
     rightEl: w.rightId ? document.getElementById(w.rightId) : null,
+    wasActive: null,
+    wasLeftActive: null,
+    wasRightActive: null,
   }));
 
+  let cachedMaxScroll = 1;
   let targetP = pParam !== null ? clamp(parseFloat(pParam) || 0, 0, 1) : 0;
   let currentP = targetP;
   let pointerX = 0;
@@ -73,42 +82,96 @@
   let targetPointerX = 0;
   let targetPointerY = 0;
   let rafId = 0;
+  let lastFrameTime = 0;
+  let isTouchInput = mqlCoarse.matches;
+  let isScrolling = false;
+  let scrollIdleTimer = 0;
 
-  function setVisible(el, active) {
-    if (!el) return;
+  let hasRendered = false;
+  let lastRenderedP = -1;
+  let lastRenderedPx = 0;
+  let lastRenderedPy = 0;
+
+  let prevHeaderVisible = null;
+  let prevLightNav = null;
+  let prevActiveRailIdx = -1;
+  let prevCoverVisible = null;
+  let prevDarkWash = "";
+  let prevSkyWash = "";
+
+  function updateScrollMetrics() {
+    cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  }
+
+  function setSceneVisible(ref, active) {
+    const el = ref.el;
+    if (!el || ref.wasActive === active) return;
+    ref.wasActive = active;
     if (active) {
-      if (!el.classList.contains("is-active")) el.classList.add("is-active");
+      el.classList.add("is-active");
     } else {
-      if (el.classList.contains("is-active")) el.classList.remove("is-active");
-      el.style.willChange = "auto";
-      el.style.clipPath = "none";
-      if (el.style.filter && el.style.filter !== "none") el.style.filter = "none";
+      el.classList.remove("is-active");
+      if (ref.lastClip !== "none") {
+        el.style.clipPath = "none";
+        ref.lastClip = "none";
+      }
     }
   }
 
-  function setLayerTransform(el, txPct, tyPct, scale = 1, active = true) {
+  function setWipeVisible(el, prevFlag, active) {
+    if (!el || prevFlag === active) return active;
+    if (active) {
+      el.classList.add("is-active");
+      el.style.willChange = "transform";
+    } else {
+      el.classList.remove("is-active");
+      el.style.willChange = "auto";
+    }
+    return active;
+  }
+
+  function setLayerTransform(lRef, txPct, tyPct, scale = 1, active = true) {
+    const el = lRef.el;
     if (!el) return;
     if (!active) {
-      el.style.visibility = "hidden";
-      el.style.willChange = "auto";
-      el.style.filter = "none";
+      if (lRef.wasVisible !== false) {
+        lRef.wasVisible = false;
+        el.style.visibility = "hidden";
+        el.style.willChange = "auto";
+        if (lRef.lastBlur !== "none") {
+          el.style.filter = "none";
+          lRef.lastBlur = "none";
+        }
+      }
       return;
     }
-    el.style.visibility = "visible";
-    el.style.willChange = "transform";
+    if (lRef.wasVisible !== true) {
+      lRef.wasVisible = true;
+      el.style.visibility = "visible";
+      el.style.willChange = "transform";
+    }
     el.style.transform = `translate3d(${txPct.toFixed(3)}%, ${tyPct.toFixed(3)}%, 0) scale(${scale.toFixed(4)})`;
   }
 
-  function setCopyState(el, opacity, yOffsetPx = 0) {
+  function setCopyState(el, state, opacity, yOffsetPx = 0) {
     if (!el) return;
     const vis = opacity > 0.01;
     const tx = el.classList.contains("beat-copy--top-center") ? "-50%" : "0";
-    el.classList.toggle("is-active", vis);
-    el.setAttribute("aria-hidden", vis ? "false" : "true");
-    el.style.opacity = vis ? opacity.toFixed(3) : "0";
-    el.style.transform = vis
-      ? `translate3d(${tx}, ${yOffsetPx.toFixed(1)}px, 0)`
-      : `translate3d(${tx}, 14px, 0)`;
+    if (state.wasVisible !== vis) {
+      state.wasVisible = vis;
+      el.classList.toggle("is-active", vis);
+      el.setAttribute("aria-hidden", vis ? "false" : "true");
+    }
+    const opStr = vis ? opacity.toFixed(3) : "0";
+    if (state.lastOp !== opStr) {
+      state.lastOp = opStr;
+      el.style.opacity = opStr;
+    }
+    const yStr = vis ? yOffsetPx.toFixed(1) : "14";
+    if (state.lastY !== yStr) {
+      state.lastY = yStr;
+      el.style.transform = `translate3d(${tx}, ${yStr}px, 0)`;
+    }
   }
 
   function computeWindowOpacity(p, copyCfg) {
@@ -123,11 +186,13 @@
 
   function updateRail(p, visible) {
     if (!railEl) return;
-    railEl.classList.toggle("is-visible", visible);
-    if (visible) {
-      railEl.removeAttribute("inert");
-    } else {
-      railEl.setAttribute("inert", "");
+    if (prevHeaderVisible !== visible) {
+      railEl.classList.toggle("is-visible", visible);
+      if (visible) {
+        railEl.removeAttribute("inert");
+      } else {
+        railEl.setAttribute("inert", "");
+      }
     }
     let activeIdx = railThresholds.length;
     for (let i = 0; i < railThresholds.length; i++) {
@@ -136,12 +201,15 @@
         break;
       }
     }
-    railDots.forEach((dot, idx) => {
-      const isCurr = idx === activeIdx;
-      dot.classList.toggle("is-active", isCurr);
-      if (isCurr) dot.setAttribute("aria-current", "step");
-      else dot.removeAttribute("aria-current");
-    });
+    if (prevActiveRailIdx !== activeIdx) {
+      prevActiveRailIdx = activeIdx;
+      railDots.forEach((dot, idx) => {
+        const isCurr = idx === activeIdx;
+        dot.classList.toggle("is-active", isCurr);
+        if (isCurr) dot.setAttribute("aria-current", "step");
+        else dot.removeAttribute("aria-current");
+      });
+    }
   }
 
   function evaluateWipes(p) {
@@ -150,8 +218,8 @@
       const w = ref.cfg;
       const active = p >= w.startP && p <= w.endP;
       if (w.type === "wings") {
-        setVisible(ref.leftEl, active);
-        setVisible(ref.rightEl, active);
+        ref.wasLeftActive = setWipeVisible(ref.leftEl, ref.wasLeftActive, active);
+        ref.wasRightActive = setWipeVisible(ref.rightEl, ref.wasRightActive, active);
         if (active && ref.leftEl && ref.rightEl) {
           const tw = invLerp(w.startP, w.endP, p);
           const spread = typeof w.txSpread === "number" ? w.txSpread : 36;
@@ -168,21 +236,18 @@
             rightTx = lerp(0, spread, u);
             scaleX = lerp(maxScaleX, 1.0, u);
           }
-          ref.leftEl.style.willChange = "transform";
-          ref.rightEl.style.willChange = "transform";
           ref.leftEl.style.transform = `translate3d(${leftTx.toFixed(3)}%, 0, 0) scaleX(${scaleX.toFixed(4)})`;
           ref.rightEl.style.transform = `translate3d(${rightTx.toFixed(3)}%, 0, 0) scaleX(${scaleX.toFixed(4)})`;
         }
         continue;
       }
 
-      setVisible(ref.el, active);
+      ref.wasActive = setWipeVisible(ref.el, ref.wasActive, active);
       if (active && ref.el) {
         const tw = invLerp(w.startP, w.endP, p);
         if (w.type === "vertical") {
           const [ty0, ty1] = w.ty || [70.0, -70.0];
           const tyPct = lerp(ty0, ty1, tw);
-          ref.el.style.willChange = "transform";
           ref.el.style.transform = `translate3d(0, ${tyPct.toFixed(3)}%, 0)`;
           if (w.targetSceneId) {
             const seamY = clamp((w.seamOffset ?? 50.11) + tyPct, 0, 100);
@@ -191,7 +256,6 @@
         } else {
           const [tx0, tx1] = w.tx || [67.5, -67.5];
           const txPct = lerp(tx0, tx1, tw);
-          ref.el.style.willChange = "transform";
           ref.el.style.transform = `translate3d(${txPct.toFixed(3)}%, 0, 0)`;
           if (w.targetSceneId) {
             const seamX = clamp((w.seamOffset ?? 50.0) + txPct, 0, 100);
@@ -205,19 +269,27 @@
 
   function render(p) {
     const rm = isReducedMotion();
-    const px = allowPointerParallax() ? pointerX : 0;
-    const py = allowPointerParallax() ? pointerY : 0;
+    const allowPtr = allowPointerParallax();
+    const px = allowPtr ? pointerX : 0;
+    const py = allowPtr ? pointerY : 0;
+    const allowBlur = !rm && !mqlCoarse.matches;
 
     const headerVisible = p >= headerShowP;
+    const lightNav = p >= lightNavP;
     if (headerEl) {
-      headerEl.classList.toggle("is-visible", headerVisible);
-      if (headerVisible) headerEl.removeAttribute("inert");
-      else headerEl.setAttribute("inert", "");
-      const lightNav = p >= lightNavP;
-      headerEl.classList.toggle("is-light-nav", lightNav);
-      if (brandBtn) brandBtn.classList.toggle("is-light", lightNav);
+      if (prevHeaderVisible !== headerVisible) {
+        headerEl.classList.toggle("is-visible", headerVisible);
+        if (headerVisible) headerEl.removeAttribute("inert");
+        else headerEl.setAttribute("inert", "");
+      }
+      if (prevLightNav !== lightNav) {
+        prevLightNav = lightNav;
+        headerEl.classList.toggle("is-light-nav", lightNav);
+        if (brandBtn) brandBtn.classList.toggle("is-light", lightNav);
+      }
     }
     updateRail(p, headerVisible);
+    prevHeaderVisible = headerVisible;
 
     const sceneClips = evaluateWipes(p);
     let maxDarkWash = 0;
@@ -233,11 +305,13 @@
         ? p >= sc.startP && p <= sc.endP
         : p >= sc.startP && p < sc.endP;
 
-      setVisible(ref.el, active);
+      setSceneVisible(ref, active);
 
       if (active) {
-        if (ref.el) {
-          ref.el.style.clipPath = sceneClips[sc.id] || "none";
+        const targetClip = sceneClips[sc.id] || "none";
+        if (ref.el && ref.lastClip !== targetClip) {
+          ref.lastClip = targetClip;
+          ref.el.style.clipPath = targetClip;
         }
         const tScene = invLerp(sc.startP, sc.endP, p);
 
@@ -245,14 +319,19 @@
           const coverOp = p <= coverFadeRange[0]
             ? 1
             : 1 - smoothstep(invLerp(coverFadeRange[0], coverFadeRange[1], p));
-          if (coverOp > 0.01) {
-            coverWrapEl.style.visibility = "visible";
+          const coverVis = coverOp > 0.01;
+          if (coverVis) {
+            if (prevCoverVisible !== true) {
+              prevCoverVisible = true;
+              coverWrapEl.style.visibility = "visible";
+              coverWrapEl.setAttribute("aria-hidden", "false");
+            }
             coverWrapEl.style.opacity = coverOp.toFixed(3);
             const titleTy = rm ? 0 : lerp(0, -4.5, invLerp(0, coverFadeRange[1], p)) + py * 0.45;
             const titleTx = rm ? 0 : px * 0.55;
             coverWrapEl.style.transform = `translate3d(${titleTx.toFixed(3)}%, ${titleTy.toFixed(3)}%, 0)`;
-            coverWrapEl.setAttribute("aria-hidden", "false");
-          } else {
+          } else if (prevCoverVisible !== false) {
+            prevCoverVisible = false;
             coverWrapEl.style.visibility = "hidden";
             coverWrapEl.style.opacity = "0";
             coverWrapEl.setAttribute("aria-hidden", "true");
@@ -262,7 +341,7 @@
         for (const lRef of ref.layers) {
           const lc = lRef.cfg;
           if (typeof lc.hideAtP === "number" && p >= lc.hideAtP) {
-            setLayerTransform(lRef.el, 0, 0, 1, false);
+            setLayerTransform(lRef, 0, 0, 1, false);
             continue;
           }
           const spanEnd = typeof lc.hideAtP === "number" ? lc.hideAtP : sc.endP;
@@ -288,64 +367,95 @@
           const txVal = (rm ? 0 : txBase) + dpX;
           const tyVal = (rm ? 0 : tyBase) + dpY;
 
-          setLayerTransform(lRef.el, txVal, tyVal, scVal, true);
+          setLayerTransform(lRef, txVal, tyVal, scVal, true);
 
           if (lRef.el && lc.blur) {
             const [bStart, bEnd, bPx] = lc.blur;
-            if (!rm && p < bEnd) {
+            let blurStr = "none";
+            if (allowBlur && p < bEnd) {
               const blurVal = lerp(bPx, 0, smoothstep(invLerp(bStart, bEnd, p)));
-              lRef.el.style.filter = blurVal >= 0.15 ? `blur(${blurVal.toFixed(2)}px)` : "none";
-            } else {
-              lRef.el.style.filter = "none";
+              if (blurVal >= 0.15) blurStr = `blur(${blurVal.toFixed(2)}px)`;
+            }
+            if (lRef.lastBlur !== blurStr) {
+              lRef.lastBlur = blurStr;
+              lRef.el.style.filter = blurStr;
             }
           }
         }
 
         if (ref.copyEl && sc.copy) {
           const cOp = computeWindowOpacity(p, sc.copy);
-          setCopyState(ref.copyEl, cOp, rm ? 0 : (1 - cOp) * 10);
+          setCopyState(ref.copyEl, ref.copyState, cOp, rm ? 0 : (1 - cOp) * 10);
           if (sc.copy.wash === "dark") maxDarkWash = Math.max(maxDarkWash, cOp);
           else if (sc.copy.wash === "sky") maxSkyWash = Math.max(maxSkyWash, cOp);
         }
       } else {
         for (const lRef of ref.layers) {
-          setLayerTransform(lRef.el, 0, 0, 1, false);
+          setLayerTransform(lRef, 0, 0, 1, false);
         }
-        setCopyState(ref.copyEl, 0);
+        setCopyState(ref.copyEl, ref.copyState, 0);
       }
     }
 
-    if (washDark) washDark.style.opacity = maxDarkWash.toFixed(3);
-    if (washSky) washSky.style.opacity = maxSkyWash.toFixed(3);
+    const darkStr = maxDarkWash.toFixed(3);
+    if (washDark && prevDarkWash !== darkStr) {
+      prevDarkWash = darkStr;
+      washDark.style.opacity = darkStr;
+    }
+    const skyStr = maxSkyWash.toFixed(3);
+    if (washSky && prevSkyWash !== skyStr) {
+      prevSkyWash = skyStr;
+      washSky.style.opacity = skyStr;
+    }
   }
 
   function getScrollProgress() {
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    return clamp(window.scrollY / maxScroll, 0, 1);
+    return clamp(window.scrollY / cachedMaxScroll, 0, 1);
   }
 
-  function tick() {
+  function tick(now) {
     rafId = 0;
     const rm = isReducedMotion() || screenshotMode;
-    if (rm) {
+    const directScroll = rm || isTouchInput;
+    const dt = lastFrameTime ? clamp((now - lastFrameTime) / 1000, 0.004, 0.033) : 1 / 60;
+    lastFrameTime = now;
+
+    if (directScroll) {
       currentP = targetP;
-      pointerX = 0;
-      pointerY = 0;
+      if (rm || !allowPointerParallax()) {
+        pointerX = 0;
+        pointerY = 0;
+      }
     } else {
-      currentP += (targetP - currentP) * 0.16;
-      pointerX += (targetPointerX - pointerX) * 0.12;
-      pointerY += (targetPointerY - pointerY) * 0.12;
+      const pAlpha = 1 - Math.exp(-10.5 * dt);
+      const ptrAlpha = 1 - Math.exp(-7.8 * dt);
+      currentP += (targetP - currentP) * pAlpha;
+      pointerX += (targetPointerX - pointerX) * ptrAlpha;
+      pointerY += (targetPointerY - pointerY) * ptrAlpha;
     }
 
-    render(currentP);
+    if (
+      !hasRendered ||
+      Math.abs(currentP - lastRenderedP) >= 1e-5 ||
+      Math.abs(pointerX - lastRenderedPx) >= 1e-4 ||
+      Math.abs(pointerY - lastRenderedPy) >= 1e-4
+    ) {
+      render(currentP);
+      hasRendered = true;
+      lastRenderedP = currentP;
+      lastRenderedPx = pointerX;
+      lastRenderedPy = pointerY;
+    }
 
     const stillMoving =
-      !rm &&
+      !directScroll &&
       (Math.abs(targetP - currentP) > 0.0003 ||
         Math.abs(targetPointerX - pointerX) > 0.002 ||
         Math.abs(targetPointerY - pointerY) > 0.002);
     if (stillMoving) {
       rafId = window.requestAnimationFrame(tick);
+    } else {
+      lastFrameTime = 0;
     }
   }
 
@@ -354,14 +464,44 @@
   }
 
   function scrollToProgress(p, instant = false) {
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const y = Math.round(clamp(p, 0, 1) * maxScroll);
+    updateScrollMetrics();
+    const y = Math.round(clamp(p, 0, 1) * cachedMaxScroll);
     window.scrollTo({ top: y, behavior: instant || isReducedMotion() ? "auto" : "smooth" });
   }
 
   window.addEventListener(
+    "touchstart",
+    () => {
+      isTouchInput = true;
+    },
+    { passive: true }
+  );
+
+  window.addEventListener(
+    "wheel",
+    () => {
+      isTouchInput = false;
+    },
+    { passive: true }
+  );
+
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerType === "touch") isTouchInput = true;
+      else if (e.pointerType === "mouse") isTouchInput = false;
+    },
+    { passive: true }
+  );
+
+  window.addEventListener(
     "scroll",
     () => {
+      isScrolling = true;
+      if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(() => {
+        isScrolling = false;
+      }, 180);
       targetP = getScrollProgress();
       scheduleRender();
     },
@@ -379,15 +519,27 @@
     { passive: true }
   );
 
-  window.addEventListener("resize", () => {
+  const handleViewportChange = () => {
+    updateScrollMetrics();
+    targetP = getScrollProgress();
+    if (isTouchInput || isReducedMotion()) {
+      currentP = targetP;
+    }
     render(currentP);
-  });
+    hasRendered = true;
+    lastRenderedP = currentP;
+  };
+
+  window.addEventListener("resize", handleViewportChange, { passive: true });
+  window.addEventListener("orientationchange", handleViewportChange, { passive: true });
+  window.addEventListener("load", updateScrollMetrics, { once: true });
 
   window.addEventListener("keydown", (e) => {
     if (document.querySelector("dialog[open]")) return;
     const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "textarea" || tag === "select") return;
 
+    isTouchInput = false;
     const p = getScrollProgress();
     if (e.key === "ArrowDown" || e.key === "PageDown") {
       const next = keyboardStops.find((s) => s > p + 0.025);
@@ -474,20 +626,52 @@
     return visible.length > 0 ? visible : Array.from(document.querySelectorAll("#scene-1 img"));
   }
 
+  function collectOrderedWarmImgs() {
+    const ordered = [];
+    const seen = new Set();
+    const pushImgs = (selector) => {
+      document.querySelectorAll(selector).forEach((img) => {
+        if (!seen.has(img)) {
+          seen.add(img);
+          ordered.push(img);
+        }
+      });
+    };
+
+    document.querySelectorAll("#scene-1 img").forEach((img) => seen.add(img));
+    pushImgs("#wipe-1 img");
+    pushImgs("#scene-2 img");
+    pushImgs("#wipe-2-left img, #wipe-2-right img");
+    pushImgs("#scene-3 img");
+    pushImgs("#wipe-3 img");
+    pushImgs("#scene-4 img");
+    pushImgs("#wipe-4 img");
+    pushImgs("#scene-5 img");
+    pushImgs(".stage-frame img");
+    return ordered;
+  }
+
   function warmDecodeOffscreen() {
-    const allImgs = Array.from(document.querySelectorAll(".stage-frame img"));
-    const queue = allImgs.slice(3);
+    const queue = collectOrderedWarmImgs();
+    const scheduleNext = (delayMs = 50) => {
+      if (queue.length === 0) return;
+      if ("requestIdleCallback" in window && delayMs <= 60) {
+        window.requestIdleCallback(step, { timeout: 500 });
+      } else {
+        window.setTimeout(step, delayMs);
+      }
+    };
     const step = () => {
       if (queue.length === 0) return;
+      if (isScrolling) {
+        window.setTimeout(step, 200);
+        return;
+      }
       const img = queue.shift();
       if (img && typeof img.decode === "function") {
-        img.decode().catch(() => {}).finally(() => {
-          if ("requestIdleCallback" in window) {
-            window.requestIdleCallback(step, { timeout: 500 });
-          } else {
-            window.setTimeout(step, 50);
-          }
-        });
+        img.decode().catch(() => {}).finally(() => scheduleNext(50));
+      } else {
+        scheduleNext(50);
       }
     };
     window.setTimeout(step, 150);
@@ -498,15 +682,18 @@
       loaderEl.style.display = "none";
     }
 
+    updateScrollMetrics();
+
     if (pParam !== null) {
       const pVal = clamp(parseFloat(pParam) || 0, 0, 1);
       targetP = pVal;
       currentP = pVal;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      window.scrollTo(0, Math.round(pVal * maxScroll));
+      window.scrollTo(0, Math.round(pVal * cachedMaxScroll));
     }
 
     render(currentP);
+    hasRendered = true;
+    lastRenderedP = currentP;
 
     const initialImgs = collectInitialImgs();
     await Promise.all(initialImgs.map((img) => waitForImage(img)));
@@ -517,7 +704,9 @@
       warmDecodeOffscreen();
     }
 
+    updateScrollMetrics();
     render(currentP);
+    lastRenderedP = currentP;
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         document.body.id = "screenshot-ready";

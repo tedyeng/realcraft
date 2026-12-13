@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>白馬八方池・從金黃秋谷走入 2,060M 天空之鏡</title>
   <meta name="description" content="十月二十九日清晨，從八方雲海、初雪尾根與石塚稜線一路攀升至海拔 2,060 公尺的白馬八方池，記錄北阿爾卑斯秋雪交會的立體視差序章。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,47 +38,107 @@
   <main class="stage-viewport" aria-label="白馬八方池秋雪視差攝影故事">
     <div id="stage-frame" class="stage-frame">
       <section id="scene-1" class="scene is-active" aria-label="八方山腹雲海與遠方層巒">
-        <img id="s1-scene" class="layer layer--scene" src="assets/layers/s1-scene-3840.webp" alt="白馬八方登山纜車沿線望見的晨間雲海與層疊山脊" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-scene-1600.webp" type="image/webp" />
+          <img id="s1-scene" class="layer layer--scene" src="assets/layers/s1-scene-3840.webp" alt="白馬八方登山纜車沿線望見的晨間雲海與層疊山脊" width="3840" height="2160" fetchpriority="high" decoding="async" />
+        </picture>
         <div id="cover-title-wrap" class="cover-title-wrap" aria-hidden="false">
           <h1 id="cover-title" class="cover-title">白馬八方池</h1>
         </div>
-        <img id="s1-mid" class="layer layer--mid" src="assets/layers/s1-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
-        <img id="s1-near" class="layer layer--near" src="assets/layers/s1-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-mid-1600.webp" type="image/webp" />
+          <img id="s1-mid" class="layer layer--mid" src="assets/layers/s1-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" fetchpriority="high" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-near-1600.webp" type="image/webp" />
+          <img id="s1-near" class="layer layer--near" src="assets/layers/s1-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" fetchpriority="high" decoding="async" />
+        </picture>
       </section>
       <section id="scene-2" class="scene" aria-label="八方尾根初雪與金黃秋草稜線">
-        <img id="s2-scene" class="layer layer--scene" src="assets/layers/s2-scene-3840.webp" alt="八方尾根山坡上的秋黃芒草與昨晚新落下的白雪" width="3840" height="2160" />
-        <img id="s2-mid" class="layer layer--mid" src="assets/layers/s2-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
-        <img id="s2-near" class="layer layer--near" src="assets/layers/s2-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-scene-1600.webp" type="image/webp" />
+          <img id="s2-scene" class="layer layer--scene" src="assets/layers/s2-scene-3840.webp" alt="八方尾根山坡上的秋黃芒草與昨晚新落下的白雪" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-mid-1600.webp" type="image/webp" />
+          <img id="s2-mid" class="layer layer--mid" src="assets/layers/s2-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-near-1600.webp" type="image/webp" />
+          <img id="s2-near" class="layer layer--near" src="assets/layers/s2-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </section>
       <section id="scene-3" class="scene" aria-label="八方尾根第 2 ケルン石塚">
-        <img id="s3-scene" class="layer layer--scene" src="assets/layers/s3-scene-3840.webp" alt="積雪稜線上指引登山方向的第 2 ケルン石塚" width="3840" height="2160" />
-        <img id="s3-mid" class="layer layer--mid" src="assets/layers/s3-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
-        <img id="s3-near" class="layer layer--near" src="assets/layers/s3-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-scene-1600.webp" type="image/webp" />
+          <img id="s3-scene" class="layer layer--scene" src="assets/layers/s3-scene-3840.webp" alt="積雪稜線上指引登山方向的第 2 ケルン石塚" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-mid-1600.webp" type="image/webp" />
+          <img id="s3-mid" class="layer layer--mid" src="assets/layers/s3-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-near-1600.webp" type="image/webp" />
+          <img id="s3-near" class="layer layer--near" src="assets/layers/s3-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </section>
       <section id="scene-4" class="scene" aria-label="白馬八方池天空之鏡倒影">
-        <img id="s4-scene" class="layer layer--scene" src="assets/layers/s4-scene-3840.webp" alt="海拔兩千零六十公尺的白馬八方池完整倒映白馬三山雪峰" width="3840" height="2160" />
-        <img id="s4-mid" class="layer layer--mid" src="assets/layers/s4-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
-        <img id="s4-near" class="layer layer--near" src="assets/layers/s4-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-scene-1600.webp" type="image/webp" />
+          <img id="s4-scene" class="layer layer--scene" src="assets/layers/s4-scene-3840.webp" alt="海拔兩千零六十公尺的白馬八方池完整倒映白馬三山雪峰" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-mid-1600.webp" type="image/webp" />
+          <img id="s4-mid" class="layer layer--mid" src="assets/layers/s4-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-near-1600.webp" type="image/webp" />
+          <img id="s4-near" class="layer layer--near" src="assets/layers/s4-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </section>
       <section id="scene-5" class="scene" aria-label="雪覆木棧道俯瞰白馬秋谷歸途">
-        <img id="s5-scene" class="layer layer--scene" src="assets/layers/s5-scene-3840.webp" alt="沿著殘雪木棧道下山俯瞰紅屋頂八方池山莊與白馬盆地秋色" width="3840" height="2160" />
-        <img id="s5-mid" class="layer layer--mid" src="assets/layers/s5-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
-        <img id="s5-near" class="layer layer--near" src="assets/layers/s5-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-scene-1600.webp" type="image/webp" />
+          <img id="s5-scene" class="layer layer--scene" src="assets/layers/s5-scene-3840.webp" alt="沿著殘雪木棧道下山俯瞰紅屋頂八方池山莊與白馬盆地秋色" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-mid-1600.webp" type="image/webp" />
+          <img id="s5-mid" class="layer layer--mid" src="assets/layers/s5-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-near-1600.webp" type="image/webp" />
+          <img id="s5-near" class="layer layer--near" src="assets/layers/s5-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </section>
       <div id="wipe-1" class="wipe-layer" aria-hidden="true">
-        <img src="assets/layers/wipe-1-3840.webp" alt="" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/wipe-1-1600.webp" type="image/webp" />
+          <img src="assets/layers/wipe-1-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </div>
       <div id="wipe-2-left" class="wipe-layer wipe-wing wipe-wing--left" aria-hidden="true">
-        <img src="assets/layers/wipe-2-left-3840.webp" alt="" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/wipe-2-left-1600.webp" type="image/webp" />
+          <img src="assets/layers/wipe-2-left-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </div>
       <div id="wipe-2-right" class="wipe-layer wipe-wing wipe-wing--right" aria-hidden="true">
-        <img src="assets/layers/wipe-2-right-3840.webp" alt="" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/wipe-2-right-1600.webp" type="image/webp" />
+          <img src="assets/layers/wipe-2-right-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </div>
       <div id="wipe-3" class="wipe-layer" aria-hidden="true">
-        <img src="assets/layers/wipe-3-3840.webp" alt="" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/wipe-3-1600.webp" type="image/webp" />
+          <img src="assets/layers/wipe-3-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </div>
       <div id="wipe-4" class="wipe-layer" aria-hidden="true">
-        <img src="assets/layers/wipe-4-3840.webp" alt="" width="3840" height="2160" />
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/wipe-4-1600.webp" type="image/webp" />
+          <img src="assets/layers/wipe-4-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
       </div>
     </div>
 
@@ -113,7 +173,7 @@
     </div>
   </main>
 
-  <div id="scroll-spacer" class="scroll-spacer" aria-hidden="true" style="height: 1100vh;"></div>
+  <div id="scroll-spacer" class="scroll-spacer" aria-hidden="true" style="--scroll-height-vh: 1100;"></div>
 
   <dialog id="dialog-exif" class="story-dialog" aria-labelledby="dialog-exif-title">
     <div class="story-dialog__card">
@@ -124,7 +184,7 @@
       <p class="story-dialog__lead">上午八點二十八分至十點十七分，使用 Sony A7C II 搭配 28-200mm 鏡頭由黑菱平攀升至八方池折返，點選任一場景可直接跳轉畫面。</p>
       <div class="exif-index">
         <button type="button" class="exif-item" data-jump-p="0.080">
-          <img class="exif-thumb" src="assets/layers/s1-scene-3840.webp" alt="08:28 黑菱平雲海與遠方層巒縮圖" width="160" height="90" />
+          <img class="exif-thumb" src="assets/layers/s1-scene-1600.webp" alt="08:28 黑菱平雲海與遠方層巒縮圖" width="160" height="90" loading="lazy" decoding="async" />
           <span class="exif-meta">
             <span class="exif-time">08:28 ・ A7C02268 ・ 185mm</span>
             <span class="exif-desc">黑菱平吊椅升空俯瞰晨間雲海與層疊山脊</span>
@@ -132,7 +192,7 @@
           <span class="exif-jump">前往此景</span>
         </button>
         <button type="button" class="exif-item" data-jump-p="0.270">
-          <img class="exif-thumb" src="assets/layers/s2-scene-3840.webp" alt="08:42 八方尾根初雪與金黃秋草稜線縮圖" width="160" height="90" />
+          <img class="exif-thumb" src="assets/layers/s2-scene-1600.webp" alt="08:42 八方尾根初雪與金黃秋草稜線縮圖" width="160" height="90" loading="lazy" decoding="async" />
           <span class="exif-meta">
             <span class="exif-time">08:42 ・ A7C02279 ・ 31mm</span>
             <span class="exif-desc">八方尾根自然研究路初雪與金黃秋草山坡</span>
@@ -140,7 +200,7 @@
           <span class="exif-jump">前往此景</span>
         </button>
         <button type="button" class="exif-item" data-jump-p="0.520">
-          <img class="exif-thumb" src="assets/layers/s3-scene-3840.webp" alt="09:13 八方尾根第 2 ケルン石塚縮圖" width="160" height="90" />
+          <img class="exif-thumb" src="assets/layers/s3-scene-1600.webp" alt="09:13 八方尾根第 2 ケルン石塚縮圖" width="160" height="90" loading="lazy" decoding="async" />
           <span class="exif-meta">
             <span class="exif-time">09:13 ・ A7C02329 ・ 28mm</span>
             <span class="exif-desc">第 2 ケルン雪地石塚與積雪花崗岩塊</span>
@@ -148,7 +208,7 @@
           <span class="exif-jump">前往此景</span>
         </button>
         <button type="button" class="exif-item" data-jump-p="0.730">
-          <img class="exif-thumb" src="assets/layers/s4-scene-3840.webp" alt="09:45 白馬八方池天空之鏡倒影縮圖" width="160" height="90" />
+          <img class="exif-thumb" src="assets/layers/s4-scene-1600.webp" alt="09:45 白馬八方池天空之鏡倒影縮圖" width="160" height="90" loading="lazy" decoding="async" />
           <span class="exif-meta">
             <span class="exif-time">09:45 ・ A7C02394 ・ 28mm</span>
             <span class="exif-desc">2,060M 白馬八方池無風鏡面與白馬三山倒影</span>
@@ -156,7 +216,7 @@
           <span class="exif-jump">前往此景</span>
         </button>
         <button type="button" class="exif-item" data-jump-p="0.960">
-          <img class="exif-thumb" src="assets/layers/s5-scene-3840.webp" alt="10:17 雪覆木棧道俯瞰白馬秋谷縮圖" width="160" height="90" />
+          <img class="exif-thumb" src="assets/layers/s5-scene-1600.webp" alt="10:17 雪覆木棧道俯瞰白馬秋谷縮圖" width="160" height="90" loading="lazy" decoding="async" />
           <span class="exif-meta">
             <span class="exif-time">10:17 ・ A7C02458 ・ 28mm</span>
             <span class="exif-desc">下山木棧道俯瞰八方池山莊與白馬盆地秋色</span>

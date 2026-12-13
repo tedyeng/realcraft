@@ -8,11 +8,11 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from reelcraft.contrast import audit_image_boxes
 from reelcraft.models import REPO_ROOT
-from reelcraft.parallax_assets import chroma_key_file
+from reelcraft.parallax_assets import chroma_key_file, generate_mobile_layer_variant
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "parallax_template"
 RECORDER_SCRIPT = REPO_ROOT / "tools" / "record_parallax.mjs"
@@ -33,21 +33,81 @@ def _esc(val: object) -> str:
     return html.escape(str(val or ""), quote=True)
 
 
-def _render_scenes_html(cfg: dict) -> str:
+def _mobile_variant_rel(rel: str) -> Optional[str]:
+    if rel.endswith("-3840.webp"):
+        return rel[: -len("-3840.webp")] + "-1600.webp"
+    return None
+
+
+def _collect_referenced_asset_rels(cfg: dict) -> List[str]:
+    rel_paths: List[str] = []
+    for sc in cfg["scenes"]:
+        for layer in sc.get("layers", []):
+            rel_paths.append(layer["src"])
+    for wipe in cfg.get("wipes", []):
+        if wipe.get("type") == "wings":
+            rel_paths.extend([wipe["leftSrc"], wipe["rightSrc"]])
+        else:
+            rel_paths.append(wipe["src"])
+    for item in (cfg.get("exif_dialog") or {}).get("items", []):
+        rel_paths.append(item["thumb"])
+    return rel_paths
+
+
+def _render_responsive_img(
+    *,
+    src: str,
+    available_mobile: Set[str],
+    img_id: Optional[str] = None,
+    img_class: Optional[str] = None,
+    alt: str = "",
+    extra_attrs: str = "",
+    indent: str = "        ",
+) -> str:
+    mob_rel = _mobile_variant_rel(src)
+    id_attr = f' id="{_esc(img_id)}"' if img_id else ""
+    cls_attr = f' class="{_esc(img_class)}"' if img_class else ""
+    aria_hidden = "" if alt else ' aria-hidden="true"'
+    extra = f" {extra_attrs.strip()}" if extra_attrs.strip() else ""
+    img_tag = (
+        f'<img{id_attr}{cls_attr} src="{_esc(src)}" alt="{_esc(alt)}"'
+        f'{aria_hidden} width="3840" height="2160"{extra} />'
+    )
+    if mob_rel and mob_rel in available_mobile:
+        return "\n".join(
+            [
+                f'{indent}<picture class="layer-picture">',
+                f'{indent}  <source media="(max-width: 900px), (max-height: 540px)" srcset="{_esc(mob_rel)}" type="image/webp" />',
+                f'{indent}  {img_tag}',
+                f'{indent}</picture>',
+            ]
+        )
+    return f"{indent}{img_tag}"
+
+
+def _render_scenes_html(cfg: dict, available_mobile: Optional[Set[str]] = None) -> str:
+    mob_set = available_mobile or set()
     lines: List[str] = []
     brand_title = _esc(cfg.get("brand_title", ""))
     for idx, sc in enumerate(cfg["scenes"]):
         cls = "scene is-active" if idx == 0 else "scene"
         lines.append(f'      <section id="{_esc(sc["id"])}" class="{cls}" aria-label="{_esc(sc.get("aria", ""))}">')
         title_inserted = False
+        extra_attrs = 'fetchpriority="high" decoding="async"' if idx == 0 else 'decoding="async"'
         for layer in sc.get("layers", []):
             role = layer.get("role", "scene")
             l_cls = f"layer layer--{role}"
-            alt = _esc(layer.get("alt", ""))
-            aria_hidden = "" if alt else ' aria-hidden="true"'
+            alt = str(layer.get("alt", "") or "")
             lines.append(
-                f'        <img id="{_esc(layer["id"])}" class="{_esc(l_cls)}" '
-                f'src="{_esc(layer["src"])}" alt="{alt}"{aria_hidden} width="3840" height="2160" />'
+                _render_responsive_img(
+                    src=layer["src"],
+                    available_mobile=mob_set,
+                    img_id=layer["id"],
+                    img_class=l_cls,
+                    alt=alt,
+                    extra_attrs=extra_attrs,
+                    indent="        ",
+                )
             )
             if idx == 0 and role == "scene" and not title_inserted:
                 lines.append('        <div id="cover-title-wrap" class="cover-title-wrap" aria-hidden="false">')
@@ -58,23 +118,48 @@ def _render_scenes_html(cfg: dict) -> str:
     return "\n".join(lines)
 
 
-def _render_wipes_html(cfg: dict) -> str:
+def _render_wipes_html(cfg: dict, available_mobile: Optional[Set[str]] = None) -> str:
+    mob_set = available_mobile or set()
     lines: List[str] = []
     for wipe in cfg.get("wipes", []):
         if wipe.get("type") == "wings":
             lines.append(
                 f'      <div id="{_esc(wipe["leftId"])}" class="wipe-layer wipe-wing wipe-wing--left" aria-hidden="true">'
             )
-            lines.append(f'        <img src="{_esc(wipe["leftSrc"])}" alt="" width="3840" height="2160" />')
+            lines.append(
+                _render_responsive_img(
+                    src=wipe["leftSrc"],
+                    available_mobile=mob_set,
+                    alt="",
+                    extra_attrs='decoding="async"',
+                    indent="        ",
+                )
+            )
             lines.append("      </div>")
             lines.append(
                 f'      <div id="{_esc(wipe["rightId"])}" class="wipe-layer wipe-wing wipe-wing--right" aria-hidden="true">'
             )
-            lines.append(f'        <img src="{_esc(wipe["rightSrc"])}" alt="" width="3840" height="2160" />')
+            lines.append(
+                _render_responsive_img(
+                    src=wipe["rightSrc"],
+                    available_mobile=mob_set,
+                    alt="",
+                    extra_attrs='decoding="async"',
+                    indent="        ",
+                )
+            )
             lines.append("      </div>")
         else:
             lines.append(f'      <div id="{_esc(wipe["id"])}" class="wipe-layer" aria-hidden="true">')
-            lines.append(f'        <img src="{_esc(wipe["src"])}" alt="" width="3840" height="2160" />')
+            lines.append(
+                _render_responsive_img(
+                    src=wipe["src"],
+                    available_mobile=mob_set,
+                    alt="",
+                    extra_attrs='decoding="async"',
+                    indent="        ",
+                )
+            )
             lines.append("      </div>")
     return "\n".join(lines)
 
@@ -109,17 +194,22 @@ def _render_copies_html(cfg: dict) -> str:
     return "\n".join(lines)
 
 
-def _render_dialogs_html(cfg: dict) -> str:
+def _render_dialogs_html(cfg: dict, available_mobile: Optional[Set[str]] = None) -> str:
+    mob_set = available_mobile or set()
     blocks: List[str] = []
     exif = cfg.get("exif_dialog")
     if exif:
         items_html: List[str] = []
         for item in exif.get("items", []):
+            thumb_src = item["thumb"]
+            mob_rel = _mobile_variant_rel(thumb_src)
+            if mob_rel and mob_rel in mob_set:
+                thumb_src = mob_rel
             items_html.append(
                 "\n".join(
                     [
                         f'        <button type="button" class="exif-item" data-jump-p="{float(item["jump_p"]):.3f}">',
-                        f'          <img class="exif-thumb" src="{_esc(item["thumb"])}" alt="{_esc(item.get("thumb_alt", ""))}" width="160" height="90" />',
+                        f'          <img class="exif-thumb" src="{_esc(thumb_src)}" alt="{_esc(item.get("thumb_alt", ""))}" width="160" height="90" loading="lazy" decoding="async" />',
                         '          <span class="exif-meta">',
                         f'            <span class="exif-time">{_esc(item.get("time", ""))}</span>',
                         f'            <span class="exif-desc">{_esc(item.get("desc", ""))}</span>',
@@ -175,26 +265,31 @@ def _render_dialogs_html(cfg: dict) -> str:
     return "\n\n".join(blocks)
 
 
-def _stage_referenced_assets(cfg: dict, out_dir: Path, assets_src_dir: Optional[Path], symlink_assets: bool) -> int:
-    rel_paths: List[str] = []
-    for sc in cfg["scenes"]:
-        for layer in sc.get("layers", []):
-            rel_paths.append(layer["src"])
-    for wipe in cfg.get("wipes", []):
-        if wipe.get("type") == "wings":
-            rel_paths.extend([wipe["leftSrc"], wipe["rightSrc"]])
-        else:
-            rel_paths.append(wipe["src"])
-    for item in (cfg.get("exif_dialog") or {}).get("items", []):
-        rel_paths.append(item["thumb"])
-
+def _resolve_candidate_assets_dir(cfg: dict, assets_src_dir: Optional[Path]) -> Optional[Path]:
     candidate_src = assets_src_dir
     if candidate_src is None and cfg.get("default_assets_dir"):
         default_dir = REPO_ROOT / cfg["default_assets_dir"]
         if default_dir.is_dir():
             candidate_src = default_dir
-
     if candidate_src is None or not candidate_src.is_dir():
+        return None
+    return candidate_src
+
+
+def _find_source_asset(candidate_src: Path, rel: str) -> Optional[Path]:
+    src_direct = candidate_src / Path(rel).name
+    if src_direct.is_file():
+        return src_direct
+    src_rel = candidate_src / rel
+    if src_rel.is_file():
+        return src_rel
+    return None
+
+
+def _stage_referenced_assets(cfg: dict, out_dir: Path, assets_src_dir: Optional[Path], symlink_assets: bool) -> int:
+    rel_paths = _collect_referenced_asset_rels(cfg)
+    candidate_src = _resolve_candidate_assets_dir(cfg, assets_src_dir)
+    if candidate_src is None:
         return 0
 
     staged = 0
@@ -206,11 +301,8 @@ def _stage_referenced_assets(cfg: dict, out_dir: Path, assets_src_dir: Optional[
         dst = out_dir / rel
         if dst.exists():
             continue
-        src_direct = candidate_src / Path(rel).name
-        if not src_direct.is_file():
-            src_rel = candidate_src / rel
-            src_direct = src_rel if src_rel.is_file() else src_direct
-        if not src_direct.is_file() or src_direct.resolve() == dst.resolve():
+        src_direct = _find_source_asset(candidate_src, rel)
+        if src_direct is None or src_direct.resolve() == dst.resolve():
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         if symlink_assets:
@@ -219,6 +311,48 @@ def _stage_referenced_assets(cfg: dict, out_dir: Path, assets_src_dir: Optional[
             shutil.copy2(src_direct, dst)
         staged += 1
     return staged
+
+
+def _ensure_mobile_variants(
+    rel_paths: List[str],
+    out_dir: Path,
+    candidate_src: Optional[Path],
+    symlink_assets: bool,
+) -> Set[str]:
+    available_mobile: Set[str] = set()
+    seen: Set[str] = set()
+    for rel in rel_paths:
+        if rel in seen:
+            continue
+        seen.add(rel)
+        mob_rel = _mobile_variant_rel(rel)
+        if not mob_rel:
+            continue
+        src_3840 = out_dir / rel
+        dst_1600 = out_dir / mob_rel
+
+        if dst_1600.is_file() and (not src_3840.is_file() or dst_1600.stat().st_mtime >= src_3840.stat().st_mtime):
+            available_mobile.add(mob_rel)
+            continue
+
+        prebuilt = _find_source_asset(candidate_src, mob_rel) if candidate_src is not None else None
+        if prebuilt is not None and prebuilt.resolve() != dst_1600.resolve():
+            if not src_3840.is_file() or prebuilt.stat().st_mtime >= src_3840.stat().st_mtime:
+                dst_1600.parent.mkdir(parents=True, exist_ok=True)
+                if dst_1600.exists() or dst_1600.is_symlink():
+                    dst_1600.unlink()
+                if symlink_assets:
+                    os.symlink(prebuilt.resolve(), dst_1600)
+                else:
+                    shutil.copy2(prebuilt, dst_1600)
+                available_mobile.add(mob_rel)
+                continue
+
+        if src_3840.is_file():
+            generate_mobile_layer_variant(src_3840, dst_1600)
+            available_mobile.add(mob_rel)
+
+    return available_mobile
 
 
 def build_parallax_site(
@@ -232,6 +366,15 @@ def build_parallax_site(
     cfg = load_parallax_config(config_path)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    _stage_referenced_assets(cfg, out_dir, assets_src_dir=assets_src_dir, symlink_assets=symlink_assets)
+    candidate_src = _resolve_candidate_assets_dir(cfg, assets_src_dir)
+    available_mobile = _ensure_mobile_variants(
+        _collect_referenced_asset_rels(cfg),
+        out_dir,
+        candidate_src=candidate_src,
+        symlink_assets=symlink_assets,
+    )
 
     header_actions = []
     for act in cfg.get("header_actions", []):
@@ -273,11 +416,11 @@ def build_parallax_site(
         "__STAGE_ARIA__": _esc(cfg.get("stage_aria", "2.5D 視差攝影故事")),
         "__HEADER_ACTIONS_HTML__": "\n".join(header_actions),
         "__CHAPTER_RAIL_HTML__": "\n".join(rail_dots),
-        "__SCENES_HTML__": _render_scenes_html(cfg),
-        "__WIPES_HTML__": _render_wipes_html(cfg),
+        "__SCENES_HTML__": _render_scenes_html(cfg, available_mobile),
+        "__WIPES_HTML__": _render_wipes_html(cfg, available_mobile),
         "__COPIES_HTML__": _render_copies_html(cfg),
         "__SCROLL_HEIGHT_VH__": str(int(cfg.get("scroll_height_vh", 1100))),
-        "__DIALOGS_HTML__": _render_dialogs_html(cfg),
+        "__DIALOGS_HTML__": _render_dialogs_html(cfg, available_mobile),
         "__PARALLAX_CONFIG_JSON__": config_json,
     }
     rendered_html = tmpl
@@ -287,7 +430,6 @@ def build_parallax_site(
     (out_dir / "index.html").write_text(rendered_html, encoding="utf-8")
     shutil.copy2(TEMPLATE_DIR / "styles.css", out_dir / "styles.css")
     shutil.copy2(TEMPLATE_DIR / "app.js", out_dir / "app.js")
-    _stage_referenced_assets(cfg, out_dir, assets_src_dir=assets_src_dir, symlink_assets=symlink_assets)
     return out_dir
 
 

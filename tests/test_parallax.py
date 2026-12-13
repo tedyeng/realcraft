@@ -77,6 +77,16 @@ class ParallaxAssetsAndSiteTests(unittest.TestCase):
             self.assertIn("evaluateWipes", app_js)
             self.assertIn("is-cinema", app_js)
             self.assertIn("body.is-cinema", styles_css)
+            self.assertIn("viewport-fit=cover", index_html)
+            self.assertIn("--scroll-height-vh: 1100", index_html)
+            self.assertIn('<picture class="layer-picture">', index_html)
+            self.assertIn('media="(max-width: 900px), (max-height: 540px)"', index_html)
+            self.assertIn('srcset="assets/layers/s1-scene-1600.webp"', index_html)
+            self.assertIn('loading="lazy"', index_html)
+            self.assertIn("overflow-x: clip;", styles_css)
+            self.assertIn("108lvh", styles_css)
+            self.assertIn("isTouchInput", app_js)
+            self.assertTrue((site_dir / "assets" / "layers" / "s1-scene-1600.webp").is_file())
 
             # Enforce design hygiene constraints (zero pure black/white, zero em/en-dashes)
             for content in (index_html, styles_css):

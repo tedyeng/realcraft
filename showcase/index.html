@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ReelCraft Showcase・4K 2.5D 立體視差旅遊攝影展</title>
   <meta name="description" content="ReelCraft 4K 2.5D 視差微網站公開展覽集，從靜態照片重構深度圖層、物理轉場與捲動敘事。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,6 +38,7 @@
       font-family: var(--font-sans);
       font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
     }
 
     .gallery-shell {
@@ -86,10 +87,18 @@
       text-decoration: none;
       font-size: 0.9rem;
       font-weight: 500;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
       transition: background-color 0.2s ease, border-color 0.2s ease;
     }
 
-    .repo-link:hover,
+    @media (hover: hover) {
+      .repo-link:hover {
+        background: var(--surface-elevated);
+        border-color: var(--accent-amber);
+      }
+    }
+
     .repo-link:focus-visible {
       background: var(--surface-elevated);
       border-color: var(--accent-amber);
@@ -116,9 +125,15 @@
         border-color 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .exhibit-card:hover {
-      transform: translateY(-3px);
-      border-color: rgba(226, 162, 102, 0.55);
+    @media (hover: hover) {
+      .exhibit-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(226, 162, 102, 0.55);
+      }
+
+      .exhibit-card:hover .exhibit-media img {
+        transform: scale(1.03);
+      }
     }
 
     .exhibit-media {
@@ -134,10 +149,6 @@
       height: 100%;
       object-fit: cover;
       transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .exhibit-card:hover .exhibit-media img {
-      transform: scale(1.03);
     }
 
     .exhibit-body {
@@ -192,10 +203,18 @@
       font-size: 0.94rem;
       font-weight: 600;
       letter-spacing: 0.04em;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
       transition: background-color 0.2s ease, border-color 0.2s ease;
     }
 
-    .cta-primary:hover,
+    @media (hover: hover) {
+      .cta-primary:hover {
+        background: var(--dawn-copper-hover);
+        border-color: #faf6ee;
+      }
+    }
+
     .cta-primary:focus-visible {
       background: var(--dawn-copper-hover);
       border-color: #faf6ee;
@@ -243,12 +262,16 @@
     <main class="gallery-grid" aria-label="互動視差作品清單">
       <article class="exhibit-card">
         <div class="exhibit-media">
-          <img
-            src="./hakuba-sanzan-parallax/assets/layers/s1-scene-3840.webp"
-            alt="十月清晨松川河谷與遠處覆雪的白馬三山"
-            width="1920"
-            height="1080"
-          />
+          <picture>
+            <source media="(max-width: 900px)" srcset="./hakuba-sanzan-parallax/assets/layers/s1-scene-1600.webp" type="image/webp" />
+            <img
+              src="./hakuba-sanzan-parallax/assets/layers/s1-scene-3840.webp"
+              alt="十月清晨松川河谷與遠處覆雪的白馬三山"
+              width="1920"
+              height="1080"
+              decoding="async"
+            />
+          </picture>
         </div>
         <div class="exhibit-body">
           <p class="exhibit-meta">2026.10.29 ・ 長野縣白馬村 ・ 5 景 4 過場</p>
@@ -262,12 +285,16 @@
 
       <article class="exhibit-card">
         <div class="exhibit-media">
-          <img
-            src="./hakuba-happo-parallax/assets/layers/s4-scene-3840.webp"
-            alt="海拔兩千零六十公尺的白馬八方池完整倒映白馬三山雪峰"
-            width="1920"
-            height="1080"
-          />
+          <picture>
+            <source media="(max-width: 900px)" srcset="./hakuba-happo-parallax/assets/layers/s4-scene-1600.webp" type="image/webp" />
+            <img
+              src="./hakuba-happo-parallax/assets/layers/s4-scene-3840.webp"
+              alt="海拔兩千零六十公尺的白馬八方池完整倒映白馬三山雪峰"
+              width="1920"
+              height="1080"
+              decoding="async"
+            />
+          </picture>
         </div>
         <div class="exhibit-body">
           <p class="exhibit-meta">2026.10.29 ・ 長野縣白馬八方池 ・ 5 景 4 過場</p>
@@ -281,7 +308,7 @@
     </main>
 
     <footer class="gallery-foot">
-      建議使用桌機瀏覽器以滑鼠滾輪或方向鍵逐幕瀏覽（或點擊右側章節圓點跳轉）。由 <code>reelcraft parallax build</code> 建置與輸出。
+      支援手機觸控滑動與桌機滾輪／方向鍵逐幕瀏覽（可點擊底部或右側章節圓點跳轉）。由 <code>reelcraft parallax build</code> 建置與輸出。
     </footer>
   </div>
 </body>
