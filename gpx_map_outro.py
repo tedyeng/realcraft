@@ -143,6 +143,9 @@ class GpxOutroConfig:
     route_card_value: str = "HEART"
     route_card_unit: str = "LOOP"
     badge_width: Optional[int] = None
+    hold_sec: float = HOLD_SEC
+    map_style: str = "esri_dark_gray"
+    max_peak_override: str = ""
     landmarks: List[GpxLandmark] = field(default_factory=list)
 
     def __post_init__(self):
@@ -193,6 +196,9 @@ class GpxOutroConfig:
             route_card_value=str(data.get("route_card_value", "HEART")),
             route_card_unit=str(data.get("route_card_unit", "LOOP")),
             badge_width=int(data["badge_width"]) if data.get("badge_width") is not None else None,
+            hold_sec=float(data.get("hold_sec", HOLD_SEC)),
+            map_style=str(data.get("map_style", "esri_dark_gray")),
+            max_peak_override=str(data.get("max_peak_override", "")),
             landmarks=landmarks,
         )
 
@@ -432,6 +438,10 @@ def fetch_tile(args) -> Tuple[int, int, Image.Image]:
     if style == "esri_dark_gray":
         # Esri World Dark Gray Base（免 API Key、無雜亂標籤、高解析度護城河與街道輪廓）
         url = f"https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{ty}/{tx}"
+    elif style == "esri_hillshade":
+        url = f"https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{ty}/{tx}"
+    elif style == "esri_topo":
+        url = f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{ty}/{tx}"
     else:
         sub = ["a", "b", "c", "d"][(tx + ty) % 4]
         url = f"https://{sub}.basemaps.cartocdn.com/{style}/{z}/{tx}/{ty}.png"
@@ -481,29 +491,43 @@ def build_4k_dark_map(
     tx0, tx1 = int(math.floor(wx0 / tile_sz)), int(math.floor(wx1 / tile_sz))
     ty0, ty1 = int(math.floor(wy0 / tile_sz)), int(math.floor(wy1 / tile_sz))
 
-    jobs = [(zoom, tx, ty, style) for tx in range(tx0, tx1 + 1) for ty in range(ty0, ty1 + 1)]
-    print(f"[地圖底圖] 下載/載入 {style} Zoom {zoom} 圖磚：共 {len(jobs)} 塊...")
+    def _fetch_cropped_rgb(tile_style: str) -> np.ndarray:
+        jobs = [(zoom, tx, ty, tile_style) for tx in range(tx0, tx1 + 1) for ty in range(ty0, ty1 + 1)]
+        print(f"[地圖底圖] 下載/載入 {tile_style} Zoom {zoom} 圖磚：共 {len(jobs)} 塊...")
+        mosaic = Image.new("RGB", ((tx1 - tx0 + 1) * tile_sz, (ty1 - ty0 + 1) * tile_sz), (24, 30, 42))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            for tx, ty, tile_im in ex.map(fetch_tile, jobs):
+                mosaic.paste(tile_im, ((tx - tx0) * tile_sz, (ty - ty0) * tile_sz))
+        crop_box = (
+            wx0 - tx0 * tile_sz,
+            wy0 - ty0 * tile_sz,
+            wx1 - tx0 * tile_sz,
+            wy1 - ty0 * tile_sz,
+        )
+        cropped = mosaic.crop(crop_box).resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
+        return np.array(cropped, dtype=np.float32)
 
-    mosaic = Image.new("RGB", ((tx1 - tx0 + 1) * tile_sz, (ty1 - ty0 + 1) * tile_sz), (24, 30, 42))
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-        for tx, ty, tile_im in ex.map(fetch_tile, jobs):
-            mosaic.paste(tile_im, ((tx - tx0) * tile_sz, (ty - ty0) * tile_sz))
-
-    crop_box = (
-        wx0 - tx0 * tile_sz,
-        wy0 - ty0 * tile_sz,
-        wx1 - tx0 * tile_sz,
-        wy1 - ty0 * tile_sz,
-    )
-    cropped = mosaic.crop(crop_box).resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    rgb = np.array(cropped, dtype=np.float32)
-
-    lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
-    mapped = np.clip((lum - 30.0) * 1.15 + 14.0, 6.0, 145.0)
-    out_rgb = np.empty_like(rgb)
-    out_rgb[:, :, 0] = np.clip(mapped * 0.66, 0, 255)
-    out_rgb[:, :, 1] = np.clip(mapped * 0.84 + 3.0, 0, 255)
-    out_rgb[:, :, 2] = np.clip(mapped * 1.18 + 10.0, 0, 255)
+    if style == "alpine_dark_topo":
+        hs_rgb = _fetch_cropped_rgb("esri_hillshade")
+        tp_rgb = _fetch_cropped_rgb("esri_topo")
+        hs_lum = 0.299 * hs_rgb[:, :, 0] + 0.587 * hs_rgb[:, :, 1] + 0.114 * hs_rgb[:, :, 2]
+        tp_lum = 0.299 * tp_rgb[:, :, 0] + 0.587 * tp_rgb[:, :, 1] + 0.114 * tp_rgb[:, :, 2]
+        hs_norm = np.clip((hs_lum - 115.0) / 115.0, 0.0, 1.0)
+        topo_ink = np.clip((228.0 - tp_lum) / 60.0, 0.0, 1.0)
+        water_mask = np.clip((tp_rgb[:, :, 2] - tp_rgb[:, :, 0] - 8.0) / 28.0, 0.0, 1.0)
+        mapped = 13.0 + 36.0 * hs_norm + 24.0 * topo_ink
+        out_rgb = np.empty_like(hs_rgb)
+        out_rgb[:, :, 0] = np.clip(mapped * 0.60, 0, 255)
+        out_rgb[:, :, 1] = np.clip(mapped * 0.84 + 3.0 + 14.0 * water_mask, 0, 255)
+        out_rgb[:, :, 2] = np.clip(mapped * 1.20 + 10.0 + 28.0 * water_mask, 0, 255)
+    else:
+        rgb = _fetch_cropped_rgb(style)
+        lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+        mapped = np.clip((lum - 30.0) * 1.15 + 14.0, 6.0, 145.0)
+        out_rgb = np.empty_like(rgb)
+        out_rgb[:, :, 0] = np.clip(mapped * 0.66, 0, 255)
+        out_rgb[:, :, 1] = np.clip(mapped * 0.84 + 3.0, 0, 255)
+        out_rgb[:, :, 2] = np.clip(mapped * 1.18 + 10.0, 0, 255)
 
     yy, xx = np.mgrid[0:HEIGHT, 0:WIDTH].astype(np.float32)
     nx = (xx - dst_cx) / (WIDTH * 0.62)
@@ -610,11 +634,12 @@ def build_static_overlays(
             if cfg.finish_name:
                 draw_tracked_text(d, cfg.finish_name, f_pin_zh, 4, fx - 90, fy + 4, (248, 250, 255, 248), align="right")
 
-    f_lm = ImageFont.truetype(FONT_SANS_CJK, 26, index=0)
+    f_lm = ImageFont.truetype(FONT_SANS_CJK, 30, index=0)
     for lm in cfg.landmarks:
         lx, ly = project_fn(lm.lat, lm.lon)
-        d.ellipse([lx - 5, ly - 5, lx + 5, ly + 5], fill=(215, 224, 240, 165))
-        draw_tracked_text(d, lm.label, f_lm, 4, lx + lm.ox, ly + lm.oy, (218, 228, 242, 185), align=lm.align)
+        d.ellipse([lx - 5, ly - 5, lx + 5, ly + 5], fill=(224, 234, 248, 210))
+        draw_tracked_text(d, lm.label, f_lm, 4, lx + lm.ox + 2, ly + lm.oy + 2, (6, 12, 20, 215), align=lm.align)
+        draw_tracked_text(d, lm.label, f_lm, 4, lx + lm.ox, ly + lm.oy, (234, 242, 252, 235), align=lm.align)
 
     # 左側紀錄片標題區（x=210 起算）
     lx0 = 210
@@ -652,10 +677,11 @@ def build_static_overlays(
 
     if cfg.metrics_mode == "hike":
         dur_str = f"{elapsed_h}:{elapsed_m:02d}:{elapsed_s:02d}" if elapsed_h > 0 else f"{elapsed_m:02d}:{elapsed_s:02d}"
+        peak_str = cfg.max_peak_override.strip() if cfg.max_peak_override.strip() else f"{int(round(summary.max_ele_m)):,}"
         metrics = [
             ("DURATION", dur_str, "", lx0, 1075),
             ("ELEV GAIN", f"+{int(round(summary.elev_gain_m))}", "M", lx0 + 480, 1075),
-            ("MAX PEAK", f"{int(round(summary.max_ele_m))}", "M", lx0, 1340),
+            ("MAX PEAK", peak_str, "M", lx0, 1340),
             ("ROUTE", cfg.route_card_value, cfg.route_card_unit, lx0 + 480, 1340),
         ]
     elif cfg.metrics_mode == "walk":
@@ -778,7 +804,7 @@ def render_map_outro_video(
         f"耗時 {elapsed_m:02d}:{elapsed_s:02d}"
     )
 
-    base_bgr, pts_xy, project_fn = build_4k_dark_map(summary.points_resampled, zoom=cfg.zoom, style="esri_dark_gray")
+    base_bgr, pts_xy, project_fn = build_4k_dark_map(summary.points_resampled, zoom=cfg.zoom, style=cfg.map_style)
 
     is_loop = bool(
         haversine_m(
@@ -834,13 +860,17 @@ def render_map_outro_video(
     col_core = np.array(cfg.glow_core_bgr, dtype=np.float32)
     col_white = np.array([255.0, 255.0, 255.0], dtype=np.float32)
 
+    hold_sec = max(FADE_OUT_SEC + 0.5, float(cfg.hold_sec))
+    total_sec = DRAW_SEC + hold_sec
+    total_frames = int(round(total_sec * FPS))
+
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         FFMPEG_BIN, "-y", "-v", "error",
         "-f", "rawvideo", "-vcodec", "rawvideo",
         "-pix_fmt", "bgr24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS),
         "-i", "-",
-        "-f", "lavfi", "-t", f"{TOTAL_SEC:.3f}",
+        "-f", "lavfi", "-t", f"{total_sec:.3f}",
         "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
         "-map", "0:v:0", "-map", "1:a:0",
         "-c:v", "hevc_videotoolbox", "-b:v", "45M", "-tag:v", "hvc1",
@@ -851,7 +881,7 @@ def render_map_outro_video(
         str(out_mp4),
     ]
 
-    print(f"[4K 算圖] 啟動 60fps 管線渲染（{TOTAL_FRAMES} 幀 = {TOTAL_SEC:.1f}s）-> {out_mp4}")
+    print(f"[4K 算圖] 啟動 60fps 管線渲染（{total_frames} 幀 = {total_sec:.1f}s）-> {out_mp4}")
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
     stats_ys, stats_xs = np.where(stats_rgba[:, :, 3] > 0)
@@ -896,7 +926,7 @@ def render_map_outro_video(
     rw, rh = rx1 - rx0, ry1 - ry0
 
     try:
-        for f_idx in range(TOTAL_FRAMES):
+        for f_idx in range(total_frames):
             t = f_idx / float(FPS)
             frame = base_bgr.copy()
 
@@ -989,8 +1019,8 @@ def render_map_outro_video(
                 outro_a = outro_a * outro_a * (3.0 - 2.0 * outro_a)
                 frame[oy0:oy1, ox0:ox1] = alpha_blend_rgba(frame[oy0:oy1, ox0:ox1], outro_roi, outro_a)
 
-            if t >= TOTAL_SEC - FADE_OUT_SEC:
-                fade_ratio = max(0.0, (TOTAL_SEC - t) / FADE_OUT_SEC)
+            if t >= total_sec - FADE_OUT_SEC:
+                fade_ratio = max(0.0, (total_sec - t) / FADE_OUT_SEC)
                 fade_ratio = fade_ratio * fade_ratio * (3.0 - 2.0 * fade_ratio)
                 frame = np.clip(frame.astype(np.float32) * fade_ratio, 0, 255).astype(np.uint8)
 
@@ -1000,8 +1030,8 @@ def render_map_outro_video(
                 cv2.imwrite(str(pv_path), small, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
 
             proc.stdin.write(frame.tobytes())
-            if (f_idx + 1) % 90 == 0 or f_idx == TOTAL_FRAMES - 1:
-                print(f"  進度：{f_idx + 1:3d}/{TOTAL_FRAMES} 幀 ({(f_idx + 1) / TOTAL_FRAMES * 100:5.1f}%)", flush=True)
+            if (f_idx + 1) % 90 == 0 or f_idx == total_frames - 1:
+                print(f"  進度：{f_idx + 1:3d}/{total_frames} 幀 ({(f_idx + 1) / total_frames * 100:5.1f}%)", flush=True)
     finally:
         proc.stdin.close()
         ret = proc.wait()

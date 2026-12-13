@@ -1,0 +1,66 @@
+{
+  "preset_id": "hakuba_happo_2026",
+  "eyebrow": "NORTHERN ALPS HIKE",
+  "title": "八方池 · 健行軌跡",
+  "subtitle": "HAPPO-IKE NATURE TRAIL  ·  HAKUBA, NAGANO",
+  "start_badge": "START / FINISH",
+  "start_name": "八方池山莊",
+  "start_align": "left",
+  "finish_badge": "",
+  "finish_name": "",
+  "finish_align": "left",
+  "accent_rgb": [120, 198, 255],
+  "accent_soft_rgb": [205, 234, 255],
+  "glow_outer_bgr": [255.0, 185.0, 80.0],
+  "glow_inner_bgr": [255.0, 215.0, 130.0],
+  "glow_core_bgr": [255.0, 246.0, 210.0],
+  "preview_line_bgr": [242.0, 238.0, 228.0],
+  "badge_text": "HAPPO-IKE TRAIL COMPLETED",
+  "outro_text": "HAPPO-IKE, HAKUBA  ·  OCT 29, 2026",
+  "zoom": 16,
+  "tz_offset_hours": 9,
+  "tz_label": "JST",
+  "default_date_label": "2026.10.29  ·  HAKUBA, NAGANO",
+  "bar_h": 276,
+  "metrics_mode": "hike",
+  "map_style": "alpine_dark_topo",
+  "max_peak_override": "2,060",
+  "route_card_value": "4",
+  "route_card_unit": "CAIRNS",
+  "badge_width": 640,
+  "hold_sec": 8.0,
+  "landmarks": [
+    {
+      "lat": 36.69555,
+      "lon": 137.79391,
+      "label": "石神井ケルン 1,974m",
+      "ox": 18,
+      "oy": 54,
+      "align": "left"
+    },
+    {
+      "lat": 36.69607,
+      "lon": 137.78972,
+      "label": "第 2 ケルン 2,005m",
+      "ox": -12,
+      "oy": -88,
+      "align": "center"
+    },
+    {
+      "lat": 36.69404,
+      "lon": 137.78581,
+      "label": "八方ケルン 2,035m",
+      "ox": 24,
+      "oy": 52,
+      "align": "left"
+    },
+    {
+      "lat": 36.69354,
+      "lon": 137.78410,
+      "label": "白馬八方池 2,060m",
+      "ox": -38,
+      "oy": -20,
+      "align": "right"
+    }
+  ]
+}

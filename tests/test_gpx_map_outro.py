@@ -103,9 +103,19 @@ class TestGpxMapOutro(unittest.TestCase):
 
         self.assertEqual(cfg.preset_id, "mount_takao")
         self.assertEqual(cfg.zoom, 14)
+        self.assertEqual(cfg.hold_sec, gpx_mod.HOLD_SEC)
         self.assertEqual(len(cfg.landmarks), 1)
         self.assertIsInstance(cfg.landmarks[0], GpxLandmark)
         self.assertEqual(cfg.landmarks[0].label, "高尾山頂 599m")
+
+        hakuba_json = Path(__file__).resolve().parent.parent / "projects" / "hakuba_happo_2026_gpx.json"
+        hakuba_cfg = GpxOutroConfig.from_json(hakuba_json)
+        self.assertEqual(hakuba_cfg.preset_id, "hakuba_happo_2026")
+        self.assertEqual(hakuba_cfg.hold_sec, 8.0)
+        self.assertEqual(hakuba_cfg.bar_h, 276)
+        self.assertEqual(hakuba_cfg.metrics_mode, "hike")
+        self.assertEqual(hakuba_cfg.tz_offset_hours, 9)
+        self.assertEqual(len(hakuba_cfg.landmarks), 4)
 
         bad_dict = dict(custom_dict, metrics_mode="swim")
         with self.assertRaises(ValueError):
