@@ -132,6 +132,99 @@ class TestMusicCatalogAndPreflight(unittest.TestCase):
         self.assertIn("uniform_cadence", types)
         self.assertIn("cross_topic_dissolve", types)
 
+    def test_preflight_warns_on_same_file_and_similar_framing_jump_cuts(self):
+        import subprocess
+        import cv2
+        import numpy as np
+
+        # 1. Static same-file jump cut check (gap=0 allowed; gap>=0.25s warned)
+        proj_static = ThemeProject(
+            theme_id="unit_jump_static",
+            source_dir=Path("/nonexistent_source"),
+            music_dir=None,
+            title_main="跳剪測試",
+            title_sub="TEST",
+            outro_text="2026",
+            format_mode="landscape",
+            editions={
+                "short": EditionSpec(
+                    name="測試",
+                    output_stem="jump_static",
+                    clips=[
+                        clip("A.MOV", 0.0, 3.0),
+                        clip("A.MOV", 3.0, 3.0),  # gap=0.0 -> continuous split, no warning
+                        clip("A.MOV", 9.0, 3.0),  # gap=3.0 -> must warn same_file_jump_cut
+                    ],
+                )
+            },
+        )
+        rep_static = mc.preflight_check_edition(proj_static, "short")
+        sf_hits = [f for f in rep_static["findings"] if f["type"] == "same_file_jump_cut"]
+        self.assertEqual(len(sf_hits), 1)
+        self.assertEqual(sf_hits[0]["clip_index"], 3)
+
+        # 2. Synthetic video framing-similarity check (different filenames, same framing vs different framing)
+        def write_solid_pattern_mp4(path: Path, frame_bgr: np.ndarray, frames: int = 12):
+            h, w = frame_bgr.shape[:2]
+            cmd = [
+                "ffmpeg", "-y", "-v", "error",
+                "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", "12", "-i", "pipe:0",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path),
+            ]
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+            assert proc.stdin is not None
+            for _ in range(frames):
+                proc.stdin.write(frame_bgr.tobytes())
+            proc.stdin.close()
+            self.assertEqual(proc.wait(), 0)
+
+        with tempfile.TemporaryDirectory() as td:
+            src_dir = Path(td)
+            rng = np.random.default_rng(7)
+            base = np.full((90, 160, 3), 50, dtype=np.uint8)
+            for _ in range(25):
+                x, y = int(rng.integers(5, 145)), int(rng.integers(5, 75))
+                cv2.rectangle(base, (x, y), (x + 12, y + 12), (200, 210, 220), -1)
+
+            cam2 = base.copy()
+            # Small foreground change -> still nearly identical framing (SSIM >> 0.72)
+            cv2.circle(cam2, (80, 45), 6, (20, 20, 240), -1)
+
+            # Completely different high-contrast vertical stripes
+            cam3 = np.zeros((90, 160, 3), dtype=np.uint8)
+            for x in range(0, 160, 16):
+                cam3[:, x : x + 8] = (240, 240, 240)
+
+            write_solid_pattern_mp4(src_dir / "cam1.mp4", base)
+            write_solid_pattern_mp4(src_dir / "cam2.mp4", cam2)
+            write_solid_pattern_mp4(src_dir / "cam3.mp4", cam3)
+
+            proj_vis = ThemeProject(
+                theme_id="unit_jump_vis",
+                source_dir=src_dir,
+                music_dir=None,
+                title_main="構圖測試",
+                title_sub="TEST",
+                outro_text="2026",
+                format_mode="landscape",
+                editions={
+                    "short": EditionSpec(
+                        name="測試",
+                        output_stem="jump_vis",
+                        clips=[
+                            clip("cam1.mp4", 0.0, 1.0),
+                            clip("cam2.mp4", 0.0, 1.0),                      # -> MUST warn similar_framing_jump_cut
+                            clip("cam3.mp4", 0.0, 1.0),                      # -> different framing, no warning
+                            clip("cam1.mp4", 0.0, 1.0),                      # -> different from cam3, no warning
+                            clip("cam2.mp4", 0.0, 1.0, trans="fadeblack"),   # -> fadeblack suppresses warning
+                        ],
+                    )
+                },
+            )
+            rep_vis = mc.preflight_check_edition(proj_vis, "short")
+            sim_hits = [f for f in rep_vis["findings"] if f["type"] == "similar_framing_jump_cut"]
+            self.assertEqual([h["clip_index"] for h in sim_hits], [2])
+
 
 class TestCuratorCrossTopicHardCut(unittest.TestCase):
     def test_default_slot_transition_is_hard_cut_and_scenic_to_action_hard_cuts(self):

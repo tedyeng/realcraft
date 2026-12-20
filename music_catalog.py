@@ -286,28 +286,65 @@ def sample_gray_frame(video_path: Path, timestamp: float, scale_w: int = 360) ->
     return cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
 
 
-def check_clip_focus_edges(video_path: Path, start: float, dur: float) -> Optional[str]:
-    """檢測分鏡開頭 0.15s 與結尾前 0.15s 是否相較中段出現明顯對焦拉風箱模糊。"""
-    if dur < 1.6 or not video_path.exists():
-        return None
-    f_head = sample_gray_frame(video_path, start + 0.12)
+def compute_frame_similarity(img_a: np.ndarray, img_b: np.ndarray) -> float:
+    """以輕量縮圖 SSIM 計算兩張灰階影格的構圖相似度（0.0–1.0），供偵測同機位換檔跳剪。"""
+    if img_a is None or img_b is None or img_a.size == 0 or img_b.size == 0:
+        return 0.0
+    h, w = img_a.shape[:2]
+    size = (72, 128) if h > w else (128, 72)
+    a = cv2.resize(img_a, size, interpolation=cv2.INTER_AREA).astype(np.float64)
+    b = cv2.resize(img_b, size, interpolation=cv2.INTER_AREA).astype(np.float64)
+
+    c1 = (0.01 * 255.0) ** 2
+    c2 = (0.03 * 255.0) ** 2
+    mu_a = cv2.GaussianBlur(a, (7, 7), 1.5)
+    mu_b = cv2.GaussianBlur(b, (7, 7), 1.5)
+    mu_a2 = mu_a * mu_a
+    mu_b2 = mu_b * mu_b
+    mu_ab = mu_a * mu_b
+    sig_a2 = cv2.GaussianBlur(a * a, (7, 7), 1.5) - mu_a2
+    sig_b2 = cv2.GaussianBlur(b * b, (7, 7), 1.5) - mu_b2
+    sig_ab = cv2.GaussianBlur(a * b, (7, 7), 1.5) - mu_ab
+
+    num = (2.0 * mu_ab + c1) * (2.0 * sig_ab + c2)
+    den = (mu_a2 + mu_b2 + c1) * (sig_a2 + sig_b2 + c2)
+    ssim_map = num / np.maximum(den, 1e-12)
+    return float(max(0.0, min(1.0, float(np.mean(ssim_map)))))
+
+
+def _inspect_clip_edges(
+    video_path: Path, start: float, dur: float
+) -> Tuple[Optional[str], Optional[np.ndarray], Optional[np.ndarray]]:
+    """單次抽樣分鏡首/中/尾灰階影格，回傳 (焦點異常訊息, 首幀灰階, 尾幀灰階)。"""
+    if not video_path.exists() or dur <= 0.0:
+        return None, None, None
+    f_head = sample_gray_frame(video_path, start + min(0.12, dur * 0.20))
+    f_tail = sample_gray_frame(video_path, start + max(0.0, dur - min(0.18, dur * 0.20)))
+    if dur < 1.6 or f_head is None or f_tail is None:
+        return None, f_head, f_tail
+
     f_mid = sample_gray_frame(video_path, start + dur * 0.50)
-    f_tail = sample_gray_frame(video_path, start + max(0.2, dur - 0.18))
-    if f_head is None or f_mid is None or f_tail is None:
-        return None
+    if f_mid is None:
+        return None, f_head, f_tail
 
     s_head = top_quartile_sharpness(f_head)
     s_mid = top_quartile_sharpness(f_mid)
     s_tail = top_quartile_sharpness(f_tail)
     if s_mid < 25.0:
-        return None
+        return None, f_head, f_tail
 
     notes = []
     if s_head < 650.0 and s_head < s_mid * 0.48:
         notes.append(f"開頭疑似拉焦模糊 (head={s_head:.0f} vs mid={s_mid:.0f})，建議將 start 往後微調 0.5~0.8s")
     if s_tail < 650.0 and s_tail < s_mid * 0.45:
         notes.append(f"尾端疑似失焦晃動 (tail={s_tail:.0f} vs mid={s_mid:.0f})，建議縮短 dur 0.3~0.6s")
-    return "；".join(notes) if notes else None
+    return ("；".join(notes) if notes else None), f_head, f_tail
+
+
+def check_clip_focus_edges(video_path: Path, start: float, dur: float) -> Optional[str]:
+    """檢測分鏡開頭 0.15s 與結尾前 0.15s 是否相較中段出現明顯對焦拉風箱模糊。"""
+    focus_msg, _, _ = _inspect_clip_edges(video_path, start, dur)
+    return focus_msg
 
 
 def check_clip_voice_and_cut(video_path: Path, start: float, dur: float, ambient_gain: float) -> List[str]:
@@ -355,7 +392,7 @@ def check_clip_voice_and_cut(video_path: Path, start: float, dur: float, ambient
 
 
 def preflight_check_edition(project, ed_key: str) -> dict:
-    """在正式算圖前，對指定版本進行快速靜態＋抽樣預檢（失焦、人聲電平與斷句、跨場疊影、節奏均質化、配樂衝突）。"""
+    """在正式算圖前，對指定版本進行快速靜態＋抽樣預檢（失焦、同檔跳剪、同機位構圖跳剪、人聲電平與斷句、跨場疊影、節奏均質化、配樂衝突）。"""
     ed = project.editions[ed_key]
     clips = ed.clips
     findings: List[dict] = []
@@ -370,9 +407,11 @@ def preflight_check_edition(project, ed_key: str) -> dict:
             "message": f"全片 {len(durs)} 鏡長度過於平均 (std={np.std(durs):.2f}s)，建議將過場縮至 2.5~3.2s、高光與收尾拉長至 4.8~6.8s 增加呼吸感",
         })
 
-    # 2. 逐鏡檢查跨場疊影、拉焦模糊與人聲斷句
+    # 2. 逐鏡檢查跨場疊影、拉焦模糊、同檔／同機位跳剪與人聲斷句
     est_total = 0.0
     xfade_default = float(project.scene_xfade_sec or (0.30 if project.is_vertical else 0.50))
+    prev_tail_gray: Optional[np.ndarray] = None
+    prev_is_still = True
     for idx, c in enumerate(clips, start=1):
         dur = float(c["dur"])
         trans = c.get("trans", "none")
@@ -382,7 +421,8 @@ def preflight_check_edition(project, ed_key: str) -> dict:
         est_total += dur
 
         amb = c.get("ambient")
-        prev_amb = clips[idx - 2].get("ambient") if idx > 1 else None
+        prev_c = clips[idx - 2] if idx > 1 else None
+        prev_amb = prev_c.get("ambient") if prev_c is not None else None
         is_voice = amb is not None and float(amb) >= 0.45
         was_voice = prev_amb is not None and float(prev_amb) >= 0.45
 
@@ -394,8 +434,29 @@ def preflight_check_edition(project, ed_key: str) -> dict:
                 "message": f"鏡頭 #{idx:02d} ({c['file']}) 於人聲特寫與空景切換處使用 fade，易產生「半透明人臉疊在風景上」殘影，建議改用 trans='none' 硬切",
             })
 
-        src_path = project.source_dir / c["file"]
-        focus_msg = check_clip_focus_edges(src_path, float(c["start"]), dur)
+        raw_file = Path(c["file"])
+        src_path = raw_file if raw_file.is_absolute() else (project.source_dir / c["file"])
+        is_still = src_path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
+
+        # 2a. 同檔非連續跳剪檢測（gap < 0.25s 視為無縫拆段調整音軌，不告警）
+        if idx > 1 and prev_c is not None and not is_still and not prev_is_still and str(c["file"]) == str(prev_c["file"]):
+            gap = abs(float(c["start"]) - (float(prev_c["start"]) + float(prev_c["dur"])))
+            if gap >= 0.25:
+                findings.append({
+                    "clip_index": idx,
+                    "severity": "warn",
+                    "type": "same_file_jump_cut",
+                    "message": (
+                        f"鏡頭 #{idx - 1:02d} -> #{idx:02d} ({c['file']}) 同一支素材跳切 {gap:.2f}s，"
+                        "易產生瞬移跳剪感；建議改留單一連續鏡頭，或於中間插入不同景別／照片遮蓋"
+                    ),
+                })
+
+        if is_still:
+            focus_msg, curr_head_gray, curr_tail_gray = None, None, None
+        else:
+            focus_msg, curr_head_gray, curr_tail_gray = _inspect_clip_edges(src_path, float(c["start"]), dur)
+
         if focus_msg:
             findings.append({
                 "clip_index": idx,
@@ -404,7 +465,30 @@ def preflight_check_edition(project, ed_key: str) -> dict:
                 "message": f"鏡頭 #{idx:02d} ({c['file']} {c['start']:.1f}-{c['start']+dur:.1f}s)：{focus_msg}",
             })
 
-        if is_voice:
+        # 2b. 不同檔名但同機位構圖跳剪檢測（尾幀 vs 首幀 SSIM >= 0.72）
+        if (
+            idx > 1
+            and prev_c is not None
+            and not is_still
+            and not prev_is_still
+            and str(c["file"]) != str(prev_c["file"])
+            and trans != "fadeblack"
+            and prev_tail_gray is not None
+            and curr_head_gray is not None
+        ):
+            sim = compute_frame_similarity(prev_tail_gray, curr_head_gray)
+            if sim >= 0.72:
+                findings.append({
+                    "clip_index": idx,
+                    "severity": "warn",
+                    "type": "similar_framing_jump_cut",
+                    "message": (
+                        f"鏡頭 #{idx - 1:02d} ({prev_c['file']}) -> #{idx:02d} ({c['file']}) 構圖相似度達 {sim:.2f} (>= 0.72)，"
+                        "疑似同機位連拍跳剪；建議擇一保留或切換景別／插入過場照片"
+                    ),
+                })
+
+        if is_voice and not is_still:
             for v_msg in check_clip_voice_and_cut(src_path, float(c["start"]), dur, float(amb)):
                 findings.append({
                     "clip_index": idx,
@@ -412,6 +496,9 @@ def preflight_check_edition(project, ed_key: str) -> dict:
                     "type": "voice_check",
                     "message": f"鏡頭 #{idx:02d} ({c['file']})：{v_msg}",
                 })
+
+        prev_tail_gray = curr_tail_gray
+        prev_is_still = is_still
 
     # 3. 配樂風格與尾音對齊檢查
     bgm_info = None
