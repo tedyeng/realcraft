@@ -41,5 +41,6 @@ dist/
 showcase/*/assets/layers/*.webp
 !showcase/hakuba-sanzan-parallax/assets/layers/*.webp
 !showcase/hakuba-happo-parallax/assets/layers/*.webp
+!showcase/tohoku-tokyo-sakura-parallax/assets/layers/*.webp
 showcase/*/assets/layers/*.png
 tools/node_modules/

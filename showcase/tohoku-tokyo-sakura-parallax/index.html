@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>東北追櫻紀</title>
+  <meta name="description" content="二〇二四年四月，從宮城松島灣朱紅福浦橋出發，沿埼玉大宮公園、福島花見山油菜花與雪嶺、川越新河岸川櫻花舟，最後回到仙台西公園與錦町公園，以立體視差展開六日追櫻旅程。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>:root { --stage-bg: #121722; --surface-slate: #1b2232; --surface-card: #20283a; --accent-amber: #f2a7bb; --dawn-copper: #4a3040; --dawn-copper-hover: #623d53; }</style>
+</head>
+<body>
+  <div id="stage-loader" class="stage-loader" aria-live="polite">
+    <div class="stage-loader__inner">
+      <p class="stage-loader__title">東北追櫻紀</p>
+      <p class="stage-loader__note">正在載入 4K 層次影像</p>
+    </div>
+  </div>
+
+  <header id="corner-header" class="corner-header" inert>
+    <button type="button" id="brand-home" class="corner-wordmark" aria-label="回到松島起點">東北追櫻紀</button>
+    <div class="corner-actions">
+      <button type="button" class="action-btn action-btn--nav-primary" data-dialog="dialog-exif">拍攝紀實</button>
+      <button type="button" class="action-btn action-btn--nav-secondary" data-dialog="dialog-notes">追櫻筆記</button>
+    </div>
+  </header>
+
+  <nav id="chapter-rail" class="chapter-rail" aria-label="章節進度" inert>
+    <button type="button" class="chapter-dot" data-target-p="0.080" aria-label="前往松島福浦橋" title="松島福浦橋"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.270" aria-label="前往大宮公園" title="大宮公園"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.520" aria-label="前往花見山公園" title="花見山公園"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.730" aria-label="前往新河岸川舟遊" title="新河岸川舟遊"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.960" aria-label="前往仙台櫻花尾聲" title="仙台櫻花尾聲"></button>
+  </nav>
+
+  <main class="stage-viewport" aria-label="東北關東追櫻紀視差攝影故事">
+    <div id="stage-frame" class="stage-frame">
+      <section id="scene-1" class="scene is-active" aria-label="宮城松島海岸與朱紅福浦橋">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-scene-1600.webp" type="image/webp" />
+          <img id="s1-scene" class="layer layer--scene" src="assets/layers/s1-scene-3840.webp" alt="松島灣平靜水面上的朱紅福浦橋與翠綠松島" width="3840" height="2160" fetchpriority="high" decoding="sync" />
+        </picture>
+        <div id="cover-title-wrap" class="cover-title-wrap" aria-hidden="false">
+          <h1 id="cover-title" class="cover-title">東北追櫻紀</h1>
+        </div>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-mid-1600.webp" type="image/webp" />
+          <img id="s1-mid" class="layer layer--mid" src="assets/layers/s1-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" fetchpriority="high" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-near-1600.webp" type="image/webp" />
+          <img id="s1-near" class="layer layer--near" src="assets/layers/s1-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" fetchpriority="high" decoding="sync" />
+        </picture>
+      </section>
+      <section id="scene-2" class="scene" aria-label="埼玉大宮公園滿開櫻並木大道">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-scene-1600.webp" type="image/webp" />
+          <img id="s2-scene" class="layer layer--scene" src="assets/layers/s2-scene-3840.webp" alt="埼玉大宮公園綿延的滿開染井吉野櫻並木大道" width="3840" height="2160" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-mid-1600.webp" type="image/webp" />
+          <img id="s2-mid" class="layer layer--mid" src="assets/layers/s2-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-near-1600.webp" type="image/webp" />
+          <img id="s2-near" class="layer layer--near" src="assets/layers/s2-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="sync" />
+        </picture>
+      </section>
+      <section id="scene-3" class="scene" aria-label="福島花見山公園油菜花海與雪嶺">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-scene-1600.webp" type="image/webp" />
+          <img id="s3-scene" class="layer layer--scene" src="assets/layers/s3-scene-3840.webp" alt="福島花見山金黃油菜花田與粉紅花海遠眺覆雪吾妻連峰" width="3840" height="2160" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-mid-1600.webp" type="image/webp" />
+          <img id="s3-mid" class="layer layer--mid" src="assets/layers/s3-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-near-1600.webp" type="image/webp" />
+          <img id="s3-near" class="layer layer--near" src="assets/layers/s3-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="sync" />
+        </picture>
+      </section>
+      <section id="scene-4" class="scene" aria-label="川越新河岸川滿開櫻花舟遊">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-scene-1600.webp" type="image/webp" />
+          <img id="s4-scene" class="layer layer--scene" src="assets/layers/s4-scene-3840.webp" alt="川越新河岸川綠草兩岸與彩燈櫻花隧道下的和舟搖櫓" width="3840" height="2160" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-mid-1600.webp" type="image/webp" />
+          <img id="s4-mid" class="layer layer--mid" src="assets/layers/s4-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-near-1600.webp" type="image/webp" />
+          <img id="s4-near" class="layer layer--near" src="assets/layers/s4-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="sync" />
+        </picture>
+      </section>
+      <section id="scene-5" class="scene" aria-label="仙台西公園與錦町公園滿開櫻花">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-scene-1600.webp" type="image/webp" />
+          <img id="s5-scene" class="layer layer--scene" src="assets/layers/s5-scene-3840.webp" alt="仙台西公園滿開垂櫻與和服旅人漫步林蔭草坡" width="3840" height="2160" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-mid-1600.webp" type="image/webp" />
+          <img id="s5-mid" class="layer layer--mid" src="assets/layers/s5-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="sync" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-near-1600.webp" type="image/webp" />
+          <img id="s5-near" class="layer layer--near" src="assets/layers/s5-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="sync" />
+        </picture>
+      </section>
+    </div>
+
+    <canvas id="stage-canvas" class="stage-canvas" aria-hidden="true"></canvas>
+
+    <div class="copy-stage">
+      <div id="wash-dark" class="stage-wash stage-wash--dark" aria-hidden="true"></div>
+      <div id="wash-sky" class="stage-wash stage-wash--sky" aria-hidden="true"></div>
+
+      <article id="copy-1" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>海風裡，展開六日追櫻旅程</h2>
+        <p>從宮城松島灣踏上朱紅色福浦橋，晨霧與黑松島嶼在水面緩緩鋪開，為這趟跨越東北與關東的春光旅程拉開序幕。</p>
+      </article>
+      <article id="copy-2" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>走進百選名所的白色花廊</h2>
+        <p>抵達埼玉大宮公園，老櫻枝椏交織成無邊花穹，屋台香氣與微風裡飄落的花瓣，迎面就是關東最熱鬧的春日氣息。</p>
+      </article>
+      <article id="copy-3" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>油菜花與雪峰同框的春色</h2>
+        <p>登上福島花見山山徑，金黃油菜花與層疊粉櫻沿坡鋪展，抬頭便是晴空下仍披著白雪的吾妻連峰。</p>
+      </article>
+      <article id="copy-4" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>搖櫓穿過新河岸川櫻花隧道</h2>
+        <p>船夫撐起長篙划進翠綠兩岸之間，滿開白櫻與繽紛燈籠倒映水面，把春日下午化成流動的浮世繪。</p>
+      </article>
+      <article id="copy-5" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>回到仙台，收下整片櫻吹雪</h2>
+        <p>旅程終點回到杜之都仙台，西公園的枝垂櫻與錦町公園草坡上的笑聲，讓這場春天停留在最溫柔的時刻。</p>
+        <div class="finale-actions">
+          <button type="button" class="action-btn action-btn--dawn" data-dialog="dialog-exif">探索五景索引</button>
+          <button type="button" id="back-to-start" class="action-btn action-btn--ghost-light">回到松島起點</button>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <div id="scroll-spacer" class="scroll-spacer" aria-hidden="true" style="--scroll-height-vh: 1100;"></div>
+
+  <dialog id="dialog-exif" class="story-dialog" aria-labelledby="dialog-exif-title">
+    <div class="story-dialog__card">
+      <div class="story-dialog__head">
+        <h2 id="dialog-exif-title">二〇二四年四月・東北關東追櫻拍攝紀實</h2>
+        <button type="button" class="dialog-close" data-close-dialog aria-label="關閉視窗">關閉</button>
+      </div>
+      <p class="story-dialog__lead">四月三日至四月八日，橫跨宮城、埼玉、福島與東京六日賞櫻紀錄，點選任一場景可直接跳轉畫面。</p>
+      <div class="exif-index">
+        <button type="button" class="exif-item" data-jump-p="0.080">
+          <img class="exif-thumb" src="assets/layers/s1-scene-1600.webp" alt="松島海岸朱紅福浦橋縮圖" width="160" height="90" loading="lazy" decoding="sync" />
+          <span class="exif-meta">
+            <span class="exif-time">04/03 ・ 宮城松島 ・ 福浦橋</span>
+            <span class="exif-desc">松島灣平靜海面與朱紅色福浦橋</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+        <button type="button" class="exif-item" data-jump-p="0.270">
+          <img class="exif-thumb" src="assets/layers/s2-scene-1600.webp" alt="埼玉大宮公園櫻並木縮圖" width="160" height="90" loading="lazy" decoding="sync" />
+          <span class="exif-meta">
+            <span class="exif-time">04/04 ・ 埼玉 ・ 大宮公園</span>
+            <span class="exif-desc">滿開染井吉野櫻並木大道與春祭熱鬧氛圍</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+        <button type="button" class="exif-item" data-jump-p="0.520">
+          <img class="exif-thumb" src="assets/layers/s3-scene-1600.webp" alt="福島花見山公園油菜花與雪嶺縮圖" width="160" height="90" loading="lazy" decoding="sync" />
+          <span class="exif-meta">
+            <span class="exif-time">04/05 ・ 福島 ・ 花見山公園</span>
+            <span class="exif-desc">金黃油菜花、層疊粉櫻與遠方覆雪吾妻連峰</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+        <button type="button" class="exif-item" data-jump-p="0.730">
+          <img class="exif-thumb" src="assets/layers/s4-scene-1600.webp" alt="川越新河岸川櫻花舟縮圖" width="160" height="90" loading="lazy" decoding="sync" />
+          <span class="exif-meta">
+            <span class="exif-time">04/07 ・ 川越 ・ 新河岸川</span>
+            <span class="exif-desc">船夫撐篙穿過彩燈與滿開白櫻隧道</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+        <button type="button" class="exif-item" data-jump-p="0.960">
+          <img class="exif-thumb" src="assets/layers/s5-scene-1600.webp" alt="仙台西公園與錦町公園櫻花縮圖" width="160" height="90" loading="lazy" decoding="sync" />
+          <span class="exif-meta">
+            <span class="exif-time">04/08 ・ 仙台 ・ 西公園＆錦町公園</span>
+            <span class="exif-desc">杜之都滿開枝垂櫻與櫻吹雪午後</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dialog-notes" class="story-dialog" aria-labelledby="dialog-notes-title">
+    <div class="story-dialog__card">
+      <div class="story-dialog__head">
+        <h2 id="dialog-notes-title">東北與關東追櫻筆記</h2>
+        <button type="button" class="dialog-close" data-close-dialog aria-label="關閉視窗">關閉</button>
+      </div>
+      <p class="story-dialog__lead">四月上旬沿著新幹線北上追櫻，剛好串連關東滿開隧道與東北初綻花海。</p>
+      <ul class="notes-list">
+        <li><strong>跨區花期串聯</strong>: 以東京與川越作為滿開核心，搭配福島花見山色彩豐富的桃櫻油菜花坡與仙台公園尾聲，一天一種風景。</li>
+        <li><strong>雙視角紀錄</strong>: 川越新河岸川同時以橋上長焦俯瞰與船上第一人稱仰望，呈現櫻花隧道的立體空間感。</li>
+        <li><strong>光線與色調</strong>: 陰天海景與晴天雪嶺交錯，以柔和高光保護維持粉白櫻花的層次與綠意自然。</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <script>window.PARALLAX_CONFIG = {"headerShowThreshold": 0.035, "lightNavThreshold": 0.0, "coverFadeRange": [0.02, 0.068], "railThresholds": [0.18, 0.41, 0.63, 0.84], "keyboardStops": [0.0, 0.08, 0.27, 0.52, 0.73, 0.96], "scenes": [{"id": "scene-1", "aria": "宮城松島海岸與朱紅福浦橋", "rail_label": "松島福浦橋", "target_p": 0.08, "startP": 0.0, "endP": 0.21, "layers": [{"id": "s1-scene", "role": "scene", "src": "assets/layers/s1-scene-3840.webp", "alt": "松島灣平靜水面上的朱紅福浦橋與翠綠松島", "tx": [0.5, -1.0], "ty": [0.0, 0.0], "scale": [1.01, 1.06], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s1-mid", "role": "mid", "src": "assets/layers/s1-mid-3840.webp", "tx": [0.0, 4.2], "ty": [0.0, 3.8], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.65, 0.5, "pos", "pos"]}, {"id": "s1-near", "role": "near", "src": "assets/layers/s1-near-3840.webp", "hideAtP": 0.149, "useSceneT": false, "ease": "smoothstep", "tx": [0.0, 0.0], "ty": [0.0, 0.0], "scale": [1.02, 1.22], "rmScale": 1.03, "ptr": [0.9, 0.7]}], "copy": {"id": "copy-1", "title": "海風裡，展開六日追櫻旅程", "body": "從宮城松島灣踏上朱紅色福浦橋，晨霧與黑松島嶼在水面緩緩鋪開，為這趟跨越東北與關東的春光旅程拉開序幕。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.055, 0.075], "fadeOut": [0.132, 0.15]}}, {"id": "scene-2", "aria": "埼玉大宮公園滿開櫻並木大道", "rail_label": "大宮公園", "target_p": 0.27, "startP": 0.16, "endP": 0.43, "layers": [{"id": "s2-scene", "role": "scene", "src": "assets/layers/s2-scene-3840.webp", "alt": "埼玉大宮公園綿延的滿開染井吉野櫻並木大道", "tx": [-0.9, 0.9], "ty": [0.0, 0.0], "scale": [1.01, 1.055], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s2-mid", "role": "mid", "src": "assets/layers/s2-mid-3840.webp", "tx": [0.0, -4.6], "ty": [0.0, 3.6], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.7, 0.5, "neg", "pos"]}, {"id": "s2-near", "role": "near", "src": "assets/layers/s2-near-3840.webp", "tx": [0.0, -4.8], "ty": [0.0, 2.8], "scale": [1.02, 1.13], "rmScale": 1.03, "ptr": [0.85, 0.65, "neg", "pos"]}], "copy": {"id": "copy-2", "title": "走進百選名所的白色花廊", "body": "抵達埼玉大宮公園，老櫻枝椏交織成無邊花穹，屋台香氣與微風裡飄落的花瓣，迎面就是關東最熱鬧的春日氣息。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.215, 0.24], "fadeOut": [0.355, 0.38]}}, {"id": "scene-3", "aria": "福島花見山公園油菜花海與雪嶺", "rail_label": "花見山公園", "target_p": 0.52, "startP": 0.38, "endP": 0.65, "inclusiveEnd": true, "layers": [{"id": "s3-scene", "role": "scene", "src": "assets/layers/s3-scene-3840.webp", "alt": "福島花見山金黃油菜花田與粉紅花海遠眺覆雪吾妻連峰", "tx": [0.8, -0.8], "ty": [0.3, -0.4], "scale": [1.01, 1.055], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s3-mid", "role": "mid", "src": "assets/layers/s3-mid-3840.webp", "tx": [0.0, 4.4], "ty": [0.0, 3.2], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.7, 0.5, "pos", "pos"]}, {"id": "s3-near", "role": "near", "src": "assets/layers/s3-near-3840.webp", "tx": [0.0, -4.5], "ty": [0.0, 3.2], "scale": [1.01, 1.12], "rmScale": 1.02, "ptr": [0.9, 0.7, "neg", "pos"]}], "copy": {"id": "copy-3", "title": "油菜花與雪峰同框的春色", "body": "登上福島花見山山徑，金黃油菜花與層疊粉櫻沿坡鋪展，抬頭便是晴空下仍披著白雪的吾妻連峰。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.45, 0.475], "fadeOut": [0.575, 0.6]}}, {"id": "scene-4", "aria": "川越新河岸川滿開櫻花舟遊", "rail_label": "新河岸川舟遊", "target_p": 0.73, "startP": 0.6, "endP": 0.86, "inclusiveEnd": true, "layers": [{"id": "s4-scene", "role": "scene", "src": "assets/layers/s4-scene-3840.webp", "alt": "川越新河岸川綠草兩岸與彩燈櫻花隧道下的和舟搖櫓", "tx": [-0.8, 0.8], "ty": [0.2, -0.3], "scale": [1.01, 1.055], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s4-mid", "role": "mid", "src": "assets/layers/s4-mid-3840.webp", "tx": [0.0, -4.6], "ty": [0.0, 2.8], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.7, 0.5, "neg", "pos"]}, {"id": "s4-near", "role": "near", "src": "assets/layers/s4-near-3840.webp", "hideAtP": 0.809, "useSceneT": false, "tx": [0.0, 5.2], "ty": [0.0, -3.2], "scale": [1.0, 1.11], "rmScale": 1.01, "ptr": [0.9, 0.7, "pos", "neg"]}], "copy": {"id": "copy-4", "title": "搖櫓穿過新河岸川櫻花隧道", "body": "船夫撐起長篙划進翠綠兩岸之間，滿開白櫻與繽紛燈籠倒映水面，把春日下午化成流動的浮世繪。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.665, 0.69], "fadeOut": [0.785, 0.81]}}, {"id": "scene-5", "aria": "仙台西公園與錦町公園滿開櫻花", "rail_label": "仙台櫻花尾聲", "target_p": 0.96, "startP": 0.81, "endP": 1.0, "layers": [{"id": "s5-scene", "role": "scene", "src": "assets/layers/s5-scene-3840.webp", "alt": "仙台西公園滿開垂櫻與和服旅人漫步林蔭草坡", "tx": [0.7, -0.7], "ty": [0.0, 0.0], "scale": [1.01, 1.05], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s5-mid", "role": "mid", "src": "assets/layers/s5-mid-3840.webp", "tx": [0.0, 4.4], "ty": [0.0, 3.6], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.7, 0.5, "pos", "pos"]}, {"id": "s5-near", "role": "near", "src": "assets/layers/s5-near-3840.webp", "tx": [0.0, 4.8], "ty": [0.0, 2.8], "scale": [1.0, 1.11], "rmScale": 1.01, "ptr": [0.9, 0.7, "pos", "pos"]}], "copy": {"id": "copy-5", "title": "回到仙台，收下整片櫻吹雪", "body": "旅程終點回到杜之都仙台，西公園的枝垂櫻與錦町公園草坡上的笑聲，讓這場春天停留在最溫柔的時刻。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.87, 0.9], "fadeOut": null}}], "wipes": []};</script>
+  <script src="app.js"></script>
+</body>
+</html>
