@@ -2,10 +2,10 @@
 
 本目錄收錄所有 ReelCraft 獨立影片主題設定檔、GPX 軌跡片尾設定檔、2.5D 視差微網站專案設定與新主題起始範本，與核心算圖引擎完全解耦。
 
-目前共收錄 **30 個檔案**：
-- **25 支完成影片主題（`*.py`）**：17 支 **16:9 橫式** 4K 紀錄片／微電影 ＋ 8 支 **9:16 直式** Reels / YouTube Shorts
-- **2 份 GPX 軌跡片尾設定檔（`*_gpx.json`）**：供 `gpx_map_outro.py` / `reelcraft gpx` 生成 4K 動態地圖片尾
-- **2 份 2.5D 視差微網站設定檔（`*_parallax.json`）**：供 `reelcraft parallax` 建構 4K 視差互動展覽網站與錄製序章影片
+目前共收錄 **40 個檔案**：
+- **31 支完成影片主題（`*.py`）**：20 支 **16:9 橫式** 4K 紀錄片／微電影 ＋ 11 支 **9:16 直式** Reels / YouTube Shorts
+- **5 份 GPX 軌跡片尾設定檔（`*_gpx.json`）**：供 `gpx_map_outro.py` / `reelcraft gpx` 生成 4K 動態地圖片尾
+- **3 份 2.5D 視差微網站設定檔（`*_parallax.json`）**：供 `reelcraft parallax` 建構 4K 視差互動展覽網站與錄製序章影片
 - **1 份新主題起始範本（`theme_template.py`）**：複製即可建立新旅程專案
 
 > 完整引擎架構與工作流說明請見根目錄 **[README.md](../README.md)**。
@@ -24,10 +24,11 @@
 
 ---
 
-## 🇯🇵 日本 · 東京（關東）
+## 🇯🇵 日本 · 東北＆關東（宮城・福島・埼玉・東京）
 
 | 專案檔案 | 標題與內容簡介 | 格式與片頭風格 | 版本・鏡數・片長 | 亮點與關聯文件 |
 | --- | --- | --- | --- | --- |
+| [tohoku_tokyo_sakura_2024.py](./tohoku_tokyo_sakura_2024.py) | **東北・關東追櫻紀行**<br>宮城松島・埼玉大宮・福島花見山・上野・川越新河岸川・仙台西公園＆錦町公園（含 15s / 24s 4K 2.5D 視差序章與 Sony 全幅照片穿插） | 16:9 橫式 (2.0:1 遮幅)<br>2.5D 視差序章 | `short`：15s 序章＋24 鏡 (`01:37.5`)<br>`C`：24s 序章＋47 鏡 (`05:41.1`) | 含 OpenCV 次像素靜態照片運鏡、2-pass 光流防手震、純黑獨立片尾字卡、3 款 Sony 24MP 縮圖；搭配 `tohoku_tokyo_sakura_parallax.json`；[個案文件](../docs/themes/tohoku_tokyo_sakura_2024.md) / [時間軸](../docs/themes/tohoku_tokyo_sakura_2024_timeline.md) |
 | [imperial_palace_run_2026.py](./imperial_palace_run_2026.py) | **東京皇居 · 5公里晨跑**<br>零紅綠燈江戶古城與丸之內摩天樓晨跑動感節奏路線 | 16:9 橫式 (2.0:1)<br>`classic_center` | `short`：17 鏡，約 `70.9s` ＋ GPX 片尾 | 硬切對拍副歌爆發、串接 `imperial_palace_map_outro.mp4`；2 款縮圖；[個案文件](../docs/themes/imperial_palace_run_2026.md) / [時間軸](../docs/themes/imperial_palace_run_2026_timeline.md) |
 | [showa_kinen_2026.py](./showa_kinen_2026.py) | **昭和記念公園 · 金秋銀杏**<br>運河噴水池、黃金銀杏隧道、盆栽紅楓與落葉大道微電影 | 16:9 橫式 (2.0:1)<br>`classic_center` | `short`：11 鏡，約 `60.3s` | 同區俐落硬切＋4 處大景溶鏡；2 款縮圖；[個案文件](../docs/themes/showa_kinen_2026.md) |
 | [showa_kinen_2026_reel.py](./showa_kinen_2026_reel.py) | **昭和記念公園 · 金秋銀杏**（直式短影音）<br>原生直拍銀杏隧道、運河噴水池紅蜻蜓點水與復古遊園小火車 | 9:16 直式滿版<br>`classic_center` | `reel`：12 鏡，約 `35.8s` | 3 款 1080×1920 IG 封面；[個案文件](../docs/themes/showa_kinen_2026_reel.md) |
@@ -58,6 +59,11 @@
 | [qilian_wujian_hike_2025.py](./qilian_wujian_hike_2025.py) | **唭哩岸烏尖連峰**<br>北投奇岩山→唭哩岸山→軍艦岩→烏尖連峰縱走與北投市場蔡元益紅茶 | 16:9 橫式 (2.0:1)<br>`outdoor_hud` | `short`：47 鏡，約 `225.4s` (`03:45`) ＋ GPX 片尾 | 29 條繁中對話字幕、7 段人聲強化＋白頭翁鳥鳴；搭配 `qilian_wujian_hike_2025_gpx.json` 產出 `qilian_wujian_map_outro.mp4`；[時間軸](../docs/themes/qilian_wujian_hike_2025_timeline.md) |
 | [shuangxi_walk_2026.py](./shuangxi_walk_2026.py) | **雙溪河濱週末散步**<br>雙溪河濱公園樹影步道、水岸棧道漫步與士林大塊牛排午餐 | 16:9 橫式 (2.0:1)<br>`outdoor_hud` | `short`：12 鏡，約 `57.7s` ＋ GPX 片尾 | 3 條對話字幕、牛排淋醬高光；搭配 `shuangxi_walk_2026_gpx.json` 產出 `shuangxi_walk_map_outro.mp4`；[時間軸](../docs/themes/shuangxi_walk_2026_timeline.md) |
 | [matcha_tiramisu_2026_reel.py](./matcha_tiramisu_2026_reel.py) | **抹茶提拉米蘇**<br>旋轉撒抹茶粉柔和疊化縮時感＋一鏡到底銀匙破層挖匙療癒特寫 | 9:16 直式滿版<br>`classic_center` | `short`：4 鏡，約 `21.9s` | 雙段原生 HDR 4K 直拍精準收在 `25s` 木吉他尾音；[時間軸](../docs/themes/matcha_tiramisu_2026_reel_timeline.md) |
+| [qixingshan_snow_2024.py](./qixingshan_snow_2024.py) | **陽明山七星山追雪奇遇記**<br>苗圃→七星公園→東峰→主峰 1,120m→冷水坑，穿插 6 張 Sony 全幅雪景照片＋GPX 地圖片尾 | 16:9 橫式 (2.0:1)<br>`outdoor_hud` | `short`（含 2 段原音強化與字幕＋GPX 片尾） | 搭配 `qixingshan_snow_2024_gpx.json` 產出雪藍軌跡片尾；[時間軸](../docs/themes/qixingshan_snow_2024_timeline.md) |
+| [neihu_three_peaks_2025.py](./neihu_three_peaks_2025.py) | **內湖三峰週末縱走**<br>白鷺鷥山→康樂山→明舉山連走＋琥珀金 GPX 軌跡片尾 | 16:9 橫式 (2.0:1)<br>`outdoor_hud` | `short`：`84.05s` 主片＋`7.50s` GPX 片尾 (`90.95s`) | 內嵌 Garmin GPX 數據徽章（6.97 KM / +403 M / 3 SUMMITS），搭配 `neihu_three_peaks_2025_gpx.json`；[時間軸](../docs/themes/neihu_three_peaks_2025_timeline.md) |
+| [gouyinqin_pingjing_sakura_2025_reel.py](./gouyinqin_pingjing_sakura_2025_reel.py) | **台北狗殷勤古道・平菁街賞櫻**<br>原生直式 4K 60fps 寒櫻與水圳竹林步道 | 9:16 直式滿版<br>`classic_center` | `short`：22 鏡，約 `56.15s` | 水圳溪流原音疊入＋主標羽化漸層遮罩；[時間軸](../docs/themes/gouyinqin_pingjing_sakura_2025_reel_timeline.md) |
+| [minquan_fusilli_bridge_2026_reel.py](./minquan_fusilli_bridge_2026_reel.py) | **民權大橋跨河景觀橋（螺旋麵橋）**<br>冬日高積雲綿羊雲、白色斜張塔柱與螺旋坡道單車跑者 | 9:16 直式滿版<br>`classic_center` | `short`：13 鏡，約 `39.4s` | 原生直式 4K 60fps 輕快節奏精剪；[時間軸](../docs/themes/minquan_fusilli_bridge_2026_reel_timeline.md) |
+| [matcha_mochi_taro_basque_2026_reel.py](./matcha_mochi_taro_basque_2026_reel.py) | **抹茶麻糬芋頭巴斯克**<br>手作烘焙備料、焦香出爐到隔日切面拉絲三層高光 | 9:16 直式滿版<br>`classic_center` | `short`：17 鏡＋`2.0s` 純黑落款，約 `37.4s` | 沖茶與撕烘焙紙 ASMR 原音；[時間軸](../docs/themes/matcha_mochi_taro_basque_2026_reel_timeline.md) |
 
 ---
 
@@ -78,7 +84,10 @@
 
 | 設定檔 | 對應影片主題 | Preset ID / 模式 | 路線起終點與標註地標 |
 | --- | --- | --- | --- |
+| [hakuba_happo_2026_gpx.json](./hakuba_happo_2026_gpx.json) | [hakuba_happo_2026.py](./hakuba_happo_2026.py) | `hakuba_happo_2026` / `hike` | **八方池山莊 往返**（4 地標：石神井ケルン 1,974m、第 2 ケルン 2,005m、八方ケルン 2,035m、白馬八方池 2,060m） |
+| [neihu_three_peaks_2025_gpx.json](./neihu_three_peaks_2025_gpx.json) | [neihu_three_peaks_2025.py](./neihu_three_peaks_2025.py) | `neihu_three_peaks_2025` / `hike` | **捷運大湖公園站 → 內溝溪 · 東湖**（3 地標：白鷺鷥山 143m、康樂山 121m、明舉山 101m） |
 | [qilian_wujian_hike_2025_gpx.json](./qilian_wujian_hike_2025_gpx.json) | [qilian_wujian_hike_2025.py](./qilian_wujian_hike_2025.py) | `qilian_wujian_hike` / `hike` | **捷運唭哩岸站 → 中和禪寺 · 奇岩**（6 地標：奇岩山 91m、唭哩岸山 164m、軍艦岩 188m、照明淨寺、烏尖連峰 243m、丹鳳山 117m） |
+| [qixingshan_snow_2024_gpx.json](./qixingshan_snow_2024_gpx.json) | [qixingshan_snow_2024.py](./qixingshan_snow_2024.py) | `qixingshan_snow_2024` / `hike` | **苗圃登山口 → 冷水坑遊客服務站**（3 地標：七星公園 960m、七星山東峰 1,107m、七星山主峰 1,120m） |
 | [shuangxi_walk_2026_gpx.json](./shuangxi_walk_2026_gpx.json) | [shuangxi_walk_2026.py](./shuangxi_walk_2026.py) | `shuangxi_walk` / `walk` | **雙溪河濱公園 → 士林大塊牛排**（4 地標：復興橋、雨農橋、福林橋、捷運士林站） |
 
 ---
@@ -89,6 +98,7 @@
 | --- | --- | --- | --- |
 | [hakuba_sanzan_parallax.json](./hakuba_sanzan_parallax.json) | **白馬三山・十月晨光與三段紅葉**<br>記錄北阿爾卑斯白馬三山雪峰、紅葉與村落晨霧的 4K 捲動視差互動攝影故事 | 5 大視差場景（松川大橋遠眺、三段紅葉、白馬稜線岩壁、岩岳秋林斜坡、白馬村晨霧水田），內建 `29.0s` 錄影關鍵幀與鋼琴管弦配樂提示 | 本地：[showcase/hakuba-sanzan-parallax/index.html](../showcase/hakuba-sanzan-parallax/index.html)<br>線上：[GitHub Pages](https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/) |
 | [hakuba_happo_parallax.json](./hakuba_happo_parallax.json) | **白馬八方池・從金黃秋谷走入 2,060M 天空之鏡**<br>記錄八方雲海、尾根初雪、石塚稜線、2,060M 八方池鏡面與木棧道歸途之 4K 視差故事 | 5 大視差場景（雲海層巒、八方尾根初雪、雪嶺石塚、八方池倒影、木棧道歸途），已輸出 `15s` / `29s` `--clean-ui` 序章供 `hakuba_happo_2026.py` 串接 | 本地：[showcase/hakuba-happo-parallax/index.html](../showcase/hakuba-happo-parallax/index.html)<br>線上：[GitHub Pages](https://tedyeng.github.io/realcraft/hakuba-happo-parallax/) |
+| [tohoku_tokyo_sakura_parallax.json](./tohoku_tokyo_sakura_parallax.json) | **東北追櫻紀・從松島福浦橋走入六日春櫻**<br>記錄宮城松島灣福浦橋、埼玉大宮公園、福島花見山、川越新河岸川櫻花舟與仙台西公園＆錦町公園之 4K 視差故事 | 5 大視差場景柔和疊化轉場，已輸出 `15s` / `24s` `--clean-ui` 4K60 序章供 `tohoku_tokyo_sakura_2024.py` 串接 | 本地：[showcase/tohoku-tokyo-sakura-parallax/index.html](../showcase/tohoku-tokyo-sakura-parallax/index.html)<br>線上：[GitHub Pages](https://tedyeng.github.io/realcraft/tohoku-tokyo-sakura-parallax/) |
 
 ---
 
@@ -103,7 +113,7 @@
 ## 🚀 常用執行指令速查
 
 ### 1. 算圖、預檢與縮圖（Python 主題專案）
-> 注意：各主題預設版別名稱多為 `--edition short`，但 **`jindaiji_2026_reel.py`、`jindai_botanical_2026_reel.py`、`showa_kinen_2026_reel.py`** 使用 `--edition reel`；**`hakuba_happo_2026.py`** 另提供 `A`、`B`、`C` 與 `all`。
+> 注意：各主題預設版別名稱多為 `--edition short`，但 **`jindaiji_2026_reel.py`、`jindai_botanical_2026_reel.py`、`showa_kinen_2026_reel.py`** 使用 `--edition reel`；**`hakuba_happo_2026.py`** 另提供 `A`、`B`、`C` 與 `all`；**`tohoku_tokyo_sakura_2024.py`** 提供 `short`、`C` 與 `all`。
 
 ```bash
 # 偵測配樂鼓點秒數（供 clip(..., beat_anchor=...) 對拍）

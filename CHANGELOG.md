@@ -12,6 +12,21 @@ This project follows [Semantic Versioning](https://semver.org/).
   - Added `?cinema=1` support in `reelcraft/parallax_template/app.js` and `styles.css` (`body.is-cinema`) plus `--clean-ui` CLI flags on `tools/record_parallax.mjs` and `reelcraft/parallax.py` (`record_parallax_video(clean_ui=True)`) to hide corner navigation, right-edge chapter dots, and finale action buttons when recording parallax intros for films.
 - **Hakuba Happo-ike 4K 2.5D Parallax Showcase (`showcase/hakuba-happo-parallax/`)**:
   - Added `projects/hakuba_happo_parallax.json` (5 alpine elevation scenes from 2026-10-29 Sony A7C II photos `A7C02268`–`A7C02458` with 3-plane RGBA layers and 4 physical wipes), built `showcase/hakuba-happo-parallax/`, whitelisted its 4K WebP layers in `.gitignore`, added its exhibition card to `showcase/index.html`, and added automated hygiene verification in `tests/test_parallax.py`.
+- **Sub-Pixel Still Ken Burns & 2-Pass Optical-Flow Stabilization (`reelcraft/cache.py`, `reelcraft/models.py`)**:
+  - Added OpenCV `_render_still_image_clip()` (`2.5×` `INTER_AREA` pre-downscale + `INTER_CUBIC` `cv2.warpAffine`, cache key `"still_mode": "subpixel_v2"`) to eliminate FFmpeg `zoompan` pixel-step jitter on still photos.
+  - Added `stabilize: bool = False` on `clip()` and 2-pass OpenCV optical-flow stabilizer `_stabilize_video_clip()` (`goodFeaturesToTrack` + `calcOpticalFlowPyrLK` + `estimateAffinePartial2D` + Gaussian trajectory smoothing + `1.07×` zero-border crop, cache key `"stab": True`).
+- **Automated Anti-Jump-Cut Preflight Gates (`music_catalog.py`)**:
+  - Added `compute_frame_similarity()`, `_inspect_clip_edges()`, `same_file_jump_cut` (same-source jumps with `gap >= 0.25s`), and `similar_framing_jump_cut` (cross-file hard cuts with SSIM `>= 0.72`, suppressed on `fadeblack`).
+- **Green-Screen Keying, Chrome Fallback, Image Thumbnails & Overlay Controls**:
+  - Added `chroma_key_green_to_rgba` (`mode="green"`) in `reelcraft/parallax_assets.py`, macOS system Chrome fallback in `tools/record_parallax.mjs`, and direct image thumbnail input with EXIF transpose in `reelcraft/thumbnails.py`.
+  - Added `title_y_ratio`, `title_scrim_alpha`, and `outro_font_scale` controls, Songti TC font fallback in `reelcraft/overlays.py`, and higher-contrast pure-white chapter captions.
+- **2024 Tohoku & Kanto Sakura 4K60 Project & 2.5D Parallax Showcase**:
+  - Added `projects/tohoku_tokyo_sakura_2024.py` (`short` & `C` Slow TV editions), `docs/themes/tohoku_tokyo_sakura_2024.md`, and `docs/themes/tohoku_tokyo_sakura_2024_timeline.md`.
+  - Added `projects/tohoku_tokyo_sakura_parallax.json`, built `showcase/tohoku-tokyo-sakura-parallax/` (5 scenes with soft crossfades and dark gradient scrims), whitelisted its 4K WebP layers in `.gitignore`, and added its exhibition card to `showcase/index.html`.
+- **New Taipei Outdoor & Culinary Projects**:
+  - Added `qixingshan_snow_2024.py` (+ GPX), `neihu_three_peaks_2025.py` (+ GPX), `gouyinqin_pingjing_sakura_2025_reel.py`, `matcha_mochi_taro_basque_2026_reel.py`, and their `docs/themes/*_timeline.md` files.
+- **Expanded Test Suite (67 Total Tests)**:
+  - Expanded `tests/test_render_engine.py`, `tests/test_music_and_critic.py`, and `tests/test_parallax.py` covering still-image Ken Burns, 2-pass video stabilization, jump-cut preflight rules, and green chroma-keying.
 
 ### Changed
 - **Default Parallax Recording Output to `~/Movies` (`reelcraft parallax record`)**:
@@ -19,6 +34,13 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **Integrated 2.5D Parallax Intros into `projects/hakuba_happo_2026.py`**:
   - Updated `DEFAULT_SSD` to `/Volumes/Super SSD/Video/2026/長野白馬村賞楓/10-29/八白馬方池影片素材` and pointed `PARALLAX_INTRO_15S` / `PARALLAX_INTRO_29S` to `DEFAULT_OUTPUT_DIR` (`~/Movies` / `VIDEO_OUTPUT_DIR`).
   - Prepended `--clean-ui --bgm none` 4K60 parallax intros via `custom_intro_video` (`15s` intro on `short`; `29s` intro on `A`, `B`, `C`) with `fadeblack` `0.60s` transitions and `custom_intro_skip_title=True`, and extended `A`'s `bgm_tracks` with `THE_FOLK` to cover the ~3m38s runtime.
+
+### Fixed
+- **Unified Letterbox Bars & Outro Hold Timing (`reelcraft/renderer.py`)**:
+  - Applied matching `bar_h` top/bottom `drawbox` letterbox bars to `custom_intro_video` for seamless aspect ratio from `00:00`.
+  - Fixed `use_black_outro_hold` + `has_custom_intro` `total_dur` overwrite bug and guarded `auto_contrast` against overriding `fade_out_sec` when `outro_black_hold_sec > 0`.
+- **Resource & FFmpeg 8/9 Compatibility Fixes**:
+  - Explicitly closed `proc.stderr` in `_render_still_image_clip()` (`reelcraft/cache.py`) and replaced deprecated `-vsync 0` with `-fps_mode passthrough` in `tests/test_render_engine.py`.
 
 ---
 

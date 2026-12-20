@@ -33,8 +33,8 @@
    - 詳述「首/中/尾三聯格膠卷排雷」、「鼓點錨點 `beat_anchor` 自動對拍與 `--detect-beats`」、「緊密字卡裁切 (Tight Bounding-Box Overlay) 與 `--preview` 秒級預覽」、「首尾文字區背景亮度自動感知壓暗」、「分鏡 ASMR 原音權重與 BGM 自動閃避 (Auto Ducking)」及「`pan_x`/`pan_y` 連續構圖與 `--sync-doc` 章節自動同步」。
 
 ### 🗺 已完成之影片主題個案（`projects/` & `docs/themes/`）
-- **完整主題專案總覽（25 支完成影片 ＋ 2 份 GPX 軌跡設定 ＋ 2 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
-- **2.5D 視差微網站線上展覽（GitHub Pages）**：<https://tedyeng.github.io/realcraft/>（白馬三山：<https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/>｜白馬八方池：<https://tedyeng.github.io/realcraft/hakuba-happo-parallax/>）
+- **完整主題專案總覽（31 支完成影片 ＋ 5 份 GPX 軌跡設定 ＋ 3 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／宮城／福島／埼玉／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
+- **2.5D 視差微網站線上展覽（GitHub Pages）**：<https://tedyeng.github.io/realcraft/>（白馬三山：<https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/>｜白馬八方池：<https://tedyeng.github.io/realcraft/hakuba-happo-parallax/>｜東北追櫻紀：<https://tedyeng.github.io/realcraft/tohoku-tokyo-sakura-parallax/>）
 - **新主題起始範本**：[projects/theme_template.py](./projects/theme_template.py)
 
 ---
@@ -51,10 +51,10 @@ reelcraft/
 │   ├── models.py                      # EditionSpec, ThemeProject, ThumbnailSpec, clip(), beats(), 快取版號
 │   ├── overlays.py                    # 5 種片頭風格樣板、小標與片尾 Pillow RGBA 圖卡生成
 │   ├── audio.py                       # 鼓點分析、配樂串接與動態環境音/閃避濾鏡
-│   ├── cache.py                       # 片段快取鍵、.cube LUT 解析與 FFmpeg 預處理濾鏡鏈
+│   ├── cache.py                       # 片段快取鍵、.cube LUT、OpenCV 次像素靜態照片 Ken Burns 與 2-pass 光流防手震 (`stabilize=True`)
 │   ├── timeline.py                    # 純函式時間軸規劃、YouTube 章節與 Markdown 時間軸同步
 │   ├── contrast.py                    # WCAG 2.1 像素對比度與背景標準差自動預檢（縮圖／UI）
-│   ├── parallax_assets.py             # RAW 顯影、#FF00FF/藍天色鍵去背溢色修邊與無縫過場遮罩
+│   ├── parallax_assets.py             # RAW 顯影、#FF00FF/純綠/藍天色鍵去背溢色修邊與無縫過場遮罩
 │   ├── parallax.py                    # 資料驅動 2.5D 視差微網站建構與配樂對齊錄影管線
 │   ├── parallax_template/             # 響應式 2.5D 視差網頁模板 (index.html.tmpl / styles.css / app.js)
 │   ├── thumbnails.py                  # NumPy 向量化縮圖漸層遮罩與橫/直式封面輸出（含對比預檢）
@@ -65,7 +65,7 @@ reelcraft/
 │       └── pages.yml                  # GitHub Pages 自動部署 workflow（僅發布 showcase/）
 ├── tools/
 │   └── record_parallax.mjs            # Playwright + VideoToolbox 4K60/1080p/720p 自動捲動錄影器
-├── showcase/                          # 獨立 2.5D 視差微網站成品展示區（hakuba-sanzan-parallax / hakuba-happo-parallax）
+├── showcase/                          # 獨立 2.5D 視差微網站成品展示區（hakuba-sanzan-parallax / hakuba-happo-parallax / tohoku-tokyo-sakura-parallax）
 ├── cinematic_render_engine.py         # 向下相容匯出層（re-export reelcraft.* 供既有 projects/*.py 使用）
 ├── auto_highlight_edit.py             # 通用階段一多路高召回挑片、縮圖聯絡表生成與策展入口
 ├── theme_slot_curator.py              # 階段 1B：Gemini Vision 看菜開槽位策展與 _draft.py 生成器
@@ -97,7 +97,7 @@ reelcraft/
 
 1. **階段 1 — 多路高召回挑片 ＋ 三聯格視覺排雷**：`auto_highlight_edit.py --recall-pool` 掃描穩定度、局部動作與聲響；檢視聯絡表剔除舉手機／單眼鏡筒穿幫、工程車與售票亭雜景。
 2. **階段 2 — 聲學曲庫配樂匹配 ＋ 分鏡編排**：`music_catalog.py` 分析 BPM、低頻鼓點、後半段有無 EDM 暴衝與自然收尾和弦秒數（`natural_end_sec`），讓成片總長精準收在柔和尾音和弦。
-3. **階段 3 — `--preflight` 秒級預檢（約 2 秒）**：自動抽檢每鏡頭尾拉焦失焦、說話電平不足與句尾斷句風險、跨場人臉疊影。
+3. **階段 3 — `--preflight` 秒級預檢（約 2 秒）**：自動抽檢每鏡頭尾拉焦失焦、說話電平不足與句尾斷句風險、跨場人臉疊影、同檔硬剪 (`same_file_jump_cut`) 與高相似構圖跳剪 (`similar_framing_jump_cut`)。
 4. **階段 4 — `--preview --review` 雙重自我審查（約 20～60 秒）**：
    - **雲端 Gemini API 連續影音審片（`video_critic.py`）**：將 `5Mbps` 輕量預覽片暫存上傳（審畢於 `finally` 自動刪除雲端檔），完整聆聽配樂情緒、語意斷句並捕捉中間秒數的動態穿幫；
    - **本地防幻覺核實 ＋ Agent 全鏡首/中/尾（IN/MID/OUT）複核**：自動驗證固定字卡安全區座標（過濾模型空間幻覺）、量測失焦與尾音分貝曲線，並檢視全片每鏡首中尾畫面微調切點。
@@ -143,7 +143,7 @@ cp .env.example .env && chmod 600 .env
 # 2. music：掃描配樂庫並依氛圍與目標秒數挑選具自然尾音和弦之曲目
 .venv/bin/reelcraft music --query-mood poetic_calm --target-duration 60
 
-# 3. preflight：算圖前約 2 秒預檢（拉焦失焦、人聲電平與斷句、跨場疊影、配樂衝突）
+# 3. preflight：算圖前約 2 秒預檢（拉焦失焦、人聲電平與斷句、跨場疊影、同檔／高相似構圖跳剪、配樂衝突）
 .venv/bin/reelcraft preflight togakushi_2026
 
 # 4. render：預覽並交由 Gemini 審片，確認無誤後正式算圖 4K + 分享版 + 縮圖 + 同步章節
@@ -184,7 +184,7 @@ cp .env.example .env && chmod 600 .env
 
 ### 執行自動化測試
 ```bash
-# 離線 unittest 測試套件（共 60 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比與 2.5D 視差）
+# 離線 unittest 測試套件（共 67 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比與 2.5D 視差）
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
