@@ -1,0 +1,56 @@
+{
+  "preset_id": "neihu_three_peaks_2025",
+  "eyebrow": "TAIPEI NEIHU 3-PEAK HIKE",
+  "title": "白鷺鷥 · 康樂 · 明舉山",
+  "subtitle": "BAILUSISHAN  ·  KANGLESHAN  ·  MINGJUSHAN",
+  "start_badge": "START",
+  "start_name": "捷運大湖公園站",
+  "start_align": "left",
+  "finish_badge": "FINISH",
+  "finish_name": "內溝溪 · 東湖",
+  "finish_align": "left",
+  "accent_rgb": [248, 184, 62],
+  "accent_soft_rgb": [255, 224, 158],
+  "glow_outer_bgr": [62.0, 184.0, 248.0],
+  "glow_inner_bgr": [118.0, 212.0, 255.0],
+  "glow_core_bgr": [210.0, 246.0, 255.0],
+  "preview_line_bgr": [246.0, 236.0, 220.0],
+  "badge_text": "3 PEAKS TRAVERSE COMPLETED",
+  "outro_text": "NEIHU THREE PEAKS HIKE, TAIPEI  ·  OCT 2025",
+  "zoom": 15,
+  "tz_offset_hours": 8,
+  "tz_label": "CST",
+  "default_date_label": "2025.10.04  ·  NEIHU, TAIPEI",
+  "bar_h": 120,
+  "metrics_mode": "hike",
+  "route_card_value": "3",
+  "route_card_unit": "PEAKS",
+  "badge_width": 660,
+  "hold_sec": 3.0,
+  "landmarks": [
+    {
+      "lat": 25.07847,
+      "lon": 121.60403,
+      "label": "白鷺鷥山 143m",
+      "ox": -24,
+      "oy": 44,
+      "align": "right"
+    },
+    {
+      "lat": 25.08112,
+      "lon": 121.61109,
+      "label": "康樂山 121m",
+      "ox": 26,
+      "oy": 44,
+      "align": "left"
+    },
+    {
+      "lat": 25.08693,
+      "lon": 121.61733,
+      "label": "明舉山 101m",
+      "ox": -18,
+      "oy": -72,
+      "align": "center"
+    }
+  ]
+}

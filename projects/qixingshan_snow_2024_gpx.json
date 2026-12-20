@@ -1,0 +1,58 @@
+{
+  "preset_id": "qixingshan_snow_2024",
+  "eyebrow": "YANGMINGSHAN WINTER SNOW HIKE",
+  "title": "七星山 · 追雪軌跡",
+  "subtitle": "MIAOPU  ·  QIXINGSHAN MAIN PEAK  ·  LENGSHUIKENG",
+  "start_badge": "START",
+  "start_name": "苗圃登山口",
+  "start_align": "left",
+  "finish_badge": "FINISH",
+  "finish_name": "冷水坑遊客服務站",
+  "finish_align": "left",
+  "accent_rgb": [120, 198, 255],
+  "accent_soft_rgb": [205, 234, 255],
+  "glow_outer_bgr": [255.0, 185.0, 80.0],
+  "glow_inner_bgr": [255.0, 215.0, 130.0],
+  "glow_core_bgr": [255.0, 246.0, 210.0],
+  "preview_line_bgr": [242.0, 238.0, 228.0],
+  "badge_text": "QIXINGSHAN 1,120M SNOW SUMMIT",
+  "outro_text": "QIXINGSHAN SNOW HIKE, TAIPEI  ·  JAN 23, 2024",
+  "zoom": 15,
+  "tz_offset_hours": 8,
+  "tz_label": "CST",
+  "default_date_label": "2024.01.23  ·  YANGMINGSHAN, TAIPEI",
+  "bar_h": 120,
+  "metrics_mode": "hike",
+  "map_style": "alpine_dark_topo",
+  "max_peak_override": "1,120",
+  "route_card_value": "2",
+  "route_card_unit": "PEAKS",
+  "badge_width": 680,
+  "hold_sec": 3.0,
+  "landmarks": [
+    {
+      "lat": 25.17075,
+      "lon": 121.55342,
+      "label": "七星山主峰 1,120m",
+      "ox": -30,
+      "oy": -72,
+      "align": "center"
+    },
+    {
+      "lat": 25.16962,
+      "lon": 121.55546,
+      "label": "七星山東峰 1,107m",
+      "ox": 32,
+      "oy": -48,
+      "align": "left"
+    },
+    {
+      "lat": 25.16667,
+      "lon": 121.55646,
+      "label": "七星公園 960m",
+      "ox": -28,
+      "oy": 38,
+      "align": "right"
+    }
+  ]
+}
