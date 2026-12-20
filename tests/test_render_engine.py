@@ -447,6 +447,168 @@ class TestRenderEngineCore(unittest.TestCase):
             self.assertNotIn("t_anim", fc)
             self.assertNotIn("outro_anim", fc)
 
+    def test_create_main_title_png_localized_scrim_alpha(self):
+        from reelcraft.overlays import create_main_title_png
+
+        with tempfile.TemporaryDirectory() as td:
+            p_no = Path(td) / "title_no_scrim.png"
+            p_sc = Path(td) / "title_scrim.png"
+            create_main_title_png(p_no, "狗殷勤 · 平菁街賞櫻", "GOUYINQIN TRAIL", width=720, height=1280, tight_crop=False, scrim_alpha=0.0)
+            create_main_title_png(p_sc, "狗殷勤 · 平菁街賞櫻", "GOUYINQIN TRAIL", width=720, height=1280, tight_crop=False, scrim_alpha=0.32)
+            with Image.open(p_no) as im_no, Image.open(p_sc) as im_sc:
+                a_no = np.array(im_no.convert("RGBA"))[:, :, 3]
+                a_sc = np.array(im_sc.convert("RGBA"))[:, :, 3]
+            # Localized scrim adds translucent dark pixels across the center title band without filling the top corner
+            self.assertGreater(int(np.sum(a_sc > 0)), int(np.sum(a_no > 0)) * 2)
+            self.assertEqual(int(a_sc[10, 10]), 0)
+            cy = int(1280 * 0.42)
+            self.assertGreater(int(np.mean(a_sc[cy - 20 : cy + 20, 200:520])), int(np.mean(a_no[cy - 20 : cy + 20, 200:520])))
+
+    def test_still_image_thumbnail_and_cached_clip_with_absolute_path(self):
+        from reelcraft.models import ThumbnailSpec
+        from reelcraft.thumbnails import render_thumbnails
+        from reelcraft.cache import probe_stream_info
+
+        with tempfile.TemporaryDirectory() as td:
+            photo_dir = Path(td) / "photos_ro"
+            out_dir = Path(td) / "out"
+            cache_dir = Path(td) / "cache"
+            photo_dir.mkdir()
+            jpg_path = photo_dir / "hero_sakura.jpg"
+            im = Image.new("RGB", (640, 420), (210, 175, 190))
+            draw = ImageDraw.Draw(im)
+            draw.rectangle([120, 80, 520, 320], fill=(245, 220, 232))
+            im.save(jpg_path, format="JPEG", quality=92)
+            before_files = set(p.name for p in photo_dir.iterdir())
+
+            # 1. Thumbnail from absolute still-image path writes nothing into photo_dir
+            proj = ThemeProject(
+                theme_id="still_test",
+                source_dir=Path(td) / "empty_video_dir",
+                title_main="東北關東・追櫻紀",
+                title_sub="TEST",
+                outro_text="2024",
+                output_dir=out_dir,
+                editions={"short": EditionSpec(name="S", output_stem="s", clips=[])},
+                thumbnails=[
+                    ThumbnailSpec(
+                        output_filename="thumb_still.jpg",
+                        src_file=str(jpg_path),
+                        timestamp=0.0,
+                        hdr=False,
+                        badge="TEST BADGE",
+                        main_title="花見山・粉櫻花海",
+                        sub_title="測試副標題",
+                        en_footer="HANAMIYAMA 2024",
+                    )
+                ],
+            )
+            render_thumbnails(proj)
+            self.assertTrue((out_dir / "thumb_still.jpg").is_file())
+            self.assertEqual(set(p.name for p in photo_dir.iterdir()), before_files)
+
+            # 2. Still-image clip with sub-pixel Ken Burns zoom=True produces stereo silent .mov of exact duration
+            c_still = clip(str(jpg_path), 0.0, 1.5, hdr=False, zoom=True)
+            c_still_static = clip(str(jpg_path), 0.0, 1.5, hdr=False, zoom=False)
+            kd_z, hk_z = build_clip_cache_key(c_still, target_w=320, target_h=180, target_fps=30)
+            kd_s, hk_s = build_clip_cache_key(c_still_static, target_w=320, target_h=180, target_fps=30)
+            self.assertEqual(kd_z.get("still_mode"), "subpixel_v2")
+            self.assertNotEqual(hk_z, hk_s)
+
+            out_mov, actual_dur = get_cached_clip(
+                source_dir=Path(td) / "empty_video_dir",
+                cache_dir=cache_dir,
+                item=c_still,
+                target_w=320,
+                target_h=180,
+                target_fps=30,
+            )
+            self.assertTrue(out_mov.is_file())
+            probed_dur, has_audio = probe_stream_info(out_mov)
+            self.assertTrue(has_audio)
+            self.assertAlmostEqual(actual_dur, 1.5, delta=0.15)
+            self.assertAlmostEqual(probed_dur, 1.5, delta=0.15)
+            # Confirm frame-to-frame zoom actually moves smoothly (first != last)
+            raw_frames = subprocess.run(
+                [
+                    "ffmpeg", "-v", "error", "-i", str(out_mov),
+                    "-vf", "select='eq(n,0)+eq(n,44)'", "-fps_mode", "passthrough",
+                    "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+                ],
+                capture_output=True, check=True,
+            ).stdout
+            f_bytes = 320 * 180 * 3
+            self.assertGreaterEqual(len(raw_frames), f_bytes * 2)
+            f0 = np.frombuffer(raw_frames[:f_bytes], dtype=np.uint8)
+            f1 = np.frombuffer(raw_frames[f_bytes : f_bytes * 2], dtype=np.uint8)
+            self.assertGreater(float(np.mean(np.abs(f1.astype(np.float32) - f0.astype(np.float32)))), 0.2)
+            self.assertEqual(set(p.name for p in photo_dir.iterdir()), before_files)
+            self.assertEqual(list(cache_dir.glob("still_*.png")), [])
+
+    def test_video_stabilize_reduces_shake_and_isolates_cache_key(self):
+        import cv2
+        from reelcraft.cache import probe_stream_info
+
+        with tempfile.TemporaryDirectory() as td:
+            src_dir = Path(td) / "src"
+            cache_dir = Path(td) / "cache"
+            src_dir.mkdir()
+            shaky_mp4 = src_dir / "shaky.mp4"
+
+            # Build a synthetic high-texture scene with ±6px alternating jitter + stereo audio
+            rng = np.random.default_rng(42)
+            base_h, base_w = 240, 380
+            canvas = np.full((base_h, base_w, 3), 60, dtype=np.uint8)
+            for _ in range(90):
+                x = int(rng.integers(20, base_w - 20))
+                y = int(rng.integers(20, base_h - 20))
+                c = tuple(int(v) for v in rng.integers(140, 255, size=3))
+                cv2.rectangle(canvas, (x, y), (x + 10, y + 10), c, -1)
+
+            w, h, fps, n_frames = 320, 180, 30, 36
+            cmd = [
+                "ffmpeg", "-y", "-v", "error",
+                "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "pipe:0",
+                "-f", "lavfi", "-t", f"{n_frames / fps:.3f}", "-i", "sine=frequency=440:sample_rate=48000",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(shaky_mp4),
+            ]
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+            assert proc.stdin is not None
+            for i in range(n_frames):
+                ox = 30 + (6 if i % 2 == 0 else -6)
+                oy = 30 + (5 if (i // 2) % 2 == 0 else -5)
+                proc.stdin.write(canvas[oy : oy + h, ox : ox + w].tobytes())
+            proc.stdin.close()
+            self.assertEqual(proc.wait(), 0)
+
+            c_raw = clip("shaky.mp4", 0.0, 1.2, hdr=False, stabilize=False)
+            c_stab = clip("shaky.mp4", 0.0, 1.2, hdr=False, stabilize=True)
+            kd_r, hk_r = build_clip_cache_key(c_raw, target_w=w, target_h=h, target_fps=fps)
+            kd_s, hk_s = build_clip_cache_key(c_stab, target_w=w, target_h=h, target_fps=fps)
+            self.assertNotIn("stab", kd_r)
+            self.assertTrue(kd_s.get("stab"))
+            self.assertNotEqual(hk_r, hk_s)
+
+            raw_mov, raw_dur = get_cached_clip(src_dir, cache_dir, c_raw, target_w=w, target_h=h, target_fps=fps)
+            stab_mov, stab_dur = get_cached_clip(src_dir, cache_dir, c_stab, target_w=w, target_h=h, target_fps=fps)
+            self.assertTrue(stab_mov.is_file())
+            self.assertEqual(list(cache_dir.glob("*_prestab.mov")), [])
+            _, has_audio = probe_stream_info(stab_mov)
+            self.assertTrue(has_audio)
+            self.assertAlmostEqual(stab_dur, raw_dur, delta=0.12)
+
+            def mean_frame_diff(path: Path) -> float:
+                raw_b = subprocess.run(
+                    ["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                    capture_output=True, check=True,
+                ).stdout
+                fsize = w * h
+                nf = len(raw_b) // fsize
+                arr = np.frombuffer(raw_b[: nf * fsize], dtype=np.uint8).reshape((nf, h, w)).astype(np.float32)
+                return float(np.mean(np.abs(np.diff(arr[:, 16:-16, 16:-16], axis=0))))
+
+            self.assertLess(mean_frame_diff(stab_mov), mean_frame_diff(raw_mov) * 0.70)
+
 
 if __name__ == "__main__":
     unittest.main()

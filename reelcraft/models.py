@@ -52,6 +52,7 @@ def clip(
     mute: bool = False,
     duck_bgm: Optional[Union[bool, float]] = None,
     lut: Optional[str] = None,
+    stabilize: bool = False,
 ) -> dict:
     """定義單一分鏡片段的通用輔助函式（支援 beat_anchor 自動對拍、ambient/mute 分鏡原音、pan_x/pan_y 連續構圖與 .cube lut 調色）。"""
     return {
@@ -76,6 +77,7 @@ def clip(
         "mute": mute,
         "duck_bgm": duck_bgm,
         "lut": lut,
+        "stabilize": stabilize,
     }
 
 
@@ -150,9 +152,12 @@ class ThemeProject:
     title_fade_in_sec: Optional[float] = None
     title_fade_out_start: Optional[float] = None
     title_fade_out_sec: Optional[float] = None
+    title_y_ratio: Optional[float] = None
     outro_dur_sec: Optional[float] = None
+    outro_black_hold_sec: float = 0.0
     outro_fade_in_sec: Optional[float] = None
     outro_fade_out_sec: Optional[float] = None
+    outro_font_scale: float = 1.0
     caption_x_ratio: float = 0.05  # 1080p 寬度對應 x=54px
     caption_y_ratio: float = 0.655
     caption_font_scale: float = 1.0
@@ -164,6 +169,7 @@ class ThemeProject:
     title_watermark: Optional[str] = None
     title_seal: str = "旅"
     title_accent_rgba: Tuple[int, int, int, int] = (255, 105, 97, 255)
+    title_scrim_alpha: float = 0.0
     lut: Optional[str] = None
 
     def __post_init__(self):

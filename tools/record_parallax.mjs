@@ -278,7 +278,16 @@ async function main() {
   let browser;
 
   try {
-    browser = await chromium.launch({ headless: true });
+    try {
+      browser = await chromium.launch({ headless: true });
+    } catch (launchErr) {
+      const macChrome = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+      if (fs.existsSync(macChrome)) {
+        browser = await chromium.launch({ headless: true, executablePath: macChrome });
+      } else {
+        throw launchErr;
+      }
+    }
     const context = await browser.newContext({
       viewport: preset.viewport,
       deviceScaleFactor: preset.dpr,

@@ -22,7 +22,33 @@ def measure_tracked_text(draw_obj, text: str, font, tracking: int) -> float:
     return sum(char_widths) + tracking * max(0, len(char_widths) - 1)
 
 
+_SONGTI_TC_FALLBACK = "/System/Library/Fonts/Supplemental/Songti.ttc"
+_SONGTI_TC_INDEX = 7  # Songti TC Regular
+
+
+def _resolve_font_for_text(font_path: str, index: int, text: str) -> Tuple[str, int]:
+    """若日系明朝體缺字（如繁中罕見字「糬」），自動切換至 Songti TC Regular 避免缺字豆腐框。"""
+    if font_path != FONT_MINCHO or not text or not Path(_SONGTI_TC_FALLBACK).exists():
+        return font_path, index
+    try:
+        test_font = ImageFont.truetype(font_path, 64, index=index)
+        tofu_img = Image.new("L", (80, 80), 0)
+        ImageDraw.Draw(tofu_img).text((8, 8), "\ue999", font=test_font, fill=255)
+        tofu_bytes = tofu_img.tobytes()
+        for ch in set(text):
+            if ch.isspace():
+                continue
+            ch_img = Image.new("L", (80, 80), 0)
+            ImageDraw.Draw(ch_img).text((8, 8), ch, font=test_font, fill=255)
+            if ch_img.tobytes() == tofu_bytes:
+                return _SONGTI_TC_FALLBACK, _SONGTI_TC_INDEX
+    except Exception:
+        return font_path, index
+    return font_path, index
+
+
 def fit_font_size(font_path: str, index: int, text: str, initial_size: int, tracking: int, max_width: float, min_size: int = 24):
+    font_path, index = _resolve_font_for_text(font_path, index, text)
     probe = ImageDraw.Draw(Image.new("RGBA", (16, 16), (0, 0, 0, 0)))
     size = initial_size
     while size > min_size:
@@ -82,6 +108,8 @@ def create_main_title_png(
     seal: str = "旅",
     accent_rgba: Tuple[int, int, int, int] = (255, 105, 97, 255),
     bar_h: int = BAR_H,
+    scrim_alpha: float = 0.0,
+    y_ratio: Optional[float] = None,
 ) -> Tuple[int, int]:
     is_vertical = height > width
     cx = width // 2
@@ -229,7 +257,7 @@ def create_main_title_png(
         # 放大 15%+ 提升手機直立觀看辨識度
         font_main = fit_font_size(FONT_MINCHO, 0, line1, max(20, int(round(width * 0.072))), track1, width * 0.88, min_size=max(18, int(round(56 * s))))
         font_sub = fit_font_size(FONT_HELV, 1, line2, max(12, int(round(width * 0.025))), track2, width * 0.88, min_size=max(10, int(round(28 * s))))
-        y_center = int(round(height * 0.42))
+        y_center = int(round(height * (y_ratio if y_ratio is not None else 0.42)))
         y1 = y_center - int(round(font_main.size * 0.92))
         divider_y = y1 + int(round(font_main.size * 1.32))
         y2 = divider_y + int(round(font_sub.size * 0.68))
@@ -263,7 +291,7 @@ def create_main_title_png(
     cd = ImageDraw.Draw(crisp_shadow)
     c_off = max(1, int(round((4 if is_vertical else 3) * s)))
     draw_tracked_text(cd, line1, font_main, track1, cx + c_off, y1 + c_off, (0, 0, 0, 245 if is_vertical else 235), align="center")
-    draw_tracked_text(cd, line2, font_sub, track2, cx + max(1, int(round(3 * s))), y2 + max(1, int(round(3 * s))), (0, 0, 0, 240 if is_vertical else 235), align="center")
+    draw_tracked_text(cd, line2, font_sub, track2, cx + max(1, int(round(4 * s))), y2 + max(1, int(round(4 * s))), (0, 0, 0, 250 if is_vertical else 235), align="center")
 
     text_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     td = ImageDraw.Draw(text_layer)
@@ -272,10 +300,29 @@ def create_main_title_png(
         td.rectangle([cx - div_half_w, divider_y, cx + div_half_w, divider_y + max(2, int(round(4 * s)))], fill=(255, 255, 255, 220))
     draw_tracked_text(td, line2, font_sub, track2, cx, y2, (248, 248, 248, 250), align="center")
 
-    comp = Image.alpha_composite(soft_shadow, crisp_shadow)
-    comp = Image.alpha_composite(soft_shadow, comp)
+    if scrim_alpha > 0.0:
+        scrim_a = int(round(255 * min(0.85, max(0.0, float(scrim_alpha)))))
+        scrim_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        scd = ImageDraw.Draw(scrim_layer)
+        w1 = measure_tracked_text(scd, line1, font_main, track1)
+        w2 = measure_tracked_text(scd, line2, font_sub, track2)
+        block_half_w = int(round(max(w1, w2) * 0.56)) + max(24, int(round(120 * s)))
+        top_y = y1 - max(18, int(round(88 * s)))
+        bot_y = y2 + font_sub.size + max(18, int(round(88 * s)))
+        scd.ellipse([max(0, cx - block_half_w), max(0, top_y), min(width, cx + block_half_w), min(height, bot_y)], fill=(0, 0, 0, scrim_a))
+        scrim_layer = scrim_layer.filter(ImageFilter.GaussianBlur(radius=max(16, int(round(90 * s)))))
+        # 局部微羽化黑漸層墊底並略微加強陰影，確保亮色花海／天空背景下白字主標銳利易讀
+        shadow_blur = max(shadow_blur, max(4, int(round(14 * s))))
+        soft_shadow = soft_shadow.filter(ImageFilter.GaussianBlur(radius=max(2, int(round(3 * s)))))
+        comp = Image.alpha_composite(scrim_layer, soft_shadow)
+        comp = Image.alpha_composite(comp, soft_shadow)
+        comp = Image.alpha_composite(comp, crisp_shadow)
+    else:
+        comp = Image.alpha_composite(soft_shadow, crisp_shadow)
+        comp = Image.alpha_composite(soft_shadow, comp)
     final_img = Image.alpha_composite(comp, text_layer)
-    return save_tight_overlay_png(final_img, out_png, pad=12, tight=tight_crop)
+    out_pad = max(12, int(round(36 * s))) if scrim_alpha > 0.0 else 12
+    return save_tight_overlay_png(final_img, out_png, pad=out_pad, tight=tight_crop)
 
 
 def create_lower_left_caption_png(
@@ -309,9 +356,9 @@ def create_lower_left_caption_png(
         fd.rectangle(
             [x_left - gap_x - accent_w, int(round(bar_center_y - accent_half_h)),
              x_left - gap_x, int(round(bar_center_y + accent_half_h))],
-            fill=(255, 255, 255, 220),
+            fill=(255, 255, 255, 245),
         )
-        draw_tracked_text(fd, text, font, tracking, x_left, y_pos, (255, 255, 255, 245), align="left")
+        draw_tracked_text(fd, text, font, tracking, x_left, y_pos, (255, 255, 255, 255), align="left")
         return save_tight_overlay_png(fg, out_png, pad=8, tight=tight_crop)
 
     # 全滿版（特別是 9:16 Reels / Shorts）：固定左邊距 x=54 (@1080p) 與固定膠囊 Y 高度，長字串自動微縮 10% 防貼邊
@@ -444,19 +491,20 @@ def create_outro_png(
     text: str,
     width: int = TARGET_WIDTH,
     height: int = TARGET_HEIGHT,
+    font_scale: float = 1.0,
     tight_crop: bool = False,
 ) -> Tuple[int, int]:
     is_vertical = height > width
     if is_vertical:
         s = width / 2160.0
-        tracking = max(2, int(round(width * 0.0048)))
-        font = fit_font_size(FONT_HELV, 1, text, max(12, int(round(width * 0.025))), tracking, width * 0.86, min_size=max(10, int(round(26 * s))))
+        tracking = max(2, int(round(width * 0.0048 * font_scale)))
+        font = fit_font_size(FONT_HELV, 1, text, max(12, int(round(width * 0.025 * font_scale))), tracking, width * 0.86, min_size=max(10, int(round(26 * s))))
         y_pos = int(round(height * 0.46))
     else:
         s = width / 3840.0
-        tracking = max(4, int(round(12 * s)))
-        font = ImageFont.truetype(FONT_HELV, max(12, int(round(36 * s))), index=1)
-        y_pos = height // 2 - int(round(20 * s))
+        tracking = max(4, int(round(12 * font_scale * s)))
+        font = ImageFont.truetype(FONT_HELV, max(14, int(round(36 * font_scale * s))), index=1)
+        y_pos = height // 2 - int(round(20 * font_scale * s))
     cx = width // 2
 
     shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -467,6 +515,6 @@ def create_outro_png(
 
     fg = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     fd = ImageDraw.Draw(fg)
-    draw_tracked_text(fd, text, font, tracking, cx, y_pos, (255, 255, 255, 252), align="center")
+    draw_tracked_text(fd, text, font, tracking, cx, y_pos, (255, 255, 255, 255), align="center")
     final_img = Image.alpha_composite(shadow, fg)
     return save_tight_overlay_png(final_img, out_png, pad=10, tight=tight_crop)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from reelcraft.contrast import audit_region_contrast
 from reelcraft.models import (
@@ -18,6 +18,9 @@ from reelcraft.models import (
     ThemeProject,
 )
 from reelcraft.overlays import draw_tracked_text, fit_font_size, measure_tracked_text
+
+
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 
 
 def build_thumbnail_gradient_overlay(width: int, height: int, is_vertical: bool) -> Image.Image:
@@ -84,9 +87,11 @@ def render_thumbnails(project: ThemeProject):
             H = spec.height or default_h
             is_vert_thumb = H > W
 
-            out_png = tmp / f"{spec.src_file}_{spec.timestamp}.png"
+            src_path = Path(spec.src_file) if Path(spec.src_file).is_absolute() else (project.source_dir / spec.src_file)
+            out_png = tmp / f"{src_path.stem}_{spec.timestamp}.png"
             vf = []
-            if spec.hdr:
+            is_image = src_path.suffix.lower() in IMAGE_SUFFIXES
+            if spec.hdr and not is_image:
                 vf.append("colorspace=all=bt709:iall=bt2020:fast=0,eq=gamma=0.92:saturation=1.12,format=rgb24")
             else:
                 vf.append("format=rgb24")
@@ -96,11 +101,21 @@ def render_thumbnails(project: ThemeProject):
                 vf.append(f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}")
             vf.append(project.thumb_color_grade)
 
-            subprocess.run([
-                FFMPEG_BIN, "-y", "-v", "error", "-ss", f"{spec.timestamp:.2f}",
-                "-i", str(project.source_dir / spec.src_file), "-vframes", "1",
-                "-vf", ",".join(vf), str(out_png),
-            ], check=True)
+            if is_image:
+                oriented_png = tmp / f"oriented_{src_path.stem}_{spec.timestamp}.png"
+                with Image.open(src_path) as raw_im:
+                    ImageOps.exif_transpose(raw_im).convert("RGB").save(oriented_png, format="PNG")
+                subprocess.run([
+                    FFMPEG_BIN, "-y", "-v", "error",
+                    "-i", str(oriented_png), "-vframes", "1",
+                    "-vf", ",".join(vf), str(out_png),
+                ], check=True)
+            else:
+                subprocess.run([
+                    FFMPEG_BIN, "-y", "-v", "error", "-ss", f"{spec.timestamp:.2f}",
+                    "-i", str(src_path), "-vframes", "1",
+                    "-vf", ",".join(vf), str(out_png),
+                ], check=True)
 
             if spec.inpaint_spots:
                 im_cv = cv2.imread(str(out_png))

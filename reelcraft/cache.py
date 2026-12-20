@@ -3,10 +3,14 @@
 import hashlib
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Optional, Tuple
 
 import numpy as np
+from PIL import Image, ImageOps
+
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 
 from reelcraft.models import (
     CACHE_SCHEMA_VERSION,
@@ -112,6 +116,10 @@ def build_clip_cache_key(
         key_dict["py"] = round(float(item["pan_y"]), 4)
     if lut_path is not None:
         key_dict["lut"] = str(lut_path.resolve())
+    if Path(item["file"]).suffix.lower() in IMAGE_SUFFIXES:
+        key_dict["still_mode"] = "subpixel_v2"
+    if bool(item.get("stabilize", False)):
+        key_dict["stab"] = True
     key_str = json.dumps(key_dict, sort_keys=True)
     h_key = hashlib.md5(key_str.encode("utf-8")).hexdigest()[:16]
     return key_dict, h_key
@@ -190,6 +198,250 @@ def build_clip_vf(
     return ",".join(vf_parts)
 
 
+def _render_still_image_clip(
+    src_path: Path,
+    clip_out: Path,
+    item: dict,
+    target_w: int,
+    target_h: int,
+    target_fps: int,
+    lut_path: Optional[Path],
+) -> None:
+    """使用浮點子像素仿射變換 (cv2.warpAffine) 算圖靜態照片 Ken Burns，完全消除整數像素階梯抖動。"""
+    import cv2
+
+    dur = float(item["dur"])
+    base_s = float(item.get("base_scale", 1.0))
+    crop_down = bool(item.get("crop_down", False))
+    crop_up = bool(item.get("crop_up", False))
+    crop_left = bool(item.get("crop_left", False))
+    crop_right = bool(item.get("crop_right", False))
+    pan_x = item.get("pan_x")
+    pan_y = item.get("pan_y")
+
+    if pan_x is not None:
+        rx = max(0.0, min(1.0, (float(pan_x) + 1.0) / 2.0))
+    elif crop_left:
+        rx = 0.0
+    elif crop_right:
+        rx = 1.0
+    else:
+        rx = 0.5
+
+    if pan_y is not None:
+        ry = max(0.0, min(1.0, (float(pan_y) + 1.0) / 2.0))
+    elif crop_up:
+        ry = 0.0
+    elif crop_down:
+        ry = 1.0
+    else:
+        ry = 0.5
+
+    with Image.open(src_path) as raw_im:
+        img_rgb = np.asarray(ImageOps.exif_transpose(raw_im).convert("RGB"))
+
+    src_h, src_w = img_rgb.shape[:2]
+    # 若原圖大於輸出解析度 2.5 倍以上，預先以 INTER_AREA 降采樣保留 >2 倍超採樣餘裕，避免摩爾紋並加速運算
+    max_ratio = max(src_w / float(target_w), src_h / float(target_h))
+    if max_ratio > 2.5:
+        scale_pre = 2.5 / max_ratio
+        pre_w = max(target_w, int(round(src_w * scale_pre)))
+        pre_h = max(target_h, int(round(src_h * scale_pre)))
+        img_rgb = cv2.resize(img_rgb, (pre_w, pre_h), interpolation=cv2.INTER_AREA)
+        src_h, src_w = img_rgb.shape[:2]
+
+    cover_s = max(target_w / float(src_w), target_h / float(src_h))
+    n_frames = max(1, int(round(dur * target_fps)))
+    do_zoom = bool(item.get("zoom", False))
+
+    vf_parts = []
+    if lut_path is not None:
+        vf_parts.append(f"lut3d=file='{escape_ffmpeg_filter_path(lut_path.resolve())}'")
+    if item.get("exposure"):
+        vf_parts.append(item["exposure"])
+    vf_parts.append("setsar=1,format=yuv420p")
+    vf_str = ",".join(vf_parts)
+
+    cmd = [
+        FFMPEG_BIN, "-y", "-v", "error",
+        "-f", "rawvideo", "-pix_fmt", "rgb24",
+        "-s", f"{target_w}x{target_h}", "-r", str(target_fps), "-i", "pipe:0",
+        "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+        "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str,
+        "-c:v", "hevc_videotoolbox", "-b:v", "65M", "-tag:v", "hvc1",
+        "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
+        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+        "-c:a", "pcm_s16le", "-shortest", str(clip_out),
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert proc.stdin is not None
+    broken_pipe = False
+    try:
+        denom = max(1, n_frames - 1)
+        for i in range(n_frames):
+            prog = (i / float(denom)) if do_zoom else 0.0
+            s = cover_s * (base_s + 0.035 * prog)
+            win_w = target_w / s
+            win_h = target_h / s
+            ox = (src_w - win_w) * rx
+            oy = (src_h - win_h) * ry
+            mat = np.array([[s, 0.0, -ox * s], [0.0, s, -oy * s]], dtype=np.float64)
+            frame = cv2.warpAffine(
+                img_rgb, mat, (target_w, target_h),
+                flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,
+            )
+            proc.stdin.write(frame.tobytes())
+    except BrokenPipeError:
+        broken_pipe = True
+    finally:
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
+    stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
+    if proc.stderr is not None:
+        proc.stderr.close()
+    rc = proc.wait()
+    if rc != 0 or broken_pipe:
+        err_msg = stderr_bytes.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"靜態照片子像素 Ken Burns 算圖失敗 ({src_path.name}, rc={rc}): {err_msg}")
+
+
+def _stabilize_video_clip(
+    raw_clip: Path,
+    clip_out: Path,
+    target_w: int,
+    target_h: int,
+    target_fps: int,
+) -> None:
+    """使用 2-pass OpenCV 光流軌跡高斯平滑防手震（零黑邊 1.07x 裁切補償），並無損保留原音軌。"""
+    import cv2
+
+    cap = cv2.VideoCapture(str(raw_clip))
+    if not cap.isOpened():
+        raise RuntimeError(f"無法開啟防手震暫存影片：{raw_clip}")
+
+    proxy_s = (640.0 / float(target_w)) if target_w > 640 else 1.0
+    proxy_w = max(1, int(round(target_w * proxy_s)))
+    proxy_h = max(1, int(round(target_h * proxy_s)))
+
+    transforms = [(0.0, 0.0, 0.0)]
+    prev_gray = None
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            if proxy_s < 1.0:
+                gray = cv2.resize(gray, (proxy_w, proxy_h), interpolation=cv2.INTER_AREA)
+
+            if prev_gray is None:
+                prev_gray = gray
+                continue
+
+            prev_pts = cv2.goodFeaturesToTrack(
+                prev_gray, maxCorners=200, qualityLevel=0.01, minDistance=20, blockSize=3,
+            )
+            dx, dy, da = 0.0, 0.0, 0.0
+            if prev_pts is not None and len(prev_pts) >= 12:
+                curr_pts, status, _ = cv2.calcOpticalFlowPyrLK(prev_gray, gray, prev_pts, None)
+                if curr_pts is not None and status is not None:
+                    mask = status.reshape(-1) == 1
+                    p0 = prev_pts[mask]
+                    p1 = curr_pts[mask]
+                    if len(p0) >= 12:
+                        mat, inliers = cv2.estimateAffinePartial2D(
+                            p0, p1, method=cv2.RANSAC, ransacReprojThreshold=3.0,
+                        )
+                        if mat is not None and inliers is not None and int(inliers.sum()) >= 12:
+                            dx = float(mat[0, 2]) / proxy_s
+                            dy = float(mat[1, 2]) / proxy_s
+                            da = float(np.arctan2(mat[1, 0], mat[0, 0]))
+            transforms.append((dx, dy, da))
+            prev_gray = gray
+    finally:
+        cap.release()
+
+    n_frames = len(transforms)
+    if n_frames <= 1:
+        raise RuntimeError(f"防手震偵測幀數不足 ({n_frames})：{raw_clip}")
+
+    tr_arr = np.asarray(transforms, dtype=np.float64)
+    traj = np.cumsum(tr_arr, axis=0)
+    sigma = max(8.0, float(target_fps) * 0.55)
+    radius = int(round(sigma * 2.5))
+    k_x = np.arange(-radius, radius + 1, dtype=np.float64)
+    kernel = np.exp(-0.5 * (k_x / sigma) ** 2)
+    kernel /= kernel.sum()
+
+    smooth_traj = np.zeros_like(traj)
+    pad_mode = "reflect" if n_frames > radius else "edge"
+    for c in range(3):
+        padded = np.pad(traj[:, c], (radius, radius), mode=pad_mode)
+        smooth_traj[:, c] = np.convolve(padded, kernel, mode="valid")
+
+    corr = smooth_traj - traj
+    max_dx = 0.030 * float(target_w)
+    max_dy = 0.030 * float(target_h)
+    max_da = 0.015
+    corr[:, 0] = np.clip(corr[:, 0], -max_dx, max_dx)
+    corr[:, 1] = np.clip(corr[:, 1], -max_dy, max_dy)
+    corr[:, 2] = np.clip(corr[:, 2], -max_da, max_da)
+
+    border_zoom = 1.07
+    cx, cy = float(target_w) / 2.0, float(target_h) / 2.0
+
+    cmd = [
+        FFMPEG_BIN, "-y", "-v", "error",
+        "-f", "rawvideo", "-pix_fmt", "bgr24",
+        "-s", f"{target_w}x{target_h}", "-r", str(target_fps), "-i", "pipe:0",
+        "-i", str(raw_clip),
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "hevc_videotoolbox", "-b:v", "65M", "-tag:v", "hvc1",
+        "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
+        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+        "-c:a", "copy", "-shortest", str(clip_out),
+    ]
+    cap2 = cv2.VideoCapture(str(raw_clip))
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert proc.stdin is not None
+    broken_pipe = False
+    try:
+        idx = 0
+        while True:
+            ok, frame = cap2.read()
+            if not ok:
+                break
+            dx_c, dy_c, da_c = corr[min(idx, n_frames - 1)]
+            cos_a = float(np.cos(da_c)) * border_zoom
+            sin_a = float(np.sin(da_c)) * border_zoom
+            tx = (1.0 - cos_a) * cx + sin_a * cy + float(dx_c)
+            ty = -sin_a * cx + (1.0 - cos_a) * cy + float(dy_c)
+            warp_m = np.array([[cos_a, -sin_a, tx], [sin_a, cos_a, ty]], dtype=np.float64)
+            out_frame = cv2.warpAffine(
+                frame, warp_m, (target_w, target_h),
+                flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,
+            )
+            proc.stdin.write(out_frame.tobytes())
+            idx += 1
+    except BrokenPipeError:
+        broken_pipe = True
+    finally:
+        cap2.release()
+        try:
+            proc.stdin.close()
+        except Exception:
+            pass
+    stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
+    if proc.stderr is not None:
+        proc.stderr.close()
+    rc = proc.wait()
+    if rc != 0 or broken_pipe:
+        err_msg = stderr_bytes.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"防手震影片算圖失敗 ({raw_clip.name}, rc={rc}): {err_msg}")
+
+
 def get_cached_clip(
     source_dir: Path,
     cache_dir: Path,
@@ -210,15 +462,29 @@ def get_cached_clip(
         actual_dur, _ = probe_stream_info(clip_out)
         return clip_out, actual_dur
 
-    src_path = source_dir / item["file"]
+    src_path = Path(item["file"]) if Path(item["file"]).is_absolute() else (source_dir / item["file"])
     start = item["start"]
     dur = item["dur"]
+    is_image = src_path.suffix.lower() in IMAGE_SUFFIXES
 
     vf_str = build_clip_vf(item, target_w=target_w, target_h=target_h, target_fps=target_fps, lut_path=lut_path)
     af_str = (
         f"aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{dur:.3f},"
         f"afade=t=in:st=0:d=0.025,afade=t=out:st={max(0.0, dur - 0.025):.3f}:d=0.025"
     )
+
+    if is_image:
+        _render_still_image_clip(
+            src_path=src_path,
+            clip_out=clip_out,
+            item=item,
+            target_w=target_w,
+            target_h=target_h,
+            target_fps=target_fps,
+            lut_path=lut_path,
+        )
+        actual_dur, _ = probe_stream_info(clip_out)
+        return clip_out, actual_dur
 
     _, src_has_audio = probe_stream_info(src_path)
     cmd = [FFMPEG_BIN, "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(src_path)]
@@ -230,12 +496,30 @@ def get_cached_clip(
             "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str,
         ]
 
+    use_stabilize = bool(item.get("stabilize", False))
+    prestab_out = (cache_dir / f"clip_{h_key}_prestab.mov") if use_stabilize else None
+    render_target = prestab_out if prestab_out is not None else clip_out
+
     cmd += [
         "-c:v", "hevc_videotoolbox", "-b:v", "65M", "-tag:v", "hvc1",
         "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-        "-c:a", "pcm_s16le", "-shortest", str(clip_out),
+        "-c:a", "pcm_s16le", "-shortest", str(render_target),
     ]
-    subprocess.run(cmd, check=True)
+    if use_stabilize and prestab_out is not None:
+        try:
+            subprocess.run(cmd, check=True)
+            _stabilize_video_clip(
+                raw_clip=prestab_out,
+                clip_out=clip_out,
+                target_w=target_w,
+                target_h=target_h,
+                target_fps=target_fps,
+            )
+        finally:
+            if prestab_out.exists():
+                prestab_out.unlink()
+    else:
+        subprocess.run(cmd, check=True)
     actual_dur, _ = probe_stream_info(clip_out)
     return clip_out, actual_dur

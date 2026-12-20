@@ -132,13 +132,16 @@ def render_edition(
         for cap_text, cap_st, cap_dur in caption_events:
             print(f"  [小標] {int(cap_st//60):02d}:{cap_st%60:04.1f} ({cap_dur:.1f}s) -> {cap_text}")
 
+        black_hold_sec = max(0.0, float(getattr(project, "outro_black_hold_sec", 0.0) or 0.0))
         outro_dur = project.outro_dur_sec
-        outro_st = max(0.0, total_dur - outro_dur)
         has_custom_intro = bool(getattr(ed, "custom_intro_video", None) and Path(ed.custom_intro_video).exists())
         has_custom_outro = bool(ed.custom_outro_video and Path(ed.custom_outro_video).exists())
         skip_title_for_intro = bool(has_custom_intro and getattr(ed, "custom_intro_skip_title", True))
         has_title = (not skip_title_for_intro) and bool(project.title_main or project.title_sub)
         has_text_outro = (not has_custom_outro) and bool(project.outro_text)
+        use_black_outro_hold = has_text_outro and (black_hold_sec > 0.0)
+        final_dur = total_dur + (black_hold_sec if use_black_outro_hold else 0.0)
+        outro_st = total_dur if use_black_outro_hold else max(0.0, total_dur - outro_dur)
 
         # M4: 局部背景亮度自動感知與動態壓暗保護
         if project.auto_contrast and ordered:
@@ -155,7 +158,7 @@ def render_edition(
                         )
                         intro_dim_alpha = rec_dim
 
-            if has_text_outro:
+            if has_text_outro and not use_black_outro_hold:
                 last_cp, last_dur, _ = ordered[-1]
                 y_mean_out, y_p85_out = measure_region_luma(last_cp, max(0.0, last_dur - outro_dur * 0.65), box_roi)
                 if y_p85_out > 155.0 or y_mean_out > 115.0:
@@ -183,6 +186,8 @@ def render_edition(
                 seal=project.title_seal,
                 accent_rgba=project.title_accent_rgba,
                 bar_h=bar_h,
+                scrim_alpha=project.title_scrim_alpha,
+                y_ratio=project.title_y_ratio,
             )
         title_end = project.title_fade_out_start + project.title_fade_out_sec
         title_loop_dur = title_end + 0.5
@@ -221,7 +226,9 @@ def render_edition(
         if has_text_outro:
             outro_ox, outro_oy = create_outro_png(
                 outro_png, project.outro_text,
-                width=target_w, height=target_h, tight_crop=True,
+                width=target_w, height=target_h,
+                font_scale=getattr(project, "outro_font_scale", 1.0),
+                tight_crop=True,
             )
 
         inputs = []
@@ -293,6 +300,8 @@ def render_edition(
             base_filters.append(f"fade=t=in:st=0:d={fade_in_sec:.2f}")
         if not has_custom_outro:
             base_filters.append(f"fade=t=out:st={fade_out_st:.3f}:d={fade_out_sec:.2f}")
+            if use_black_outro_hold:
+                base_filters.append(f"tpad=stop_mode=add:stop_duration={black_hold_sec:.2f}:color=black")
         base_filters[-1] = f"{base_filters[-1]}[v_base]"
         filter_lines.append(",".join(base_filters))
 
@@ -342,6 +351,8 @@ def render_edition(
             af_parts.append(f"afade=t=in:st=0:d={fade_in_sec:.2f}")
         if not has_custom_outro:
             af_parts.append(f"afade=t=out:st={fade_out_st:.3f}:d={fade_out_sec:.2f}")
+            if use_black_outro_hold:
+                af_parts.append(f"apad=pad_dur={black_hold_sec:.2f}")
         af_chain = ",".join(af_parts) if af_parts else "anull"
 
         if has_custom_outro:
@@ -354,7 +365,7 @@ def render_edition(
                 f"[{outro_in}:v]format=rgba,fade=t=in:st=0:d={outro_fi:.2f}:alpha=1,"
                 f"fade=t=out:st={max(0.3, outro_dur - outro_fo):.2f}:d={outro_fo:.2f}:alpha=1,setpts=PTS+{outro_st:.3f}/TB[outro_anim]"
             )
-            filter_lines.append(f"{prev_ov}[outro_anim]overlay={outro_ox}:{outro_oy}:enable='between(t,{outro_st:.3f},{total_dur:.3f})':eof_action=pass,format=yuv420p[vout]")
+            filter_lines.append(f"{prev_ov}[outro_anim]overlay={outro_ox}:{outro_oy}:enable='between(t,{outro_st:.3f},{final_dur:.3f})':eof_action=pass,format=yuv420p[vout]")
             filter_lines.append(f"{a_merged}{af_chain}[aout]")
         else:
             filter_lines.append(f"{prev_ov}format=yuv420p[vout]")
@@ -397,9 +408,15 @@ def render_edition(
             if not intro_has_audio:
                 intro_inputs += ["-f", "lavfi", "-t", f"{intro_v_dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
                 a0_ref = "[2:a]"
+            intro_bar_vf = (
+                f",drawbox=x=0:y=0:w={target_w}:h={bar_h}:color=black:t=fill,"
+                f"drawbox=x=0:y={target_h - bar_h}:w={target_w}:h={bar_h}:color=black:t=fill"
+                if bar_h > 0
+                else ""
+            )
             xf_intro_fc = (
                 f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                f"crop={target_w}:{target_h},settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v0];"
+                f"crop={target_w}:{target_h}{intro_bar_vf},settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v0];"
                 f"[1:v]settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v1];"
                 f"[v0][v1]xfade=transition={ed.custom_intro_trans}:duration={xf_dur:.2f}:offset={xf_off:.3f},format=yuv420p[vout];"
                 f"{a0_ref}aformat=sample_rates=48000:channel_layouts=stereo[a0];"
@@ -457,6 +474,9 @@ def render_edition(
             ], check=True)
             raw_out = merged_raw
             total_dur, _ = probe_stream_info(raw_out)
+
+        if use_black_outro_hold and not has_custom_intro and not has_custom_outro:
+            total_dur = final_dur
 
         use_bgm = (
             project.music_dir is not None

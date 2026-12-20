@@ -257,6 +257,92 @@ def key_blue_sky_to_rgba(
     return np.clip(rgba + 0.5, 0.0, 255.0).astype(np.uint8)
 
 
+def chroma_key_green_to_rgba(
+    rgb: np.ndarray,
+    *,
+    bleed_rgb: Tuple[int, int, int] = (232, 212, 220),
+    low_excess: float = 4.0,
+    high_excess: float = 165.0,
+    erode_rim_px: int = 1,
+    min_speck_area: Optional[int] = None,
+) -> np.ndarray:
+    """Convert an RGB image on a #00FF00 chroma-green backdrop into a clean despill-corrected RGBA array.
+
+    Ideal for pink/white cherry blossoms, drifting petals, and warm lanterns where magenta keying
+    would otherwise despill sakura pinks toward grey-green.
+    """
+    arr = np.asarray(rgb, dtype=np.float32)
+    if arr.ndim != 3 or arr.shape[2] < 3:
+        raise ValueError(f"Expected RGB shape (H, W, 3+), got {arr.shape}")
+    arr = arr[..., :3]
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    h, w = r.shape
+
+    x_left = min(2, w - 1)
+    x_right = max(0, w - 3)
+    y_top = min(2, h - 1)
+    y_quarter = min(h // 4, h - 1)
+    samples = np.array([
+        arr[y_top, x_left],
+        arr[y_top, w // 2],
+        arr[y_top, x_right],
+        arr[y_quarter, x_left],
+        arr[y_quarter, x_right],
+    ])
+    g_s = samples[:, 1] - np.maximum(samples[:, 0], samples[:, 2])
+    valid = samples[g_s > 160]
+    key = np.median(valid, axis=0) if len(valid) > 0 else np.array([0.0, 255.0, 0.0], dtype=np.float32)
+    kr, kg, kb = float(key[0]), float(key[1]), float(key[2])
+    key_scale = max(kg - max(kr, kb), 200.0)
+
+    g_excess = g - np.maximum(r, b)
+    alpha = np.clip((high_excess - g_excess) / (high_excess - low_excess), 0.0, 1.0)
+    alpha = np.where((alpha > 0.0) & (alpha < 1.0), np.power(alpha, 1.15), alpha)
+    dist_key = np.sqrt((r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2)
+    alpha = np.where((dist_key < 48.0) | (g_excess >= high_excess), 0.0, alpha)
+
+    # Exact green despill + bounded unpremultiply to remove green halo around white/pink petals
+    spill = np.maximum(0.0, g_excess)
+    rc = r
+    gc = g - spill
+    bc = b
+
+    true_a = np.clip(1.0 - spill / key_scale, 0.28, 1.0)
+    unmix = g_excess > 3.0
+    fr = np.where(unmix, np.clip(rc / true_a, 0.0, 255.0), r)
+    fg = np.where(unmix, np.clip(gc / true_a, 0.0, 255.0), g)
+    fb = np.where(unmix, np.clip(bc / true_a, 0.0, 255.0), b)
+
+    if erode_rim_px > 0:
+        fg_bin = (alpha > 0.04).astype(np.uint8)
+        eroded = cv2.erode(fg_bin, np.ones((3, 3), np.uint8), iterations=int(erode_rim_px))
+        rim = (fg_bin == 1) & (eroded == 0) & (g_excess > 8.0)
+        fg = np.where(rim, np.minimum(fg, np.maximum(fr, fb) * 0.94), fg)
+
+    br, bg, bb = bleed_rgb
+    zero = alpha <= 0.04
+    alpha = np.where(zero, 0.0, alpha)
+    fr = np.where(zero, float(br), fr)
+    fg = np.where(zero, float(bg), fg)
+    fb = np.where(zero, float(bb), fb)
+
+    speck_thresh = max(16, (h * w) // 40000) if min_speck_area is None else int(min_speck_area)
+    if speck_thresh > 0:
+        bin_mask = (alpha > 0.04).astype(np.uint8)
+        num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
+        keep = np.zeros_like(bin_mask, dtype=bool)
+        for lbl in range(1, num_labels):
+            if stats[lbl, cv2.CC_STAT_AREA] >= speck_thresh:
+                keep |= (labels == lbl)
+        alpha = np.where(keep, alpha, 0.0)
+        fr = np.where(keep, fr, float(br))
+        fg = np.where(keep, fg, float(bg))
+        fb = np.where(keep, fb, float(bb))
+
+    rgba = np.stack([fr, fg, fb, alpha * 255.0], axis=-1)
+    return np.clip(rgba + 0.5, 0.0, 255.0).astype(np.uint8)
+
+
 def chroma_key_file(
     src_path: Path,
     out_path: Path,
@@ -270,7 +356,7 @@ def chroma_key_file(
     erode_rim_px: int = 1,
     quality: int = 86,
 ) -> Path:
-    """Chroma-key an input image file (`magenta` or `bluesky`) and save a sized RGBA layer."""
+    """Chroma-key an input image file (`magenta`, `green`, or `bluesky`) and save a sized RGBA layer."""
     src_path = Path(src_path)
     if not src_path.exists():
         raise FileNotFoundError(f"找不到來源圖層：{src_path}")
@@ -287,11 +373,20 @@ def chroma_key_file(
             high_excess=high_excess,
             erode_rim_px=erode_rim_px,
         )
+    elif mode == "green":
+        eff_bleed = bleed_rgb or (232, 212, 220)
+        rgba = chroma_key_green_to_rgba(
+            rgb,
+            bleed_rgb=eff_bleed,
+            low_excess=low_excess,
+            high_excess=min(high_excess, 165.0),
+            erode_rim_px=erode_rim_px,
+        )
     elif mode == "bluesky":
         eff_bleed = bleed_rgb or (20, 18, 10)
         rgba = key_blue_sky_to_rgba(rgb, bleed_rgb=eff_bleed)
     else:
-        raise ValueError(f"不支援的去背模式：{mode}（僅支援 magenta / bluesky）")
+        raise ValueError(f"不支援的去背模式：{mode}（僅支援 magenta / green / bluesky）")
 
     rgba = _resize_rgba_premultiplied(rgba, width, height, eff_bleed)
     return _save_image_by_suffix(Image.fromarray(rgba, mode="RGBA"), Path(out_path), quality=quality)

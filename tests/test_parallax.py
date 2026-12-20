@@ -19,6 +19,7 @@ from reelcraft.parallax import (
 )
 from reelcraft.parallax_assets import (
     build_horizontal_wipe_from_vertical,
+    chroma_key_green_to_rgba,
     chroma_key_magenta_to_rgba,
     key_blue_sky_to_rgba,
 )
@@ -36,6 +37,17 @@ class ParallaxAssetsAndSiteTests(unittest.TestCase):
         self.assertEqual(int(rgba[32, 32, 3]), 255)
         self.assertGreater(int(rgba[32, 32, 0]), int(rgba[32, 32, 1]))
         self.assertGreater(int(rgba[32, 32, 1]), int(rgba[32, 32, 2]))
+
+    def test_chroma_key_green_removes_key_and_preserves_pink_sakura(self):
+        rgb = np.full((64, 64, 3), (0, 255, 0), dtype=np.uint8)
+        rgb[18:46, 18:46] = (242, 188, 206)  # pale pink sakura petal
+        rgba = chroma_key_green_to_rgba(rgb, min_speck_area=4)
+
+        self.assertEqual(rgba.shape, (64, 64, 4))
+        self.assertEqual(int(rgba[2, 2, 3]), 0)
+        self.assertEqual(int(rgba[32, 32, 3]), 255)
+        self.assertGreater(int(rgba[32, 32, 0]), int(rgba[32, 32, 1]))
+        self.assertGreater(int(rgba[32, 32, 2]), int(rgba[32, 32, 1]))
 
     def test_key_blue_sky_removes_sky_and_preserves_golden_leaf(self):
         rgb = np.full((64, 64, 3), (64, 118, 196), dtype=np.uint8)
