@@ -223,7 +223,7 @@
       el.style.visibility = "visible";
       el.style.willChange = "transform";
     }
-    el.style.transform = `translate3d(${txPct.toFixed(3)}%, ${tyPct.toFixed(3)}%, 0) scale(${scale.toFixed(4)})`;
+    el.style.transform = `translate3d(${txPct.toFixed(3)}%, ${tyPct.toFixed(3)}%, 0) scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1)`;
   }
 
   function setCopyState(el, state, opacity, yOffsetPx = 0) {
@@ -423,10 +423,28 @@
       setSceneVisible(ref, active);
 
       if (active) {
-        const targetClip = sceneClips[sc.id] || "none";
-        if (ref.el && ref.lastClip !== targetClip) {
-          ref.lastClip = targetClip;
-          ref.el.style.clipPath = targetClip;
+        if (ref.el) {
+          if (wipesCfg.length === 0) {
+            let sceneOp = 1;
+            if (sIdx > 0) {
+              const prevSc = scenesCfg[sIdx - 1];
+              if (prevSc && prevSc.endP > sc.startP) {
+                sceneOp = smoothstep(invLerp(sc.startP, prevSc.endP, p));
+              }
+            }
+            ref.el.style.opacity = sceneOp.toFixed(4);
+            ref.el.style.zIndex = String(10 + sIdx);
+            if (ref.lastClip !== "none") {
+              ref.lastClip = "none";
+              ref.el.style.clipPath = "none";
+            }
+          } else {
+            const targetClip = sceneClips[sc.id] || "none";
+            if (ref.lastClip !== targetClip) {
+              ref.lastClip = targetClip;
+              ref.el.style.clipPath = targetClip;
+            }
+          }
         }
         const tScene = invLerp(sc.startP, sc.endP, p);
 

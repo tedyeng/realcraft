@@ -361,6 +361,66 @@ class TestVideoCriticLifecycleAndVerification(unittest.TestCase):
             self.assertEqual(len(verified["issues"]), 1)
             self.assertIn("caption_y_ratio=0.655", verified["issues"][0]["local_verification"])
 
+    def test_delete_gemini_file_warns_to_stderr_on_failure(self):
+        import io
+        import urllib.error
+        from contextlib import redirect_stderr
+
+        buf = io.StringIO()
+        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")), \
+             redirect_stderr(buf):
+            vc.delete_gemini_file("files/test123", api_key="KEY")
+        self.assertIn("刪除 Gemini 雲端暫存影片失敗 (files/test123)", buf.getvalue())
+
+    def test_verify_overlay_issue_handles_zero_bar_h(self):
+        from reelcraft.models import EditionSpec, ThemeProject
+
+        proj = ThemeProject(
+            theme_id="fullbleed_check",
+            source_dir=Path("."),
+            music_dir=None,
+            output_dir=Path("."),
+            title_main="橫式滿版測試",
+            title_sub="",
+            outro_text="",
+            format_mode="landscape",
+            bar_h=0,
+            editions={"short": EditionSpec(name="Short", output_stem="v", clips=[])},
+        )
+        note = vc.verify_overlay_issue(Path("/nonexistent.mp4"), 5.0, project=proj)
+        self.assertIn("bar_h=0", note)
+        self.assertNotIn("底部遮幅黑邊內", note)
+
+    def test_preflight_respects_zero_trans_dur_and_preserves_order(self):
+        from reelcraft.models import EditionSpec, ThemeProject, clip
+
+        with tempfile.TemporaryDirectory() as td:
+            src_dir = Path(td)
+            proj = ThemeProject(
+                theme_id="pf_order",
+                source_dir=src_dir,
+                music_dir=None,
+                output_dir=src_dir,
+                title_main="預檢測試",
+                title_sub="",
+                outro_text="",
+                scene_xfade_sec=0.5,
+                editions={
+                    "short": EditionSpec(
+                        name="Short",
+                        output_stem="pf",
+                        clips=[
+                            clip("a.jpg", 0.0, 3.0),
+                            clip("b.jpg", 0.0, 4.0, trans="fade", trans_dur=0.0),
+                            clip("c.jpg", 0.0, 2.5, trans="fade"),
+                        ],
+                    )
+                },
+            )
+            rep = mc.preflight_check_edition(proj, "short")
+            # 3.0 + 4.0 - 0.0 + 2.5 - 0.5 = 9.0 (trans_dur=0.0 must NOT fallback to 0.5)
+            self.assertAlmostEqual(rep["estimated_duration"], 9.0, places=2)
+
 
 if __name__ == "__main__":
     unittest.main()

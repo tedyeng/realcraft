@@ -447,7 +447,7 @@ def resolve_parallax_bgm(
 
     eff_music_dir = (music_dir or (Path.home() / "Music" / "audiojungle")).expanduser()
     if bgm_norm.lower() == "auto":
-        from music_catalog import rank_bgm_candidates, scan_music_directory
+        from reelcraft.music import rank_bgm_candidates, scan_music_directory
 
         catalog = scan_music_directory(eff_music_dir)
         ranked = rank_bgm_candidates(
@@ -470,7 +470,7 @@ def resolve_parallax_bgm(
         raise FileNotFoundError(f"找不到指定的配樂檔案：{bgm}")
 
     try:
-        from music_catalog import analyze_bgm_track
+        from reelcraft.music import analyze_bgm_track
 
         info = analyze_bgm_track(candidate)
         rec_dur = round(float(info["natural_end_sec"]) + 1.0, 2) if info.get("has_natural_tail") else None
@@ -592,10 +592,10 @@ def main(argv: Optional[List[str]] = None):
     p_rec.add_argument("--clean-ui", action="store_true", help="電影潔淨錄影模式（隱藏角落按鈕、進度點與結尾行動鈕）")
     p_rec.add_argument("--software", action="store_true", help="使用 libx264 軟體編碼")
 
-    p_key = sub.add_parser("key", help="執行洋紅 #FF00FF 或藍天前景色鍵去背與溢色修邊")
+    p_key = sub.add_parser("key", help="執行洋紅 #FF00FF、純綠 #00FF00 或藍天前景色鍵去背與溢色修邊")
     p_key.add_argument("--src", type=Path, required=True, help="來源圖片路徑")
     p_key.add_argument("--out", type=Path, required=True, help="輸出 RGBA WebP/PNG 路徑")
-    p_key.add_argument("--mode", choices=["magenta", "bluesky"], default="magenta", help="去背模式")
+    p_key.add_argument("--mode", choices=["magenta", "green", "bluesky"], default="magenta", help="去背模式")
     p_key.add_argument("--width", type=int, default=3840)
     p_key.add_argument("--height", type=int, default=2160)
     p_key.add_argument("--bleed", type=str, default="", help="透明底色溢出補償 r,g,b（例如 14,18,16）")

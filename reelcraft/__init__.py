@@ -1,6 +1,6 @@
 """ReelCraft modular video curation and 4K rendering engine."""
 
-__version__ = "2.4.0"
+__version__ = "2.6.0"
 
 from reelcraft.audio import (
     build_dynamic_audio_filters,
@@ -36,6 +36,7 @@ from reelcraft.models import (
     EditionSpec,
     ThemeProject,
     ThumbnailSpec,
+    YouTubePublishSpec,
     beats,
     clip,
 )
@@ -65,8 +66,10 @@ from reelcraft.renderer import render_edition
 from reelcraft.thumbnails import build_thumbnail_gradient_overlay, render_thumbnails
 from reelcraft.timeline import (
     compute_timeline_plan,
+    extract_chapters_from_description,
     format_youtube_chapters,
     sync_theme_timeline_doc,
+    validate_youtube_chapters,
 )
 
 __all__ = [
@@ -88,6 +91,7 @@ __all__ = [
     "TARGET_WIDTH",
     "ThemeProject",
     "ThumbnailSpec",
+    "YouTubePublishSpec",
     "audit_image_boxes",
     "audit_region_contrast",
     "beats",
@@ -110,6 +114,7 @@ __all__ = [
     "develop_raw_plate",
     "draw_tracked_text",
     "escape_ffmpeg_filter_path",
+    "extract_chapters_from_description",
     "fit_font_size",
     "format_youtube_chapters",
     "get_cached_clip",
@@ -128,4 +133,5 @@ __all__ = [
     "run_theme_cli",
     "save_tight_overlay_png",
     "sync_theme_timeline_doc",
+    "validate_youtube_chapters",
 ]

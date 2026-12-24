@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from cinematic_render_engine import EditionSpec, ThemeProject, ThumbnailSpec, beats, clip, run_theme_cli
+from reelcraft import EditionSpec, ThemeProject, ThumbnailSpec, YouTubePublishSpec, beats, clip, run_theme_cli
 
 PROJECT = ThemeProject(
     theme_id="new_trip_template",
@@ -45,6 +45,8 @@ PROJECT = ThemeProject(
                 # ambient=0.40：單鏡凸顯現場 ASMR 原音（並自動讓 BGM 微幅閃避）；pan_x=0.35：向右微移 35% 構圖
                 clip("DJI_0002.MP4", 2.0, 8.0, trans="fade", zoom=True, base_scale=1.12, pan_x=0.35, ambient=0.40),
             ],
+            # 選用：YouTube 固定中繼欄位（長篇標題／說明建議維護於 docs/themes/<id>.md 並透過 reelcraft publish draft 產生）
+            # youtube=YouTubePublishSpec(category_id="19", playlist="旅遊影片清單", thumbnail_filename="YT縮圖_1_終極電影版.jpg"),
         ),
     },
     thumbnails=[
@@ -57,6 +59,7 @@ PROJECT = ThemeProject(
             main_title="主標題名稱",
             sub_title="副標題亮點描述",
             en_footer="LOCATION  |  YEAR",
+            edition="short",
         ),
     ],
 )

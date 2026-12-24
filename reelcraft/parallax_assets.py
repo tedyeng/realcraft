@@ -108,6 +108,33 @@ def develop_raw_plate(
             tmp_dir.cleanup()
 
 
+def _filter_connected_specks(
+    alpha: np.ndarray,
+    fr: np.ndarray,
+    fg: np.ndarray,
+    fb: np.ndarray,
+    bleed_rgb: Tuple[int, int, int],
+    min_speck_area: int,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """以 O(H*W) NumPy 查表法過濾面積小於 min_speck_area 的孤立雜點，避免 O(K*H*W) 迴圈。"""
+    if min_speck_area <= 0:
+        return alpha, fr, fg, fb
+    bin_mask = (alpha > 0.04).astype(np.uint8)
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
+    if num_labels <= 1:
+        return alpha, fr, fg, fb
+    keep_lbl = stats[:, cv2.CC_STAT_AREA] >= min_speck_area
+    keep_lbl[0] = False
+    keep = keep_lbl[labels]
+    br, bg, bb = bleed_rgb
+    return (
+        np.where(keep, alpha, 0.0),
+        np.where(keep, fr, float(br)),
+        np.where(keep, fg, float(bg)),
+        np.where(keep, fb, float(bb)),
+    )
+
+
 def chroma_key_magenta_to_rgba(
     rgb: np.ndarray,
     *,
@@ -179,17 +206,7 @@ def chroma_key_magenta_to_rgba(
     fb = np.where(zero, float(bb), fb)
 
     speck_thresh = max(16, (h * w) // 40000) if min_speck_area is None else int(min_speck_area)
-    if speck_thresh > 0:
-        bin_mask = (alpha > 0.04).astype(np.uint8)
-        num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
-        keep = np.zeros_like(bin_mask, dtype=bool)
-        for lbl in range(1, num_labels):
-            if stats[lbl, cv2.CC_STAT_AREA] >= speck_thresh:
-                keep |= (labels == lbl)
-        alpha = np.where(keep, alpha, 0.0)
-        fr = np.where(keep, fr, float(br))
-        fg = np.where(keep, fg, float(bg))
-        fb = np.where(keep, fb, float(bb))
+    alpha, fr, fg, fb = _filter_connected_specks(alpha, fr, fg, fb, bleed_rgb, speck_thresh)
 
     rgba = np.stack([fr, fg, fb, alpha * 255.0], axis=-1)
     return np.clip(rgba + 0.5, 0.0, 255.0).astype(np.uint8)
@@ -241,17 +258,7 @@ def key_blue_sky_to_rgba(
     fg = np.where(zero, float(bg), fg)
     fb = np.where(zero, float(bb), fb)
 
-    if min_speck_area > 0:
-        bin_mask = (alpha > 0.04).astype(np.uint8)
-        num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
-        keep = np.zeros_like(bin_mask, dtype=bool)
-        for lbl in range(1, num_labels):
-            if stats[lbl, cv2.CC_STAT_AREA] >= min_speck_area:
-                keep |= (labels == lbl)
-        alpha = np.where(keep, alpha, 0.0)
-        fr = np.where(keep, fr, float(br))
-        fg = np.where(keep, fg, float(bg))
-        fb = np.where(keep, fb, float(bb))
+    alpha, fr, fg, fb = _filter_connected_specks(alpha, fr, fg, fb, bleed_rgb, int(min_speck_area))
 
     rgba = np.stack([fr, fg, fb, alpha * 255.0], axis=-1)
     return np.clip(rgba + 0.5, 0.0, 255.0).astype(np.uint8)
@@ -327,17 +334,7 @@ def chroma_key_green_to_rgba(
     fb = np.where(zero, float(bb), fb)
 
     speck_thresh = max(16, (h * w) // 40000) if min_speck_area is None else int(min_speck_area)
-    if speck_thresh > 0:
-        bin_mask = (alpha > 0.04).astype(np.uint8)
-        num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
-        keep = np.zeros_like(bin_mask, dtype=bool)
-        for lbl in range(1, num_labels):
-            if stats[lbl, cv2.CC_STAT_AREA] >= speck_thresh:
-                keep |= (labels == lbl)
-        alpha = np.where(keep, alpha, 0.0)
-        fr = np.where(keep, fr, float(br))
-        fg = np.where(keep, fg, float(bg))
-        fb = np.where(keep, fb, float(bb))
+    alpha, fr, fg, fb = _filter_connected_specks(alpha, fr, fg, fb, bleed_rgb, speck_thresh)
 
     rgba = np.stack([fr, fg, fb, alpha * 255.0], axis=-1)
     return np.clip(rgba + 0.5, 0.0, 255.0).astype(np.uint8)

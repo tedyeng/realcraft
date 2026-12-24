@@ -8,6 +8,67 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **YouTube Data API v3 Publishing Pipeline (`reelcraft/youtube/`, `reelcraft publish`, Phases 1–3)**:
+  - **Phase 1 — MVP**:
+    - Added `YouTubePublishSpec`, `EditionSpec.youtube`, and `ThumbnailSpec.edition` in `reelcraft/models.py`, plus `extract_chapters_from_description()` and `validate_youtube_chapters()` in `reelcraft/timeline.py` (all optional and 100% backwards-compatible with existing `projects/*.py`).
+    - Added pure-stdlib OAuth 2.0 RFC 8252 PKCE (`S256`) + `state` loopback flow (`127.0.0.1:0`, ignores `/favicon.ico`, checks `"installed"` key, `access_type=offline&prompt=consent`, `0700`/`0600` atomic writes, `invalid_grant` 7-day Testing hint, channel verification) in `reelcraft/youtube/auth.py`.
+    - Added rotation-aware `ffprobe` inspection, quote/comma-aware tag length check, RFC 3339 future schedule validation, preview/720p guard, Shorts detection/warnings, and layered metadata merging in `reelcraft/youtube/metadata.py`.
+    - Added 16 MiB streaming resumable upload (`NoRedirectHandler`, `308 Resume Incomplete` offset recovery, `5xx` query-and-retry, single `401` refresh cap per chunk, `404`/`410` session rebuild, `403 quotaExceeded` fail-fast, `~/.cache/reelcraft/youtube/sessions/` checkpointing with `metadata_hash` invalidation), Shorts `processingDetails` polling before `thumbnails.set`, `status`, and Read-Modify-Write whitelist `update` (strips read-only fields & stale `publishAt`, thumbnail-only skips `videos.list`/`videos.update`) in `reelcraft/youtube/uploader.py`.
+    - Added `reelcraft publish {auth,upload,status,update}` CLI (with immediate `video_id`/URL output, standalone `--video`, `--dry-run`, and `--yes`), `.gitignore`/`.env.example` rules, and `docs/07-youtube-api-setup.md`.
+  - **Phase 2 — Draft Parsing, AI Copy, Playlists & Publish History**:
+    - Added `reelcraft/youtube/draft.py` supporting `docs/themes/<id>.md` parsing (Patterns A, B, and C), edition-scoped `_timeline.md` chapter isolation, optional Gemini `--ai` copy generation (`reelcraft publish draft [--ai]`), and wired Layer 4 doc resolution into `resolve_upload_metadata()`.
+    - Added `reelcraft/youtube/history.py` with paginated playlist matching/creation/insertion (`--playlist`, `--create-playlist`), fast first/last 1 MiB file fingerprinting (`publish_history.json` atomic updates), immediate `video_id` persistence for partial-success recovery, and duplicate-upload guard (override with `--force`).
+  - **Phase 3 — Render Workflow Integration & Multi-Edition Batch Scheduling**:
+    - Integrated opt-in `--publish` (plus `--dry-run`, `--privacy`, `--publish-at`, `--schedule-interval`, `--playlist`, `--cross-link`, `--allow-preview`, `--yes`) into `run_theme_cli` (`reelcraft/cli.py`), blocking `--preview --publish` unless `--allow-preview`, failing fast on invalid `--schedule-interval`, running `--thumbnails` before publishing, and passing the 4K master `_4K.mp4` path instead of `_720p.mp4`/`_1080p.mp4` share files.
+    - Added multi-edition batch support (`--edition short,A` or `all`) and `publish_rendered_editions()` in `reelcraft/youtube/cli.py` with upfront preflight & duplicate checks, `compute_staggered_publish_times()`, and idempotent Read-Modify-Write sibling cross-linking (`append_cross_links_to_description()`).
+    - Added comprehensive offline unit tests in `tests/test_youtube_publish.py`.
+
+---
+
+## [2.6.0] - 2026-12-24
+
+### Added
+- **Cross-Platform Linux / CI Encoding & Font Fallback (`reelcraft/models.py`, `reelcraft/overlays.py`)**:
+  - Added `use_software_encode()`, `_double_bitrate()`, and `video_encoder_args()` so non-macOS hosts or `REELCRAFT_SOFTWARE_ENCODE=1` automatically fall back from VideoToolbox (`hevc_videotoolbox` / `h264_videotoolbox`) to `libx264` with 2× VBV `-bufsize`.
+  - Added `load_truetype_font()` with macOS (Hiragino / Songti TC) → Linux (Noto CJK / DejaVu) → Pillow default fallback, routed across `overlays.py`, `thumbnails.py`, and `gpx.py`.
+- **GitHub Actions CI & Ruff Linting (`.github/workflows/ci.yml`, `pyproject.toml`)**:
+  - Added `[project.optional-dependencies] dev = ["ruff>=0.6.0"]` and `[tool.ruff]` configuration, plus Ubuntu GitHub Actions CI running `ruff check .`, `node --check`, and the full `unittest` suite under `REELCRAFT_SOFTWARE_ENCODE=1`.
+- **Unified Package Modules & Shared Media Utilities (`reelcraft/media.py`, `reelcraft/{scanner,curator,music,critic,gpx}.py`)**:
+  - Consolidated the 5 standalone root scripts into the `reelcraft` package (`reelcraft.scanner`, `reelcraft.curator`, `reelcraft.music`, `reelcraft.critic`, `reelcraft.gpx`) with a shared `reelcraft/media.py` (`IMAGE_SUFFIXES`, `AUDIO_EXTENSIONS`, `top_quartile_sharpness`, `sample_gray_frame`).
+  - Converted root `auto_highlight_edit.py`, `theme_slot_curator.py`, `music_catalog.py`, `video_critic.py`, and `gpx_map_outro.py` into thin `sys.modules` compatibility shims preserving 100% backwards compatibility for CLI invocations, imports, and mocks.
+- **Parallax CLI `--mode green` (`reelcraft/parallax.py`)**:
+  - Exposed `--mode green` in `reelcraft parallax key` CLI alongside `magenta` and `sky`.
+- **Expanded Test Suite (89 Total Tests)**:
+  - Added 22 regression tests across `tests/test_render_engine.py`, `tests/test_music_and_critic.py`, `tests/test_theme_slot_curator.py`, `tests/test_gpx_map_outro.py`, `tests/test_parallax.py`, and `tests/test_recall_scoring.py`, including validation of all 32 `projects/*.py` files.
+
+### Changed
+- **Lossless Intermediate Audio Passes (`reelcraft/renderer.py`)**:
+  - Switched intermediate render passes (prior to custom intro/outro `xfade` or BGM `amix`) to `.mov` + uncompressed `pcm_s16le` so audio is AAC-encoded only once at final output.
+- **Performance Optimizations (`reelcraft/cache.py`, `reelcraft/thumbnails.py`, `reelcraft/parallax_assets.py`, `reelcraft/gpx.py`, `reelcraft/scanner.py`, `reelcraft/music.py`)**:
+  - Single-pass `cv2.warpAffine` + `memoryview` piping for static still clips; resolution-scaled cache bitrate (`8M` / `20M` / `65M`).
+  - Vectorized 1D thumbnail gradient + `np.multiply` (~7× speedup at 1080p); 1D vignette broadcasting and `cv2.convertScaleAbs` fade-out in GPX outro.
+  - Replaced three `O(K·W·H)` connected-component speck-removal loops in `parallax_assets.py` with `O(W·H)` NumPy LUT `_filter_connected_specks`.
+  - Decoded scanner contact sheet frames in memory via `image2pipe` PNG (eliminating temp `.jpg` disk churn) and parallelized `preflight_check_edition` clip probing via `ThreadPoolExecutor`.
+- **Updated `projects/theme_template.py` & Internal Imports**:
+  - Updated all internal `reelcraft/` modules (`cli.py`, `audio.py`, `parallax.py`, `scanner.py`) and `projects/theme_template.py` to import directly from `reelcraft.*`.
+
+### Fixed
+- **Renderer Hardening (`reelcraft/renderer.py`)**:
+  - Unified custom intro/outro joining via `_xfade_join_videos` (handles silent custom outro with `anullsrc`, clamps `xf_dur`, applies scale/crop in both 4K & preview).
+  - Added fail-fast validation for missing configured `bgm_tracks` (with explicit notice when `music_dir=None` for `--no-music`), fixed empty-title `has_intro_dim` regression, shifted `beat_anchor` offset after `custom_intro_video`, and escaped FFmpeg concat paths.
+- **Concurrent Cache Safety (`reelcraft/cache.py`)**:
+  - Added reference-counted per-key `_CacheKeyLockEntry` locks (`_acquire_cache_key_lock`), atomic temp-file + `os.replace`, corrupted cache auto-recovery with `stderr` warning, fail-fast missing source check, and `TemporaryFile` stderr capture (preventing FFmpeg pipe deadlocks).
+- **Audio, GPX, Curator, Critic, Scanner & Parallax Recorder Fixes**:
+  - Fixed `two_chapter` fade-out curve, non-negative `p1_dur` guard, 4+ track chaining, and `detect_bgm_beats` empty-lag guard in `reelcraft/audio.py`.
+  - Fixed GPX 1.0/1.1/no-namespace XML parsing, all-zero cadence fallback, `MAX_MAP_TILES=256` guard, `fetch_tile` 3× retry + atomic write, and `finally` exception preservation in `reelcraft/gpx.py`.
+  - Updated `FALLBACK_VLM_MODELS`, enforced dict JSON validation in `call_gemini_json`, and anchored default draft output to `REPO_ROOT / "projects"` in `reelcraft/curator.py`; added `stderr` warning on `delete_gemini_file` failure and `bar_h=0` verification in `reelcraft/critic.py`; fixed `trans_dur=0.0` falsy handling in `reelcraft/music.py`; added per-video error resilience and `stderr=DEVNULL` in `reelcraft/scanner.py`.
+  - Synced `reelcraft/parallax_template/app.js` across showcases and hardened `tools/record_parallax.mjs` (`decodeURIComponent`, bounded stderr, stdin drain/exit race, and independent `try/catch` cleanup for `ffmpegProc`, `browser`, and `server`).
+
+---
+
+## [2.5.0] - 2026-12-24
+
+### Added
 - **Clean-UI Cinema Recording Mode (`--clean-ui` / `?cinema=1`)**:
   - Added `?cinema=1` support in `reelcraft/parallax_template/app.js` and `styles.css` (`body.is-cinema`) plus `--clean-ui` CLI flags on `tools/record_parallax.mjs` and `reelcraft/parallax.py` (`record_parallax_video(clean_ui=True)`) to hide corner navigation, right-edge chapter dots, and finale action buttons when recording parallax intros for films.
 - **Hakuba Happo-ike 4K 2.5D Parallax Showcase (`showcase/hakuba-happo-parallax/`)**:

@@ -1,6 +1,9 @@
 """Core data models, constants, and clip helpers for ReelCraft."""
 
+import os
+import re
 import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
@@ -23,6 +26,48 @@ FONT_SANS_CJK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 FONT_HELV = "/System/Library/Fonts/HelveticaNeue.ttc"
 
 CACHE_SCHEMA_VERSION = 1
+
+
+def use_software_encode() -> bool:
+    """判斷是否改用軟體編碼器（REELCRAFT_SOFTWARE_ENCODE=1 或非 macOS 平台）。"""
+    env_val = os.environ.get("REELCRAFT_SOFTWARE_ENCODE", "").strip().lower()
+    if env_val in ("1", "true", "yes", "on"):
+        return True
+    if env_val in ("0", "false", "no", "off"):
+        return False
+    return sys.platform != "darwin"
+
+
+def _double_bitrate(bitrate: str) -> str:
+    """回傳 2× 目標碼率字串供 libx264 VBV `-bufsize` 使用（例如 `45M` -> `90M`）。"""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([kKmMgG]?)\s*", str(bitrate))
+    if not m:
+        return str(bitrate)
+    val = float(m.group(1)) * 2.0
+    unit = m.group(2)
+    num_str = str(int(val)) if val.is_integer() else f"{val:g}"
+    return f"{num_str}{unit}"
+
+
+def video_encoder_args(
+    *,
+    bitrate: str = "45M",
+    preview: bool = False,
+    software: Optional[bool] = None,
+) -> List[str]:
+    """回傳 FFmpeg 視訊編碼參數（macOS 預設 VideoToolbox；Linux 或軟體模式自動使用 libx264）。"""
+    use_sw = use_software_encode() if software is None else bool(software)
+    if use_sw:
+        return [
+            "-c:v", "libx264",
+            "-preset", "veryfast" if preview else "medium",
+            "-crf", "23" if preview else "18",
+            "-maxrate", bitrate,
+            "-bufsize", _double_bitrate(bitrate),
+        ]
+    if preview:
+        return ["-c:v", "h264_videotoolbox", "-b:v", bitrate, "-profile:v", "high"]
+    return ["-c:v", "hevc_videotoolbox", "-b:v", bitrate, "-tag:v", "hvc1"]
 
 
 def beats(n_beats: float, bpm: float = 110.0, xfade_compensate: float = 0.0) -> float:
@@ -84,6 +129,20 @@ def clip(
 
 
 @dataclass
+class YouTubePublishSpec:
+    title: Optional[str] = None
+    description: Optional[str] = None
+    tags: List[str] = field(default_factory=list)
+    category_id: str = "19"  # Travel & Events
+    default_language: str = "zh-Hant"
+    privacy_status: str = "private"
+    made_for_kids: bool = False
+    playlist: Optional[str] = None
+    thumbnail_filename: Optional[str] = None
+    recording_date: Optional[str] = None
+
+
+@dataclass
 class EditionSpec:
     name: str
     output_stem: str
@@ -106,6 +165,7 @@ class EditionSpec:
     custom_intro_trans: str = "fadeblack"
     custom_intro_trans_dur: float = 0.60
     custom_intro_skip_title: bool = True
+    youtube: Optional[YouTubePublishSpec] = None
 
 
 @dataclass
@@ -124,6 +184,7 @@ class ThumbnailSpec:
     inpaint_spots: List[Tuple[int, int, int]] = field(default_factory=list)
     width: Optional[int] = None
     height: Optional[int] = None
+    edition: Optional[str] = None
 
 
 @dataclass

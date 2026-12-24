@@ -362,7 +362,7 @@ class TestRenderEngineCore(unittest.TestCase):
             capture_output=True, text=True,
         )
         self.assertEqual(res.returncode, 0)
-        for subcmd in ("scan", "music", "preflight", "render", "review", "gpx"):
+        for subcmd in ("scan", "music", "preflight", "render", "review", "gpx", "parallax", "publish"):
             self.assertIn(subcmd, res.stdout)
 
         with patch("music_catalog.main") as mock_music:
@@ -608,6 +608,491 @@ class TestRenderEngineCore(unittest.TestCase):
                 return float(np.mean(np.abs(np.diff(arr[:, 16:-16, 16:-16], axis=0))))
 
             self.assertLess(mean_frame_diff(stab_mov), mean_frame_diff(raw_mov) * 0.70)
+
+    def test_render_edition_empty_title_with_default_dim_skips_dim_bg(self):
+        import reelcraft.renderer as renderer_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            src_dir = td_path / "src"
+            src_dir.mkdir()
+            out_dir = td_path / "out"
+            cached_clip = td_path / "c01.mov"
+            cached_clip.write_bytes(b"0" * 16000)
+
+            ed = EditionSpec(name="NoTitle", output_stem="notitle", clips=[clip("C001.MP4", 0.0, 3.5)])
+            # Leave intro_dim_alpha at default (None -> 0.25) while title is empty
+            proj = ThemeProject(
+                theme_id="notitle_test",
+                source_dir=src_dir,
+                title_main="",
+                title_sub="",
+                outro_text="",
+                editions={"short": ed},
+                music_dir=None,
+                output_dir=out_dir,
+                auto_contrast=False,
+            )
+            self.assertEqual(proj.intro_dim_alpha, 0.25)
+
+            recorded_cmds = []
+
+            def fake_subproc(cmd, **kwargs):
+                recorded_cmds.append(cmd)
+                Path(cmd[-1]).write_bytes(b"mp4")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with patch.object(renderer_mod, "get_cached_clip", return_value=(cached_clip, 3.5)), \
+                 patch.object(renderer_mod, "subprocess") as mock_subproc:
+                mock_subproc.run.side_effect = fake_subproc
+                renderer_mod.render_edition(proj, "short", keep_cache=True, preview=True)
+
+            fc = recorded_cmds[0][recorded_cmds[0].index("-filter_complex") + 1]
+            self.assertNotIn("dim_bg", fc)
+            self.assertNotIn("t_anim", fc)
+
+    def test_render_edition_fails_fast_on_missing_bgm_track(self):
+        import reelcraft.renderer as renderer_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            ed = EditionSpec(
+                name="MissingBGM",
+                output_stem="miss_bgm",
+                clips=[clip("C001.MP4", 0.0, 3.5)],
+                bgm_tracks=["nonexistent_track.wav"],
+            )
+            proj = ThemeProject(
+                theme_id="miss_bgm",
+                source_dir=td_path,
+                music_dir=td_path / "music",
+                output_dir=td_path / "out",
+                title_main="",
+                title_sub="",
+                outro_text="",
+                editions={"short": ed},
+            )
+            with patch.object(renderer_mod, "get_cached_clip") as mock_cache:
+                with self.assertRaises(FileNotFoundError):
+                    renderer_mod.render_edition(proj, "short", preview=True)
+                mock_cache.assert_not_called()
+
+            # When music_dir is None (e.g., --no-music), emit explicit notice instead of raising
+            import io
+            from contextlib import redirect_stdout
+
+            proj.music_dir = None
+            cached_clip = td_path / "cached.mov"
+            cached_clip.write_bytes(b"ok")
+            stdout_buf = io.StringIO()
+
+            def fake_run(cmd, check=True):
+                Path(cmd[-1]).parent.mkdir(parents=True, exist_ok=True)
+                Path(cmd[-1]).write_bytes(b"mp4")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with patch.object(renderer_mod, "get_cached_clip", return_value=(cached_clip, 3.5)), \
+                 patch.object(renderer_mod.subprocess, "run", side_effect=fake_run), \
+                 redirect_stdout(stdout_buf):
+                renderer_mod.render_edition(proj, "short", preview=True)
+            self.assertIn("[提示]", stdout_buf.getvalue())
+            self.assertIn("music_dir 為 None", stdout_buf.getvalue())
+
+    def test_render_edition_custom_outro_silent_video_scales_and_clamps_xfade(self):
+        import reelcraft.renderer as renderer_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            cached_clip = td_path / "c01.mov"
+            cached_clip.write_bytes(b"0" * 16000)
+            silent_outro = td_path / "silent_outro.mp4"
+            silent_outro.write_bytes(b"mp4")
+
+            ed = EditionSpec(
+                name="SilentOutro",
+                output_stem="silent_outro",
+                clips=[clip("C001.MP4", 0.0, 4.0)],
+                custom_outro_video=silent_outro,
+                custom_outro_trans="fadeblack",
+                custom_outro_trans_dur=2.5,  # exceeds 0.4 * outro_dur (0.4s) -> must clamp
+            )
+            proj = ThemeProject(
+                theme_id="silent_outro_test",
+                source_dir=td_path,
+                output_dir=td_path / "out",
+                music_dir=None,
+                title_main="",
+                title_sub="",
+                outro_text="",
+                editions={"short": ed},
+                auto_contrast=False,
+            )
+
+            recorded_cmds = []
+
+            def fake_subproc(cmd, **kwargs):
+                recorded_cmds.append(cmd)
+                Path(cmd[-1]).write_bytes(b"mp4")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            def fake_probe(path):
+                if Path(path) == silent_outro:
+                    return (1.0, False)  # 1.0s silent outro
+                return (4.0, True)
+
+            with patch.object(renderer_mod, "get_cached_clip", return_value=(cached_clip, 4.0)), \
+                 patch.object(renderer_mod, "probe_stream_info", side_effect=fake_probe), \
+                 patch.object(renderer_mod, "subprocess") as mock_subproc:
+                mock_subproc.run.side_effect = fake_subproc
+                # Run in 4K mode (preview=False) to verify scaling also applies outside preview
+                renderer_mod.render_edition(proj, "short", keep_cache=True, preview=False)
+
+            outro_cmd = recorded_cmds[1]
+            self.assertIn("anullsrc=r=48000:cl=stereo", outro_cmd)
+            fc = outro_cmd[outro_cmd.index("-filter_complex") + 1]
+            self.assertIn("scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160", fc)
+            self.assertIn("duration=0.40", fc)
+            self.assertIn("[2:a]aformat=sample_rates=48000:channel_layouts=stereo[a1]", fc)
+
+    def test_render_edition_custom_intro_adjusts_beat_anchor_bgm_start(self):
+        import reelcraft.renderer as renderer_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            cached_clip = td_path / "c01.mov"
+            cached_clip.write_bytes(b"0" * 16000)
+            intro_v = td_path / "intro.mp4"
+            intro_v.write_bytes(b"mp4")
+            music_dir = td_path / "music"
+            music_dir.mkdir()
+            (music_dir / "track.wav").write_bytes(b"wav")
+
+            ed = EditionSpec(
+                name="IntroBeat",
+                output_stem="intro_beat",
+                clips=[
+                    clip("C001.MP4", 0.0, 5.0),
+                    clip("C002.MP4", 0.0, 5.0, beat_anchor=25.0),  # clip_start=5.0 -> +9.5 intro shift -> 14.5 => bgm_start=10.5
+                ],
+                bgm_tracks=["track.wav"],
+                custom_intro_video=intro_v,
+                custom_intro_trans_dur=0.5,
+            )
+            proj = ThemeProject(
+                theme_id="intro_beat_test",
+                source_dir=td_path,
+                output_dir=td_path / "out",
+                music_dir=music_dir,
+                title_main="",
+                title_sub="",
+                outro_text="",
+                editions={"short": ed},
+                auto_contrast=False,
+            )
+
+            def fake_subproc(cmd, **kwargs):
+                Path(cmd[-1]).write_bytes(b"mp4")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            def fake_probe(path):
+                if Path(path) == intro_v:
+                    return (10.0, False)
+                return (10.0, True)
+
+            captured_bgm = {}
+
+            def fake_music_bed(*args, **kwargs):
+                captured_bgm.update(kwargs)
+                Path(args[3]).write_bytes(b"wav")
+
+            with patch.object(renderer_mod, "get_cached_clip", return_value=(cached_clip, 5.0)), \
+                 patch.object(renderer_mod, "probe_stream_info", side_effect=fake_probe), \
+                 patch.object(renderer_mod, "build_music_bed", side_effect=fake_music_bed), \
+                 patch.object(renderer_mod, "subprocess") as mock_subproc:
+                mock_subproc.run.side_effect = fake_subproc
+                renderer_mod.render_edition(proj, "short", keep_cache=True, preview=True)
+
+            self.assertAlmostEqual(captured_bgm["bgm_start_override"], 10.5, places=3)
+
+    def test_cache_bitrate_scaling_atomic_write_corrupt_recovery_and_lock(self):
+        import concurrent.futures
+        import reelcraft.cache as cache_mod
+
+        self.assertEqual(cache_mod._cache_video_bitrate(1280, 720), "8M")
+        self.assertEqual(cache_mod._cache_video_bitrate(720, 1280), "8M")
+        self.assertEqual(cache_mod._cache_video_bitrate(1920, 1080), "20M")
+        self.assertEqual(cache_mod._cache_video_bitrate(3840, 2160), "65M")
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            src_dir = td_path / "src"
+            cache_dir = td_path / "cache"
+            src_dir.mkdir()
+            cache_dir.mkdir()
+            src_file = src_dir / "A.MP4"
+            src_file.write_bytes(b"src")
+
+            item = clip("A.MP4", 0.0, 3.0)
+            _, h_key = build_clip_cache_key(item, 1280, 720, 30)
+            corrupt_cache = cache_dir / f"clip_{h_key}.mov"
+            corrupt_cache.write_bytes(b"corrupted" * 2000)
+
+            encode_calls = []
+
+            def fake_probe(path):
+                p = Path(path)
+                if p == corrupt_cache and p.read_bytes().startswith(b"corrupted"):
+                    raise RuntimeError("corrupt moov")
+                return (3.0, True)
+
+            def fake_run(cmd, check=True):
+                encode_calls.append(cmd)
+                time.sleep(0.05)
+                Path(cmd[-1]).write_bytes(b"valid_mov" * 2000)
+                return subprocess.CompletedProcess(cmd, 0)
+
+            import io
+            from contextlib import redirect_stderr
+
+            stderr_buf = io.StringIO()
+            with patch.object(cache_mod, "probe_stream_info", side_effect=fake_probe), \
+                 patch.object(cache_mod.subprocess, "run", side_effect=fake_run), \
+                 redirect_stderr(stderr_buf):
+                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+                    f1 = ex.submit(get_cached_clip, src_dir, cache_dir, item, 1280, 720, 30)
+                    f2 = ex.submit(get_cached_clip, src_dir, cache_dir, item, 1280, 720, 30)
+                    p1, d1 = f1.result()
+                    p2, d2 = f2.result()
+
+            self.assertEqual(p1, corrupt_cache)
+            self.assertEqual(p2, corrupt_cache)
+            self.assertEqual(d1, 3.0)
+            self.assertEqual(d2, 3.0)
+            # Serialized by per-key lock: encoded only once, at 8M preview bitrate, no temp residue
+            self.assertEqual(len(encode_calls), 1)
+            self.assertIn("8M", encode_calls[0])
+            self.assertEqual(list(cache_dir.glob("*.tmp.mov")), [])
+            self.assertIn("corrupt moov", stderr_buf.getvalue())
+            self.assertEqual(cache_mod._CACHE_KEY_LOCKS, {})
+
+            # Missing source file raises FileNotFoundError immediately
+            with self.assertRaises(FileNotFoundError):
+                get_cached_clip(src_dir, cache_dir, clip("MISSING.MP4", 0.0, 2.0), 1280, 720, 30)
+
+    def test_render_still_image_static_warps_only_once(self):
+        import cv2
+        import io
+        import reelcraft.cache as cache_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            jpg_path = td_path / "photo.jpg"
+            Image.new("RGB", (640, 360), (120, 140, 160)).save(jpg_path, format="JPEG")
+            out_mov = td_path / "out.mov"
+
+            class _FakeProc:
+                def __init__(self):
+                    self.stdin = io.BytesIO()
+                    self.writes = 0
+                    orig_write = self.stdin.write
+
+                    def counted_write(buf):
+                        self.writes += 1
+                        return orig_write(buf)
+
+                    self.stdin.write = counted_write  # type: ignore[method-assign]
+
+                def wait(self):
+                    return 0
+
+            fake_proc = _FakeProc()
+            real_warp = cv2.warpAffine
+            with patch.object(cache_mod.subprocess, "Popen", return_value=fake_proc) as mock_popen, \
+                 patch.object(cv2, "warpAffine", wraps=real_warp) as mock_warp:
+                cache_mod._render_still_image_clip(
+                    src_path=jpg_path,
+                    clip_out=out_mov,
+                    item=clip(str(jpg_path), 0.0, 1.0, zoom=False),
+                    target_w=320,
+                    target_h=180,
+                    target_fps=30,
+                    lut_path=None,
+                )
+
+            self.assertEqual(mock_warp.call_count, 1)
+            self.assertEqual(fake_proc.writes, 30)
+            self.assertIn("8M", mock_popen.call_args.args[0])
+
+    def test_build_music_bed_two_chapter_respects_fade_out_guards_p1_and_handles_4_tracks(self):
+        import reelcraft.audio as audio_mod
+
+        ed = EditionSpec(
+            name="TwoCh",
+            output_stem="two_ch",
+            clips=[],
+            bgm_tracks=["t1.wav", "t2.wav", "t3.wav", "t4.wav"],
+            bgm_mode="two_chapter",
+            bgm_start=2.0,
+        )
+        captured = []
+        with tempfile.TemporaryDirectory() as td:
+            music_dir = Path(td)
+            out_wav = music_dir / "bed.wav"
+            with patch.object(audio_mod.subprocess, "run", side_effect=lambda cmd, **kw: captured.append(cmd)):
+                audio_mod.build_music_bed(
+                    music_dir=music_dir,
+                    ed=ed,
+                    total_dur=120.0,
+                    out_wav=out_wav,
+                    chapter2_start=0.0,  # invalid/missing keyword -> must fallback safely, no negative atrim
+                    fade_out_sec=1.75,
+                    fade_out_curve="qsin",
+                )
+
+        cmd = captured[0]
+        fc = cmd[cmd.index("-filter_complex") + 1]
+        self.assertIn("-ss", cmd)
+        self.assertIn("atrim=0:58.500", fc)  # 120*0.5 - 1.5 = 58.5, never negative
+        self.assertIn("[3:a]aformat=sample_rates=48000:channel_layouts=stereo[m2_3]", fc)
+        self.assertIn("afade=t=out:st=118.250:d=1.75:curve=qsin[aout]", fc)
+
+    def test_video_encoder_args_switches_between_videotoolbox_and_software(self):
+        import os
+        from reelcraft.models import use_software_encode, video_encoder_args
+
+        with patch.dict(os.environ, {"REELCRAFT_SOFTWARE_ENCODE": "1"}, clear=False):
+            self.assertTrue(use_software_encode())
+            sw_main = video_encoder_args(bitrate="45M", preview=False)
+            self.assertIn("libx264", sw_main)
+            self.assertEqual(sw_main[sw_main.index("-maxrate") + 1], "45M")
+            self.assertEqual(sw_main[sw_main.index("-bufsize") + 1], "90M")
+
+        with patch.dict(os.environ, {"REELCRAFT_SOFTWARE_ENCODE": "0"}, clear=False):
+            self.assertFalse(use_software_encode())
+            hw_main = video_encoder_args(bitrate="45M", preview=False)
+            self.assertIn("hevc_videotoolbox", hw_main)
+            self.assertIn("hvc1", hw_main)
+            hw_prev = video_encoder_args(bitrate="5M", preview=True)
+            self.assertIn("h264_videotoolbox", hw_prev)
+
+        sw_8m = video_encoder_args(bitrate="8M", software=True)
+        self.assertIn("libx264", sw_8m)
+        self.assertEqual(sw_8m[sw_8m.index("-bufsize") + 1], "16M")
+        self.assertIn("hevc_videotoolbox", video_encoder_args(bitrate="8M", software=False))
+
+    def test_load_truetype_font_cross_platform_fallback(self):
+        from reelcraft.overlays import load_truetype_font
+
+        font = load_truetype_font("/nonexistent/path/FakeFont.ttc", 36, index=0, text="測試")
+        self.assertIsNotNone(font)
+        probe = ImageDraw.Draw(Image.new("RGBA", (32, 32), (0, 0, 0, 0)))
+        self.assertGreater(probe.textlength("ABC", font=font), 0.0)
+
+    def test_all_project_files_define_valid_theme_project(self):
+        from reelcraft.models import REPO_ROOT
+
+        proj_files = sorted((REPO_ROOT / "projects").glob("*.py"))
+        self.assertGreaterEqual(len(proj_files), 20)
+        for pf in proj_files:
+            with self.subTest(project=pf.name):
+                proj = cli._load_theme_project(pf.stem)
+                self.assertIsInstance(proj, ThemeProject)
+                self.assertTrue(proj.theme_id)
+                self.assertGreater(len(proj.editions), 0)
+                for ed_key, ed in proj.editions.items():
+                    self.assertIsInstance(ed, EditionSpec)
+                    self.assertGreater(len(ed.clips), 0, f"{pf.name} edition '{ed_key}' has no clips")
+
+    def test_legacy_root_shims_alias_package_modules_and_cli_works_from_tmp(self):
+        import auto_highlight_edit
+        import gpx_map_outro
+        import music_catalog
+        import theme_slot_curator
+        import video_critic
+        from reelcraft import critic, curator, gpx, music, scanner
+
+        self.assertIs(auto_highlight_edit, scanner)
+        self.assertIs(theme_slot_curator, curator)
+        self.assertIs(music_catalog, music)
+        self.assertIs(video_critic, critic)
+        self.assertIs(gpx_map_outro, gpx)
+
+        res = subprocess.run(
+            [sys.executable, "-m", "reelcraft", "--help"],
+            cwd=tempfile.gettempdir(),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("parallax", res.stdout)
+
+    def test_intermediate_render_passes_use_lossless_pcm_audio(self):
+        import reelcraft.renderer as renderer_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            src_dir = root / "src"
+            music_dir = root / "music"
+            out_dir = root / "out"
+            src_dir.mkdir()
+            music_dir.mkdir()
+            out_dir.mkdir()
+            (src_dir / "a.mov").write_bytes(b"fake")
+            (music_dir / "bgm.wav").write_bytes(b"fake")
+
+            def _make_project(with_bgm: bool) -> ThemeProject:
+                return ThemeProject(
+                    theme_id="pcm_test",
+                    source_dir=src_dir,
+                    music_dir=music_dir if with_bgm else None,
+                    output_dir=out_dir,
+                    title_main="",
+                    title_sub="",
+                    outro_text="",
+                    auto_contrast=False,
+                    editions={
+                        "short": EditionSpec(
+                            name="Short",
+                            output_stem="pcm_test",
+                            bgm_tracks=["bgm.wav"] if with_bgm else [],
+                            clips=[clip("a.mov", 0.0, 2.0)],
+                        )
+                    },
+                )
+
+            def _run_mocked(with_bgm: bool):
+                cmds = []
+                fake_clip = root / "cached_a.mov"
+                fake_clip.write_bytes(b"fake")
+
+                def fake_subproc(cmd, **kw):
+                    cmds.append([str(x) for x in cmd])
+                    out_file = Path(cmd[-1])
+                    out_file.parent.mkdir(parents=True, exist_ok=True)
+                    out_file.write_bytes(b"ok")
+
+                with patch.object(renderer_mod, "get_cached_clip", return_value=(fake_clip, 2.0)), \
+                     patch.object(renderer_mod, "build_music_bed", side_effect=lambda *a, **kw: Path(a[3]).write_bytes(b"wav")), \
+                     patch.object(renderer_mod.subprocess, "run", side_effect=fake_subproc):
+                    renderer_mod.render_edition(_make_project(with_bgm), "short", preview=True)
+                return cmds
+
+            bgm_cmds = _run_mocked(with_bgm=True)
+            self.assertEqual(len(bgm_cmds), 2)
+            # First pass (raw intermediate) must use lossless pcm_s16le in .mov
+            self.assertTrue(bgm_cmds[0][-1].endswith(".mov"))
+            self.assertIn("pcm_s16le", bgm_cmds[0])
+            self.assertNotIn("aac", bgm_cmds[0])
+            # Final BGM mix pass encodes AAC once at 320k
+            self.assertIn("aac", bgm_cmds[1])
+            self.assertIn("320k", bgm_cmds[1])
+
+            nobgm_cmds = _run_mocked(with_bgm=False)
+            self.assertEqual(len(nobgm_cmds), 1)
+            # Single pass without BGM or custom intro/outro encodes final AAC directly into .mp4
+            self.assertTrue(nobgm_cmds[0][-1].endswith(".mp4"))
+            self.assertIn("aac", nobgm_cmds[0])
+            self.assertNotIn("pcm_s16le", nobgm_cmds[0])
 
 
 if __name__ == "__main__":

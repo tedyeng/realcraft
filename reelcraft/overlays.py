@@ -25,6 +25,28 @@ def measure_tracked_text(draw_obj, text: str, font, tracking: int) -> float:
 _SONGTI_TC_FALLBACK = "/System/Library/Fonts/Supplemental/Songti.ttc"
 _SONGTI_TC_INDEX = 7  # Songti TC Regular
 
+_CROSS_PLATFORM_FONT_FALLBACKS = {
+    FONT_MINCHO: (
+        ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 0),
+        ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc", 0),
+        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 0),
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+    ),
+    FONT_SANS_CJK: (
+        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 0),
+        ("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf", 0),
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+    ),
+    FONT_HELV: (
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+        ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 0),
+        ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+    ),
+}
+
 
 def _resolve_font_for_text(font_path: str, index: int, text: str) -> Tuple[str, int]:
     """若日系明朝體缺字（如繁中罕見字「糬」），自動切換至 Songti TC Regular 避免缺字豆腐框。"""
@@ -47,16 +69,39 @@ def _resolve_font_for_text(font_path: str, index: int, text: str) -> Tuple[str, 
     return font_path, index
 
 
+def load_truetype_font(font_path: str, size: int, index: int = 0, text: str = ""):
+    """載入 TrueType 字型，支援 macOS 缺字自動回退與 Linux/CI 跨平台字型回退。"""
+    eff_size = max(8, int(size))
+    res_path, res_idx = _resolve_font_for_text(font_path, index, text)
+    if Path(res_path).is_file():
+        try:
+            return ImageFont.truetype(res_path, eff_size, index=res_idx)
+        except Exception:
+            pass
+
+    fallback_list = _CROSS_PLATFORM_FONT_FALLBACKS.get(font_path) or _CROSS_PLATFORM_FONT_FALLBACKS[FONT_HELV]
+    for fb_path, fb_idx in fallback_list:
+        if Path(fb_path).is_file():
+            try:
+                return ImageFont.truetype(fb_path, eff_size, index=fb_idx)
+            except Exception:
+                continue
+
+    try:
+        return ImageFont.load_default(size=eff_size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def fit_font_size(font_path: str, index: int, text: str, initial_size: int, tracking: int, max_width: float, min_size: int = 24):
-    font_path, index = _resolve_font_for_text(font_path, index, text)
     probe = ImageDraw.Draw(Image.new("RGBA", (16, 16), (0, 0, 0, 0)))
     size = initial_size
     while size > min_size:
-        font = ImageFont.truetype(font_path, size, index=index)
+        font = load_truetype_font(font_path, size, index=index, text=text)
         if measure_tracked_text(probe, text, font, tracking) <= max_width:
             return font
         size -= 4
-    return ImageFont.truetype(font_path, min_size, index=index)
+    return load_truetype_font(font_path, min_size, index=index, text=text)
 
 
 def draw_tracked_text(draw_obj, text: str, font, tracking: int, x_pos: float, y_pos: float, fill, align: str = "center"):
@@ -144,7 +189,7 @@ def create_main_title_png(
 
             lx = int(round(240 * s))
             by = int(round(1112 * s))
-            f_badge = ImageFont.truetype(FONT_HELV, max(14, int(round(40 * s))), index=1)
+            f_badge = load_truetype_font(FONT_HELV, max(14, int(round(40 * s))), index=1)
             f_main = fit_font_size(FONT_SANS_CJK, 2, line1, max(28, int(round(156 * s))), max(4, int(round(12 * s))), width * 0.62)
             f_en = fit_font_size(FONT_HELV, 1, line2, max(14, int(round(48 * s))), max(2, int(round(8 * s))), width * 0.62)
 
@@ -169,8 +214,8 @@ def create_main_title_png(
                 card_w = int(round(64 * s)) + col_w * len(stats)
                 card_h = max(48, int(round(188 * s)))
                 d.rounded_rectangle([lx, sy, lx + card_w, sy + card_h], radius=max(8, int(round(28 * s))), fill=(12, 18, 26, 182), outline=(255, 255, 255, 85), width=max(1, int(round(2 * s))))
-                f_sl = ImageFont.truetype(FONT_HELV, max(11, int(round(32 * s))), index=1)
-                f_sv = ImageFont.truetype(FONT_HELV, max(18, int(round(68 * s))), index=1)
+                f_sl = load_truetype_font(FONT_HELV, max(11, int(round(32 * s))), index=1)
+                f_sv = load_truetype_font(FONT_HELV, max(18, int(round(68 * s))), index=1)
                 for idx, (sl, sv) in enumerate(stats):
                     sx = lx + int(round(56 * s)) + idx * col_w
                     draw_tracked_text(d, sl, f_sl, max(2, int(round(6 * s))), sx, sy + int(round(30 * s)), (min(255, acc_r + 35), min(255, acc_g + 55), min(255, acc_b + 55), 245), align="left")
@@ -199,7 +244,7 @@ def create_main_title_png(
             mx0, my0 = int(round(176 * s)), max(bar_h + int(round(88 * s)), int(round(208 * s)))
             mx1, my1 = width - mx0, height - my0
             d.rectangle([mx0, my0, mx1, my1], outline=(255, 255, 255, 135), width=max(1, int(round(4 * s))))
-            f_top = ImageFont.truetype(FONT_HELV, max(12, int(round(40 * s))), index=1)
+            f_top = load_truetype_font(FONT_HELV, max(12, int(round(40 * s))), index=1)
             left_hdr = badge or "TRAVEL FEATURE ISSUE"
             right_hdr = watermark or ""
             _shadowed_tracked(canvas, left_hdr, f_top, max(2, int(round(8 * s))), mx0 + int(round(68 * s)), my0 + int(round(48 * s)), (255, 240, 205, 245), align="left", blur_px=6)
@@ -229,9 +274,9 @@ def create_main_title_png(
             canvas.alpha_composite(scrim)
 
             vx = int(round(width * 0.865))
-            f_vert = ImageFont.truetype(FONT_MINCHO, max(24, int(round(136 * s))), index=1)
-            f_vsub = ImageFont.truetype(FONT_SANS_CJK, max(12, int(round(52 * s))), index=0)
-            f_seal = ImageFont.truetype(FONT_MINCHO, max(14, int(round(56 * s))), index=1)
+            f_vert = load_truetype_font(FONT_MINCHO, max(24, int(round(136 * s))), index=1, text=line1)
+            f_vsub = load_truetype_font(FONT_SANS_CJK, max(12, int(round(52 * s))), index=0)
+            f_seal = load_truetype_font(FONT_MINCHO, max(14, int(round(56 * s))), index=1, text=(seal or "旅")[:1])
             step_main = int(round(168 * s))
             y0 = int(round(380 * s))
             for idx, ch in enumerate(line1):
@@ -267,13 +312,13 @@ def create_main_title_png(
     else:
         s = width / 3840.0
         track1, track2 = max(4, int(round(28 * s))), max(2, int(round(12 * s)))
-        font_main = ImageFont.truetype(FONT_MINCHO, max(24, int(round(124 * s))), index=0)
-        font_sub = ImageFont.truetype(FONT_HELV, max(14, int(round(48 * s))), index=1)
+        font_main = load_truetype_font(FONT_MINCHO, max(24, int(round(124 * s))), index=0, text=line1)
+        font_sub = load_truetype_font(FONT_HELV, max(14, int(round(48 * s))), index=1, text=line2)
         y1 = height // 2 - int(round(110 * s))
         y2 = height // 2 + int(round(58 * s))
         divider_y = None
         div_half_w = 0
-        shadow_blur = max(3, int(round(7 * s)))
+        shadow_blur = max(3, int(round(10 * s)))
         sh_off_main, sh_off_sub = max(1, int(round(4 * s))), max(1, int(round(3 * s)))
 
     soft_shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -285,7 +330,7 @@ def create_main_title_png(
     draw_tracked_text(sd, line2, font_sub, track2, cx, y2 + max(1, int(round(3 * s))), (0, 0, 0, 235), align="center")
     if is_vertical and divider_y is not None:
         sd.rectangle([cx - div_half_w, divider_y + max(1, int(round(3 * s))), cx + div_half_w, divider_y + max(2, int(round(7 * s)))], fill=(0, 0, 0, 220))
-    soft_shadow = soft_shadow.filter(ImageFilter.GaussianBlur(radius=shadow_blur if is_vertical else max(3, int(round(10 * s)))))
+    soft_shadow = soft_shadow.filter(ImageFilter.GaussianBlur(radius=shadow_blur))
 
     crisp_shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     cd = ImageDraw.Draw(crisp_shadow)
@@ -312,7 +357,6 @@ def create_main_title_png(
         scd.ellipse([max(0, cx - block_half_w), max(0, top_y), min(width, cx + block_half_w), min(height, bot_y)], fill=(0, 0, 0, scrim_a))
         scrim_layer = scrim_layer.filter(ImageFilter.GaussianBlur(radius=max(16, int(round(90 * s)))))
         # 局部微羽化黑漸層墊底並略微加強陰影，確保亮色花海／天空背景下白字主標銳利易讀
-        shadow_blur = max(shadow_blur, max(4, int(round(14 * s))))
         soft_shadow = soft_shadow.filter(ImageFilter.GaussianBlur(radius=max(2, int(round(3 * s)))))
         comp = Image.alpha_composite(scrim_layer, soft_shadow)
         comp = Image.alpha_composite(comp, soft_shadow)
@@ -342,7 +386,7 @@ def create_lower_left_caption_png(
     if bar_h > 0 and not is_vertical:
         s = width / 3840.0
         font_px = max(12, int(round(38 * font_scale * s)))
-        font = ImageFont.truetype(FONT_SANS_CJK, font_px, index=0)
+        font = load_truetype_font(FONT_SANS_CJK, font_px, index=0, text=text)
         x_left = int(round(150 * s))
         tracking = max(1, int(round(7 * font_scale * s)))
         fg = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -519,7 +563,7 @@ def create_outro_png(
     else:
         s = width / 3840.0
         tracking = max(4, int(round(12 * font_scale * s)))
-        font = ImageFont.truetype(FONT_HELV, max(14, int(round(36 * font_scale * s))), index=1)
+        font = load_truetype_font(FONT_HELV, max(14, int(round(36 * font_scale * s))), index=1, text=text)
         y_pos = height // 2 - int(round(20 * font_scale * s))
     cx = width // 2
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reelcraft"
-version = "2.4.0"
+version = "2.6.0"
 description = "Apple Silicon travel film & 9:16 Reels automated curation, acoustic matching, and 4K rendering engine"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,6 +12,11 @@ dependencies = [
     "numpy>=2.0.0",
     "opencv-python-headless>=4.10.0",
     "pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.6.0",
 ]
 
 [project.scripts]
@@ -22,3 +27,18 @@ include = ["reelcraft*"]
 
 [tool.setuptools.package-data]
 reelcraft = ["parallax_template/*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 140
+extend-exclude = [".venv", "tmp", ".clip_cache", "showcase"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"projects/*.py" = ["E402"]
+"projects/theme_template.py" = ["E402", "F401"]
+"cinematic_render_engine.py" = ["F401"]
+"reelcraft/__init__.py" = ["F401"]

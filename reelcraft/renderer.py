@@ -9,15 +9,12 @@ from typing import List, Tuple
 
 from reelcraft.audio import build_dynamic_audio_filters, build_music_bed
 from reelcraft.cache import (
-    build_clip_cache_key,
-    build_clip_vf,
-    escape_ffmpeg_filter_path,
     get_cached_clip,
     measure_region_luma,
     probe_stream_info,
     resolve_lut_path,
 )
-from reelcraft.models import FFMPEG_BIN, REPO_ROOT, ThemeProject
+from reelcraft.models import FFMPEG_BIN, REPO_ROOT, ThemeProject, use_software_encode, video_encoder_args
 from reelcraft.overlays import (
     create_dialogue_subtitle_png,
     create_lower_left_caption_png,
@@ -68,14 +65,28 @@ def render_edition(
     fade_out_sec = project.fade_out_sec
     intro_dim_alpha = project.intro_dim_alpha
 
-    # Fail-fast: validate any configured .cube LUT paths before launching worker threads
+    # Fail-fast: validate any configured .cube LUT paths and BGM tracks before launching worker threads
     for item in ed.clips:
         eff_lut = item.get("lut") if item.get("lut") is not None else project.lut
         resolve_lut_path(eff_lut)
 
-    print(f"\n================================================================================")
+    if ed.bgm_tracks:
+        if project.music_dir is None:
+            print(
+                f"[提示] 版本 {ed_key} 已設定 {len(ed.bgm_tracks)} 首配樂，但 music_dir 為 None"
+                "（例如啟用 --no-music），將略過背景音樂並保留 100% 原始環境音。",
+                flush=True,
+            )
+        else:
+            missing_bgm = [rel for rel in ed.bgm_tracks if not (project.music_dir / rel).is_file()]
+            if missing_bgm:
+                raise FileNotFoundError(
+                    f"找不到設定的配樂檔案（music_dir={project.music_dir}）：{', '.join(missing_bgm)}"
+                )
+
+    print("\n================================================================================")
     print(f"開始執行【{ed.name}】[{mode_tag}]（{target_w}x{target_h} @ {target_fps}fps）：共 {len(ed.clips)} 段分鏡...")
-    print(f"================================================================================")
+    print("================================================================================")
 
     tasks = [(i, item) for i, item in enumerate(ed.clips, start=1)]
     pre_map = {}
@@ -121,7 +132,11 @@ def render_edition(
             else:
                 b_file = work_dir / f"block_{b_idx:02d}.mov"
                 concat_txt = work_dir / f"concat_{b_idx:02d}.txt"
-                concat_txt.write_text("\n".join(f"file '{p}'" for p, _, _ in blk_clips), encoding="utf-8")
+                concat_lines = [
+                    "file '" + str(p).replace("'", "'\\''") + "'"
+                    for p, _, _ in blk_clips
+                ]
+                concat_txt.write_text("\n".join(concat_lines), encoding="utf-8")
                 subprocess.run([FFMPEG_BIN, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(b_file)], check=True)
                 b_dur, _ = probe_stream_info(b_file)
 
@@ -170,7 +185,7 @@ def render_edition(
                         )
                         fade_out_sec = rec_fade_out
 
-        has_intro_dim = (intro_dim_alpha > 0.0) and (has_title or not has_custom_intro)
+        has_intro_dim = (intro_dim_alpha > 0.0) and has_title
 
         # M3: 緊密邊界框字卡生成 (Tight Bounding-Box Overlay) + 支援多樣化片頭樣板 (title_style)
         title_png = work_dir / "main_title.png"
@@ -372,12 +387,22 @@ def render_edition(
             filter_lines.append(f"{prev_ov}format=yuv420p[vout]")
             filter_lines.append(f"{a_merged}{af_chain}[aout]")
 
-        raw_out = work_dir / f"raw_{ed_key}.mp4"
-        v_codec_args = (
-            ["-c:v", "h264_videotoolbox", "-b:v", "5M", "-profile:v", "high"]
-            if preview
-            else ["-c:v", "hevc_videotoolbox", "-b:v", "45M", "-tag:v", "hvc1"]
+        use_bgm = (
+            project.music_dir is not None
+            and project.music_dir.exists()
+            and len(ed.bgm_tracks) > 0
+            and all((project.music_dir / rel).exists() for rel in ed.bgm_tracks)
         )
+
+        def _audio_output_args(is_intermediate: bool) -> List[str]:
+            if is_intermediate:
+                return ["-c:a", "pcm_s16le"]
+            return ["-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart"]
+
+        raw_is_intermediate = has_custom_intro or has_custom_outro or use_bgm
+        raw_ext = "mov" if raw_is_intermediate else "mp4"
+        raw_out = work_dir / f"raw_{ed_key}.{raw_ext}"
+        v_codec_args = video_encoder_args(bitrate="5M" if preview else "45M", preview=preview)
         subprocess.run([
             FFMPEG_BIN, "-y", "-v", "error", "-stats",
             *inputs,
@@ -385,106 +410,127 @@ def render_edition(
             "-map", "[vout]", "-map", "[aout]",
             *v_codec_args,
             "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-            "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(raw_out),
+            *_audio_output_args(raw_is_intermediate), str(raw_out),
         ], check=True)
 
-        if has_custom_intro:
-            intro_v_path = Path(ed.custom_intro_video)
-            intro_v_dur, intro_has_audio = probe_stream_info(intro_v_path)
-            main_actual_dur, _ = probe_stream_info(raw_out)
+        def _xfade_join_videos(
+            first_path: Path,
+            second_path: Path,
+            out_path: Path,
+            trans: str,
+            trans_dur: float,
+            *,
+            scale_first: bool = False,
+            scale_second: bool = False,
+            bars_on_first: bool = False,
+            is_intermediate: bool = False,
+            log_tag: str = "",
+            custom_name: str = "",
+        ) -> Tuple[float, float, float]:
+            dur0, has_a0 = probe_stream_info(first_path)
+            dur1, has_a1 = probe_stream_info(second_path)
             xf_dur = min(
-                float(ed.custom_intro_trans_dur),
-                max(0.05, intro_v_dur * 0.4),
-                max(0.05, main_actual_dur * 0.4),
+                float(trans_dur),
+                max(0.05, dur0 * 0.4),
+                max(0.05, dur1 * 0.4),
             )
-            xf_off = max(0.0, intro_v_dur - xf_dur)
-            merged_intro_raw = work_dir / f"raw_with_intro_{ed_key}.mp4"
+            xf_off = max(0.0, dur0 - xf_dur)
             print(
-                f"[片頭銜接] 以 {xf_dur:.2f}s {ed.custom_intro_trans} 無縫接軌自訂片頭動畫："
-                f"{intro_v_path.name} ({intro_v_dur:.2f}s) -> 總長 {intro_v_dur + main_actual_dur - xf_dur:.2f}s",
+                f"[{log_tag}] 以 {xf_dur:.2f}s {trans} 無縫接軌：{custom_name} -> 總長 {dur0 + dur1 - xf_dur:.2f}s",
                 flush=True,
             )
-            intro_inputs = ["-i", str(intro_v_path), "-i", str(raw_out)]
+
+            join_inputs = ["-i", str(first_path), "-i", str(second_path)]
+            next_idx = 2
             a0_ref = "[0:a]"
-            if not intro_has_audio:
-                intro_inputs += ["-f", "lavfi", "-t", f"{intro_v_dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
-                a0_ref = "[2:a]"
-            intro_bar_vf = (
+            if not has_a0:
+                join_inputs += ["-f", "lavfi", "-t", f"{dur0:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
+                a0_ref = f"[{next_idx}:a]"
+                next_idx += 1
+            a1_ref = "[1:a]"
+            if not has_a1:
+                join_inputs += ["-f", "lavfi", "-t", f"{dur1:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
+                a1_ref = f"[{next_idx}:a]"
+
+            bar_vf = (
                 f",drawbox=x=0:y=0:w={target_w}:h={bar_h}:color=black:t=fill,"
                 f"drawbox=x=0:y={target_h - bar_h}:w={target_w}:h={bar_h}:color=black:t=fill"
                 if bar_h > 0
                 else ""
             )
-            xf_intro_fc = (
-                f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                f"crop={target_w}:{target_h}{intro_bar_vf},settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v0];"
-                f"[1:v]settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v1];"
-                f"[v0][v1]xfade=transition={ed.custom_intro_trans}:duration={xf_dur:.2f}:offset={xf_off:.3f},format=yuv420p[vout];"
+            scale_vf = f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},"
+            v0_prefix = scale_vf if scale_first else ""
+            v1_prefix = scale_vf if scale_second else ""
+            v0_bars = bar_vf if bars_on_first else ""
+            xf_fc = (
+                f"[0:v]{v0_prefix}settb=1/60000,fps={target_fps},setsar=1{v0_bars},format=yuv420p[v0];"
+                f"[1:v]{v1_prefix}settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v1];"
+                f"[v0][v1]xfade=transition={trans}:duration={xf_dur:.2f}:offset={xf_off:.3f},format=yuv420p[vout];"
                 f"{a0_ref}aformat=sample_rates=48000:channel_layouts=stereo[a0];"
-                f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo[a1];"
+                f"{a1_ref}aformat=sample_rates=48000:channel_layouts=stereo[a1];"
                 f"[a0][a1]acrossfade=d={xf_dur:.2f}:c1=tri:c2=tri[aout]"
             )
             subprocess.run([
                 FFMPEG_BIN, "-y", "-v", "error", "-stats",
-                *intro_inputs,
-                "-filter_complex", xf_intro_fc,
+                *join_inputs,
+                "-filter_complex", xf_fc,
                 "-map", "[vout]", "-map", "[aout]",
                 *v_codec_args,
                 "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-                "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(merged_intro_raw),
+                *_audio_output_args(is_intermediate), str(out_path),
             ], check=True)
-            raw_out = merged_intro_raw
-            total_dur, _ = probe_stream_info(raw_out)
+            merged_dur, _ = probe_stream_info(out_path)
+            return merged_dur, dur0, xf_dur
 
-            intro_shift = max(0.0, intro_v_dur - xf_dur)
+        if has_custom_intro:
+            intro_v_path = Path(ed.custom_intro_video)
+            intro_is_intermediate = has_custom_outro or use_bgm
+            intro_ext = "mov" if intro_is_intermediate else "mp4"
+            merged_intro_raw = work_dir / f"raw_with_intro_{ed_key}.{intro_ext}"
+            total_dur, intro_v_dur, intro_xf_dur = _xfade_join_videos(
+                intro_v_path,
+                raw_out,
+                merged_intro_raw,
+                ed.custom_intro_trans,
+                ed.custom_intro_trans_dur,
+                scale_first=True,
+                bars_on_first=True,
+                is_intermediate=intro_is_intermediate,
+                log_tag="片頭銜接",
+                custom_name=intro_v_path.name,
+            )
+            raw_out = merged_intro_raw
+
+            intro_shift = max(0.0, intro_v_dur - intro_xf_dur)
             for ev in clip_timeline_events:
                 ev["timeline_start"] += intro_shift
                 ev["timeline_end"] += intro_shift
             caption_events = [(cap_t, cap_st + intro_shift, cap_d) for cap_t, cap_st, cap_d in caption_events]
             chapter2_start += intro_shift
+            if plan["beat_anchors"]:
+                last_ba = plan["beat_anchors"][-1]
+                eff_bgm_start = round(max(0.0, float(last_ba["anchor_bgm"]) - (float(last_ba["clip_start"]) + intro_shift)), 3)
 
         if has_custom_outro:
             outro_v_path = Path(ed.custom_outro_video)
-            main_actual_dur, _ = probe_stream_info(raw_out)
-            outro_v_dur, _ = probe_stream_info(outro_v_path)
-            xf_dur = float(ed.custom_outro_trans_dur)
-            xf_off = max(0.0, main_actual_dur - xf_dur)
-            merged_raw = work_dir / f"raw_with_outro_{ed_key}.mp4"
-            print(
-                f"[片尾銜接] 以 {xf_dur:.2f}s {ed.custom_outro_trans} 無縫接軌自訂片尾動畫："
-                f"{outro_v_path.name} ({outro_v_dur:.2f}s) -> 總長 {main_actual_dur + outro_v_dur - xf_dur:.2f}s",
-                flush=True,
+            outro_is_intermediate = use_bgm
+            outro_ext = "mov" if outro_is_intermediate else "mp4"
+            merged_raw = work_dir / f"raw_with_outro_{ed_key}.{outro_ext}"
+            total_dur, _, _ = _xfade_join_videos(
+                raw_out,
+                outro_v_path,
+                merged_raw,
+                ed.custom_outro_trans,
+                ed.custom_outro_trans_dur,
+                scale_second=True,
+                is_intermediate=outro_is_intermediate,
+                log_tag="片尾銜接",
+                custom_name=outro_v_path.name,
             )
-            scale_outro = f"scale={target_w}:{target_h}:flags=lanczos," if preview else ""
-            xf_fc = (
-                f"[0:v]settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v0];"
-                f"[1:v]{scale_outro}settb=1/60000,fps={target_fps},setsar=1,format=yuv420p[v1];"
-                f"[v0][v1]xfade=transition={ed.custom_outro_trans}:duration={xf_dur:.2f}:offset={xf_off:.3f},format=yuv420p[vout];"
-                f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo[a0];"
-                f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo[a1];"
-                f"[a0][a1]acrossfade=d={xf_dur:.2f}:c1=tri:c2=tri[aout]"
-            )
-            subprocess.run([
-                FFMPEG_BIN, "-y", "-v", "error", "-stats",
-                "-i", str(raw_out), "-i", str(outro_v_path),
-                "-filter_complex", xf_fc,
-                "-map", "[vout]", "-map", "[aout]",
-                *v_codec_args,
-                "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-                "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(merged_raw),
-            ], check=True)
             raw_out = merged_raw
-            total_dur, _ = probe_stream_info(raw_out)
 
         if use_black_outro_hold and not has_custom_intro and not has_custom_outro:
             total_dur = final_dur
-
-        use_bgm = (
-            project.music_dir is not None
-            and project.music_dir.exists()
-            and len(ed.bgm_tracks) > 0
-            and all((project.music_dir / rel).exists() for rel in ed.bgm_tracks)
-        )
 
         if use_bgm:
             music_bed = work_dir / f"music_bed_{ed_key}.wav"
@@ -539,10 +585,12 @@ def render_edition(
             share_scale = "scale=1280:720:flags=lanczos"
             share_bv, share_ba, share_label = "6M", "192k", "720p 分享版"
 
+        share_hwaccel = [] if use_software_encode() else ["-hwaccel", "videotoolbox"]
+        share_vcodec = video_encoder_args(bitrate=share_bv, preview=True)
         subprocess.run([
-            FFMPEG_BIN, "-y", "-v", "error", "-hwaccel", "videotoolbox",
+            FFMPEG_BIN, "-y", "-v", "error", *share_hwaccel,
             "-i", str(out_main), "-vf", share_scale,
-            "-c:v", "h264_videotoolbox", "-b:v", share_bv, "-profile:v", "high", "-pix_fmt", "yuv420p",
+            *share_vcodec, "-pix_fmt", "yuv420p",
             "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
             "-c:a", "aac", "-b:a", share_ba, "-ar", "48000",
             "-movflags", "+faststart", str(out_share),
