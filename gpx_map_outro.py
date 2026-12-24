@@ -21,8 +21,11 @@ import concurrent.futures
 import io
 import json
 import math
+import os
 import shutil
 import subprocess
+import threading
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -303,6 +306,13 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2.0 * r * math.asin(min(1.0, math.sqrt(a)))
 
 
+def _xml_local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+MAX_MAP_TILES = 256
+
+
 def parse_and_resample_gpx(
     gpx_path: Path,
     n_samples: int = DRAW_FRAMES,
@@ -310,27 +320,41 @@ def parse_and_resample_gpx(
 ) -> RunSummary:
     tree = ET.parse(gpx_path)
     root = tree.getroot()
-    ns = {
-        "gpx": "http://www.topografix.com/GPX/1/1",
-        "tpx": "http://www.garmin.com/xmlschemas/TrackPointExtension/v1",
-    }
 
     raw_pts = []
-    for tp in root.findall(".//gpx:trkpt", ns):
+    for tp in root.iter():
+        if _xml_local_name(tp.tag) != "trkpt":
+            continue
+        if "lat" not in tp.attrib or "lon" not in tp.attrib:
+            continue
         lat = float(tp.attrib["lat"])
         lon = float(tp.attrib["lon"])
-        ele_el = tp.find("gpx:ele", ns)
-        time_el = tp.find("gpx:time", ns)
-        hr_el = tp.find(".//tpx:hr", ns)
-        cad_el = tp.find(".//tpx:cad", ns)
-        t = datetime.fromisoformat(time_el.text.replace("Z", "+00:00")) if time_el is not None and time_el.text else None
+        ele_val = 0.0
+        time_val = None
+        hr_val = None
+        cad_val = None
+        for child in tp.iter():
+            if child is tp:
+                continue
+            lname = _xml_local_name(child.tag)
+            txt = (child.text or "").strip()
+            if not txt:
+                continue
+            if lname == "ele" and ele_val == 0.0:
+                ele_val = float(txt)
+            elif lname == "time" and time_val is None:
+                time_val = datetime.fromisoformat(txt.replace("Z", "+00:00"))
+            elif lname == "hr" and hr_val is None:
+                hr_val = int(float(txt))
+            elif lname == "cad" and cad_val is None:
+                cad_val = int(float(txt))
         raw_pts.append({
             "lat": lat,
             "lon": lon,
-            "ele": float(ele_el.text) if ele_el is not None and ele_el.text else 0.0,
-            "time": t,
-            "hr": int(hr_el.text) if hr_el is not None and hr_el.text else None,
-            "cad": int(cad_el.text) if cad_el is not None and cad_el.text else None,
+            "ele": ele_val,
+            "time": time_val,
+            "hr": hr_val,
+            "cad": cad_val,
         })
 
     if len(raw_pts) < 10:
@@ -377,6 +401,16 @@ def parse_and_resample_gpx(
         if haversine_m(prev_lat, prev_lon, p["lat"], p["lon"]) >= 0.5:
             filtered.append((p["lat"], p["lon"]))
 
+    # 防呆：若全段步頻為 0（如健行／感測器異常）導致過濾後點數不足，退回僅依距離過濾
+    if len(filtered) < 2:
+        filtered = [(raw_pts[0]["lat"], raw_pts[0]["lon"])]
+        for p in raw_pts[1:]:
+            prev_lat, prev_lon = filtered[-1]
+            if haversine_m(prev_lat, prev_lon, p["lat"], p["lon"]) >= 0.5:
+                filtered.append((p["lat"], p["lon"]))
+    if len(filtered) < 2:
+        raise RuntimeError("GPX 有效位移軌跡點不足（可能所有座標重疊於同一點），無法繪製路線。")
+
     # 若終點離起點極近（< 30m），順暢閉合回起點讓環線圓滿閉合
     if haversine_m(filtered[-1][0], filtered[-1][1], filtered[0][0], filtered[0][1]) < 30.0:
         filtered.append(filtered[0])
@@ -399,6 +433,9 @@ def parse_and_resample_gpx(
     cum_m = np.zeros(len(smooth), dtype=np.float64)
     for i in range(1, len(smooth)):
         cum_m[i] = cum_m[i - 1] + haversine_m(smooth[i - 1, 0], smooth[i - 1, 1], smooth[i, 0], smooth[i, 1])
+
+    if cum_m[-1] <= 1e-6:
+        raise RuntimeError("GPX 軌跡累計位移過小，無法進行等距重採樣。")
 
     target_m = np.linspace(0.0, cum_m[-1], n_samples)
     res_lat = np.interp(target_m, cum_m, smooth[:, 0])
@@ -433,7 +470,11 @@ def fetch_tile(args) -> Tuple[int, int, Image.Image]:
     TILE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = TILE_CACHE_DIR / f"{style}_z{z}_{tx}_{ty}.png"
     if cache_file.exists() and cache_file.stat().st_size > 200:
-        return tx, ty, Image.open(cache_file).convert("RGB")
+        try:
+            with Image.open(cache_file) as cached_im:
+                return tx, ty, cached_im.convert("RGB")
+        except Exception:
+            cache_file.unlink(missing_ok=True)
 
     if style == "esri_dark_gray":
         # Esri World Dark Gray Base（免 API Key、無雜亂標籤、高解析度護城河與街道輪廓）
@@ -451,10 +492,29 @@ def fetch_tile(args) -> Tuple[int, int, Image.Image]:
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
         },
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        data = resp.read()
-    cache_file.write_bytes(data)
-    return tx, ty, Image.open(io.BytesIO(data)).convert("RGB")
+    data = b""
+    last_exc: Optional[Exception] = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = resp.read()
+            break
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(0.5 * (2 ** attempt))
+    else:
+        raise RuntimeError(f"下載地圖圖磚失敗 ({url})：{last_exc}") from last_exc
+
+    tile_im = Image.open(io.BytesIO(data)).convert("RGB")
+    tmp_file = TILE_CACHE_DIR / f".{style}_z{z}_{tx}_{ty}_{os.getpid()}_{threading.get_ident()}.tmp"
+    try:
+        tmp_file.write_bytes(data)
+        os.replace(tmp_file, cache_file)
+    finally:
+        if tmp_file.exists():
+            tmp_file.unlink(missing_ok=True)
+    return tx, ty, tile_im
 
 
 def build_4k_dark_map(
@@ -490,6 +550,12 @@ def build_4k_dark_map(
 
     tx0, tx1 = int(math.floor(wx0 / tile_sz)), int(math.floor(wx1 / tile_sz))
     ty0, ty1 = int(math.floor(wy0 / tile_sz)), int(math.floor(wy1 / tile_sz))
+    n_tiles = (tx1 - tx0 + 1) * (ty1 - ty0 + 1)
+    if n_tiles > MAX_MAP_TILES:
+        raise RuntimeError(
+            f"所需地圖圖磚數量過大 ({n_tiles} > {MAX_MAP_TILES}，zoom={zoom})，"
+            "請確認 GPX 軌跡範圍正常或調低 config.zoom。"
+        )
 
     def _fetch_cropped_rgb(tile_style: str) -> np.ndarray:
         jobs = [(zoom, tx, ty, tile_style) for tx in range(tx0, tx1 + 1) for ty in range(ty0, ty1 + 1)]
@@ -529,7 +595,8 @@ def build_4k_dark_map(
         out_rgb[:, :, 1] = np.clip(mapped * 0.84 + 3.0, 0, 255)
         out_rgb[:, :, 2] = np.clip(mapped * 1.18 + 10.0, 0, 255)
 
-    yy, xx = np.mgrid[0:HEIGHT, 0:WIDTH].astype(np.float32)
+    xx = np.arange(WIDTH, dtype=np.float32)[None, :]
+    yy = np.arange(HEIGHT, dtype=np.float32)[:, None]
     nx = (xx - dst_cx) / (WIDTH * 0.62)
     ny = (yy - dst_cy) / (HEIGHT * 0.68)
     vignette = np.clip(1.0 - 0.36 * (nx ** 2 + ny ** 2), 0.42, 1.0)
@@ -925,6 +992,7 @@ def render_map_outro_video(
     hrx0, hry0, hrx1, hry1 = rx0 // 2, ry0 // 2, (rx1 + 1) // 2, (ry1 + 1) // 2
     rw, rh = rx1 - rx0, ry1 - ry0
 
+    render_exc: Optional[BaseException] = None
     try:
         for f_idx in range(total_frames):
             t = f_idx / float(FPS)
@@ -1022,20 +1090,27 @@ def render_map_outro_video(
             if t >= total_sec - FADE_OUT_SEC:
                 fade_ratio = max(0.0, (total_sec - t) / FADE_OUT_SEC)
                 fade_ratio = fade_ratio * fade_ratio * (3.0 - 2.0 * fade_ratio)
-                frame = np.clip(frame.astype(np.float32) * fade_ratio, 0, 255).astype(np.uint8)
+                frame = cv2.convertScaleAbs(frame, alpha=fade_ratio)
 
             if preview_dir and f_idx in preview_frames:
                 pv_path = preview_dir / preview_frames[f_idx]
                 small = cv2.resize(frame, (1280, 720), interpolation=cv2.INTER_AREA)
                 cv2.imwrite(str(pv_path), small, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
 
-            proc.stdin.write(frame.tobytes())
+            proc.stdin.write(memoryview(np.ascontiguousarray(frame)))
             if (f_idx + 1) % 90 == 0 or f_idx == total_frames - 1:
                 print(f"  進度：{f_idx + 1:3d}/{total_frames} 幀 ({(f_idx + 1) / total_frames * 100:5.1f}%)", flush=True)
+    except BaseException as exc:
+        render_exc = exc
+        raise
     finally:
-        proc.stdin.close()
+        if proc.stdin is not None:
+            try:
+                proc.stdin.close()
+            except Exception:
+                pass
         ret = proc.wait()
-        if ret != 0:
+        if render_exc is None and ret != 0:
             raise RuntimeError(f"FFmpeg 編碼失敗，exit code={ret}")
 
     size_mb = out_mp4.stat().st_size / (1024 * 1024)

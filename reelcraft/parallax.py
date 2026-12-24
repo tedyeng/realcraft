@@ -592,10 +592,10 @@ def main(argv: Optional[List[str]] = None):
     p_rec.add_argument("--clean-ui", action="store_true", help="電影潔淨錄影模式（隱藏角落按鈕、進度點與結尾行動鈕）")
     p_rec.add_argument("--software", action="store_true", help="使用 libx264 軟體編碼")
 
-    p_key = sub.add_parser("key", help="執行洋紅 #FF00FF 或藍天前景色鍵去背與溢色修邊")
+    p_key = sub.add_parser("key", help="執行洋紅 #FF00FF、純綠 #00FF00 或藍天前景色鍵去背與溢色修邊")
     p_key.add_argument("--src", type=Path, required=True, help="來源圖片路徑")
     p_key.add_argument("--out", type=Path, required=True, help="輸出 RGBA WebP/PNG 路徑")
-    p_key.add_argument("--mode", choices=["magenta", "bluesky"], default="magenta", help="去背模式")
+    p_key.add_argument("--mode", choices=["magenta", "green", "bluesky"], default="magenta", help="去背模式")
     p_key.add_argument("--width", type=int, default=3840)
     p_key.add_argument("--height", type=int, default=2160)
     p_key.add_argument("--bleed", type=str, default="", help="透明底色溢出補償 r,g,b（例如 14,18,16）")

@@ -45,8 +45,12 @@ def detect_bgm_beats(project: ThemeProject, ed_key: str, max_sec: float = 90.0):
     ac = np.correlate(onset_smooth - onset_smooth.mean(), onset_smooth - onset_smooth.mean(), mode="full")
     ac = ac[len(ac) // 2 :]
     min_lag, max_lag = int(round(60.0 / 160.0 / 0.02)), int(round(60.0 / 75.0 / 0.02))
-    best_lag = min_lag + int(np.argmax(ac[min_lag : min(max_lag, len(ac))]))
-    est_bpm = round(60.0 / (best_lag * 0.02), 1)
+    lag_slice = ac[min_lag : min(max_lag, len(ac))]
+    if lag_slice.size > 0:
+        best_lag = min_lag + int(np.argmax(lag_slice))
+        est_bpm = round(60.0 / (best_lag * 0.02), 1)
+    else:
+        est_bpm = 100.0
 
     thresh = float(np.percentile(onset_smooth, 82))
     p95 = float(np.percentile(onset_smooth, 95))
@@ -105,30 +109,46 @@ def build_music_bed(
         subprocess.run([FFMPEG_BIN, "-y", "-v", "error", *ss_args, "-i", str(track_paths[0]), "-filter_complex", fc, "-map", "[aout]", str(out_wav)], check=True)
 
     elif ed.bgm_mode == "two_chapter" and len(track_paths) >= 2:
-        p1_dur = min(131.0, chapter2_start - 1.5)
-        p1_fade = max(0.0, p1_dur - 2.5)
+        raw_p1 = (chapter2_start - 1.5) if chapter2_start > 3.0 else (total_dur * 0.5 - 1.5)
+        p1_dur = max(3.0, min(131.0, raw_p1))
+        p1_fade_dur = min(2.5, p1_dur * 0.5)
+        p1_fade = max(0.0, p1_dur - p1_fade_dur)
         gap_dur = 5.0
         rem_dur = max(10.0, total_dur - p1_dur - gap_dur)
         inputs = []
-        for tp in track_paths:
-            inputs += ["-i", str(tp)]
+        for idx, tp in enumerate(track_paths):
+            if idx == 0 and eff_bgm_start > 0:
+                inputs += ["-ss", f"{eff_bgm_start:.3f}", "-i", str(tp)]
+            else:
+                inputs += ["-i", str(tp)]
 
+        ch2_norm_lines = []
+        for idx in range(1, len(track_paths)):
+            ch2_norm_lines.append(f"[{idx}:a]aformat=sample_rates=48000:channel_layouts=stereo[m2_{idx}]")
         if len(track_paths) == 2:
-            m2_chain = f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{rem_dur:.3f},afade=t=in:st=0:d=1.5[m2];"
-        else:
             m2_chain = (
-                "[1:a]aformat=sample_rates=48000:channel_layouts=stereo[m2a];"
-                "[2:a]aformat=sample_rates=48000:channel_layouts=stereo[m2b];"
-                f"[m2a][m2b]acrossfade=d=3.0:c1=tri:c2=tri,apad,atrim=0:{rem_dur:.3f},afade=t=in:st=0:d=1.5[m2];"
+                f"{ch2_norm_lines[0]};"
+                f"[m2_1]apad,atrim=0:{rem_dur:.3f},afade=t=in:st=0:d=1.5[m2];"
+            )
+        else:
+            xf_parts = []
+            prev_m2 = "[m2_1]"
+            for idx in range(2, len(track_paths)):
+                out_lbl = f"[m2x_{idx}]" if idx < len(track_paths) - 1 else "[m2_joined]"
+                xf_parts.append(f"{prev_m2}[m2_{idx}]acrossfade=d=3.0:c1=tri:c2=tri{out_lbl}")
+                prev_m2 = out_lbl
+            m2_chain = (
+                ";".join(ch2_norm_lines + xf_parts)
+                + f";{prev_m2}apad,atrim=0:{rem_dur:.3f},afade=t=in:st=0:d=1.5[m2];"
             )
         fc = (
-            f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=0:{p1_dur:.3f},"
-            f"afade=t=in:st=0:d=1.0,afade=t=out:st={p1_fade:.3f}:d=2.5[m1];"
+            f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{p1_dur:.3f},"
+            f"afade=t=in:st=0:d={min(fade_in_sec, p1_dur * 0.5):.2f},afade=t=out:st={p1_fade:.3f}:d={p1_fade_dur:.2f}[m1];"
             f"aevalsrc=0:c=stereo:s=48000:d={gap_dur:.3f}[sil];"
             + m2_chain +
             "[m1][sil][m2]concat=n=3:v=0:a=1,apad,"
             f"atrim=0:{total_dur:.3f},{gain_filter},"
-            f"afade=t=out:st={fade_st:.3f}:d=3.2[aout]"
+            f"{fade_out_expr}[aout]"
         )
         subprocess.run([FFMPEG_BIN, "-y", "-v", "error", *inputs, "-filter_complex", fc, "-map", "[aout]", str(out_wav)], check=True)
 

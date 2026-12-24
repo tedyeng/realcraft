@@ -309,6 +309,83 @@ class TestGpxMapOutro(unittest.TestCase):
             self.assertTrue(np.any(base_rgba[fy, fx + 35 : fx + 75, 3] > 0))
             self.assertGreater(int(stats_rgba[:, :, 3].max()), 0)
 
+    def test_parse_gpx_1_0_and_all_zero_cadence_fallback(self):
+        with tempfile.TemporaryDirectory() as td:
+            gpx_path = Path(td) / "gpx10_zero_cad.gpx"
+            pts = []
+            for i in range(12):
+                lat = 25.0900 + i * 0.0005
+                lon = 121.5700 + i * 0.0004
+                pts.append(
+                    f"""      <trkpt lat="{lat:.5f}" lon="{lon:.5f}">
+        <ele>{100 + i * 2}</ele>
+        <time>2026-11-10T02:00:{i * 5:02d}Z</time>
+        <extensions><cad>0</cad></extensions>
+      </trkpt>"""
+                )
+            xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<gpx version="1.0" xmlns="http://www.topografix.com/GPX/1/0">\n'
+                "  <trk><trkseg>\n" + "\n".join(pts) + "\n  </trkseg></trk>\n</gpx>\n"
+            )
+            gpx_path.write_text(xml, encoding="utf-8")
+
+            summary = parse_and_resample_gpx(gpx_path, n_samples=20, tz_offset_hours=8)
+            self.assertEqual(summary.points_resampled.shape, (20, 2))
+            self.assertGreater(summary.dist_km, 0.5)
+            self.assertNotAlmostEqual(
+                float(summary.points_resampled[0, 0]),
+                float(summary.points_resampled[-1, 0]),
+                places=4,
+            )
+
+    def test_build_4k_dark_map_rejects_excessive_tile_count(self):
+        # Points spanning ~1e-8 deg produce huge scale or huge span at high zoom;
+        # wide-span points at zoom 16 require thousands of tiles -> must fail fast.
+        wide_pts = np.array([[25.0, 121.0], [26.0, 122.0]], dtype=np.float64)
+        with self.assertRaises(RuntimeError) as ctx:
+            gpx_mod.build_4k_dark_map(wide_pts, zoom=16)
+        self.assertIn("圖磚數量過大", str(ctx.exception))
+
+    def test_fetch_tile_retries_and_writes_atomically(self):
+        import io
+        from PIL import Image
+        from unittest.mock import patch
+
+        buf = io.BytesIO()
+        Image.new("RGB", (256, 256), (30, 40, 50)).save(buf, format="PNG")
+        png_bytes = buf.getvalue()
+
+        attempts = {"n": 0}
+
+        class _FakeResp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return png_bytes
+
+        def fake_urlopen(req, timeout=15):
+            attempts["n"] += 1
+            if attempts["n"] == 1:
+                raise OSError("transient network error")
+            return _FakeResp()
+
+        with tempfile.TemporaryDirectory() as td:
+            cache_dir = Path(td)
+            with patch.object(gpx_mod, "TILE_CACHE_DIR", cache_dir), \
+                 patch.object(gpx_mod.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                 patch.object(gpx_mod.time, "sleep"):
+                tx, ty, im = gpx_mod.fetch_tile((15, 100, 200, "esri_dark_gray"))
+            self.assertEqual((tx, ty), (100, 200))
+            self.assertEqual(im.size, (256, 256))
+            self.assertEqual(attempts["n"], 2)
+            self.assertTrue((cache_dir / "esri_dark_gray_z15_100_200.png").is_file())
+            self.assertEqual(list(cache_dir.glob("*.tmp")), [])
+
 
 if __name__ == "__main__":
     unittest.main()

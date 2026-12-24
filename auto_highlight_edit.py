@@ -378,7 +378,7 @@ def decode_and_score_frames(
     ]
 
     frame_bytes = out_w * out_h * 3
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     flow_w = 160
     flow_h = max(2, int(round(out_h * (flow_w / out_w) / 2.0)) * 2)
@@ -439,8 +439,8 @@ def decode_and_score_frames(
                     fg_act_list.append(0.0)
             prev_small_gray = small_gray
     finally:
-        proc.stdout.close()
-        proc.stderr.close()
+        if proc.stdout is not None:
+            proc.stdout.close()
         proc.wait()
 
     n = len(sharpness_list)
@@ -936,6 +936,7 @@ def run_phase1(
     print(f"找到 {len(video_files)} 支影片，開始進行 480p 降採樣與{mode_desc}（視窗 {window_sec:.1f}s，Apple Silicon 硬體加速解碼）...")
 
     results: List[VideoAnalysis] = []
+    failed_files: List[Tuple[str, str]] = []
     max_workers = min(4, os.cpu_count() or 4)
     tasks = [(vf, tz_offset, multi_pool, window_sec, recall_pool) for vf in video_files]
     with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as executor:
@@ -944,9 +945,24 @@ def run_phase1(
         for fut in concurrent.futures.as_completed(future_map):
             vf = future_map[fut]
             done_count += 1
-            res = fut.result()
+            try:
+                res = fut.result()
+            except Exception as exc:
+                failed_files.append((vf.name, str(exc)))
+                print(
+                    f"  [{done_count:02d}/{len(video_files):02d}] [警告] 略過無法解析的影片 {vf.name}：{exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                continue
             results.append(res)
             print(f"  [{done_count:02d}/{len(video_files):02d}] 完成分析: {vf.name} ({res.duration:.1f}s -> 選出 {len(res.segments)} 段)", flush=True)
+
+    if not results:
+        print(f"[錯誤] 資料夾內所有影片皆無法解析（共失敗 {len(failed_files)} 支）。", file=sys.stderr)
+        sys.exit(1)
+    if failed_files:
+        print(f"[警告] 共略過 {len(failed_files)} 支異常影片，其餘 {len(results)} 支已完成分析。", file=sys.stderr)
 
     results.sort(key=lambda r: (r.creation_epoch, r.filename))
 

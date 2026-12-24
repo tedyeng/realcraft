@@ -211,6 +211,64 @@ class TestAudioAndContactSheetHelpers(unittest.TestCase):
             (tw, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1)
             self.assertLess(tw, tile_w - 8, f"Header overflowed for is_vertical={is_vertical}: {tw} >= {tile_w - 8}")
 
+    def test_run_phase1_skips_corrupt_video_and_continues(self):
+        import concurrent.futures
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            src_dir = td_path / "src"
+            src_dir.mkdir()
+            bad_vid = src_dir / "bad.mp4"
+            good_vid = src_dir / "good.mp4"
+            bad_vid.write_bytes(b"corrupt")
+            good_vid.write_bytes(b"valid")
+            out_json = td_path / "out.json"
+
+            def fake_analyze(args_tuple):
+                vf = args_tuple[0]
+                if vf.name == "bad.mp4":
+                    raise RuntimeError("corrupt video stream")
+                return ahe.VideoAnalysis(
+                    filename=vf.name,
+                    filepath=str(vf),
+                    creation_time_raw="2026-10-01T00:00:00Z",
+                    creation_time_iso="2026-10-01 09:00:00",
+                    creation_epoch=1790812800.0,
+                    duration=5.0,
+                    width=1920,
+                    height=1080,
+                    rotation=0,
+                    fps=60.0,
+                    codec="hevc",
+                    pix_fmt="yuv420p",
+                    color_space="bt709",
+                    color_transfer="bt709",
+                    color_primaries="bt709",
+                    is_hdr=False,
+                    hdr_label="Rec.709 (SDR)",
+                    has_audio=True,
+                    segments=[
+                        ahe.SegmentPick(
+                            start=0.5, end=4.0, duration=3.5,
+                            stability_score=90.0, visual_score=80.0,
+                            sharpness_score=80.0, color_score=70.0,
+                            composite_score=86.0, lane="scenic_stable",
+                        )
+                    ],
+                )
+
+            with patch.object(ahe.concurrent.futures, "ProcessPoolExecutor", concurrent.futures.ThreadPoolExecutor), \
+                 patch.object(ahe, "analyze_single_video", side_effect=fake_analyze):
+                ahe.run_phase1(src_dir, out_json, recall_pool=True)
+
+            payload = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(payload["total_source_videos"], 1)
+            self.assertEqual(payload["videos"][0]["filename"], "good.mp4")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -22,6 +24,28 @@ from reelcraft.models import (
     TARGET_WIDTH,
 )
 
+_CACHE_LOCKS_GUARD = threading.Lock()
+_CACHE_KEY_LOCKS: Dict[str, threading.Lock] = {}
+
+
+def _get_cache_key_lock(cache_key: str) -> threading.Lock:
+    with _CACHE_LOCKS_GUARD:
+        lock = _CACHE_KEY_LOCKS.get(cache_key)
+        if lock is None:
+            lock = threading.Lock()
+            _CACHE_KEY_LOCKS[cache_key] = lock
+        return lock
+
+
+def _cache_video_bitrate(target_w: int, target_h: int) -> str:
+    """依目標輸出解析度決定中繼片段快取碼率，避免 720p 預覽模式仍以 65M 編碼。"""
+    pixels = int(target_w) * int(target_h)
+    if pixels <= 1280 * 720:
+        return "8M"
+    if pixels <= 1920 * 1080:
+        return "20M"
+    return "65M"
+
 
 def probe_stream_info(path: Path) -> Tuple[float, bool]:
     cmd = [
@@ -29,9 +53,15 @@ def probe_stream_info(path: Path) -> Tuple[float, bool]:
         "-show_format", "-show_streams", str(path),
     ]
     info = json.loads(subprocess.run(cmd, capture_output=True, text=True, check=True).stdout)
-    v_st = next(s for s in info["streams"] if s.get("codec_type") == "video")
-    has_audio = any(s.get("codec_type") == "audio" for s in info["streams"])
-    return float(v_st.get("duration") or info["format"].get("duration")), has_audio
+    streams = info.get("streams") or []
+    v_st = next((s for s in streams if s.get("codec_type") == "video"), None)
+    if v_st is None:
+        raise RuntimeError(f"找不到視訊串流：{path}")
+    has_audio = any(s.get("codec_type") == "audio" for s in streams)
+    raw_dur = v_st.get("duration") or (info.get("format") or {}).get("duration")
+    if raw_dur is None:
+        raise RuntimeError(f"無法讀取影片長度：{path}")
+    return float(raw_dur), has_audio
 
 
 def measure_region_luma(
@@ -262,46 +292,66 @@ def _render_still_image_clip(
     vf_parts.append("setsar=1,format=yuv420p")
     vf_str = ",".join(vf_parts)
 
+    cache_bv = _cache_video_bitrate(target_w, target_h)
     cmd = [
         FFMPEG_BIN, "-y", "-v", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{target_w}x{target_h}", "-r", str(target_fps), "-i", "pipe:0",
         "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
         "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str,
-        "-c:v", "hevc_videotoolbox", "-b:v", "65M", "-tag:v", "hvc1",
+        "-c:v", "hevc_videotoolbox", "-b:v", cache_bv, "-tag:v", "hvc1",
         "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "pcm_s16le", "-shortest", str(clip_out),
     ]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    assert proc.stdin is not None
-    broken_pipe = False
-    try:
-        denom = max(1, n_frames - 1)
-        for i in range(n_frames):
-            prog = (i / float(denom)) if do_zoom else 0.0
-            s = cover_s * (base_s + 0.035 * prog)
-            win_w = target_w / s
-            win_h = target_h / s
-            ox = (src_w - win_w) * rx
-            oy = (src_h - win_h) * ry
-            mat = np.array([[s, 0.0, -ox * s], [0.0, s, -oy * s]], dtype=np.float64)
-            frame = cv2.warpAffine(
-                img_rgb, mat, (target_w, target_h),
-                flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,
-            )
-            proc.stdin.write(frame.tobytes())
-    except BrokenPipeError:
-        broken_pipe = True
-    finally:
+    with tempfile.TemporaryFile() as err_file:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=err_file)
+        assert proc.stdin is not None
+        broken_pipe = False
         try:
-            proc.stdin.close()
-        except Exception:
-            pass
-    stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
-    if proc.stderr is not None:
-        proc.stderr.close()
-    rc = proc.wait()
+            if not do_zoom:
+                s = cover_s * base_s
+                win_w = target_w / s
+                win_h = target_h / s
+                ox = (src_w - win_w) * rx
+                oy = (src_h - win_h) * ry
+                mat = np.array([[s, 0.0, -ox * s], [0.0, s, -oy * s]], dtype=np.float64)
+                static_frame = np.ascontiguousarray(
+                    cv2.warpAffine(
+                        img_rgb, mat, (target_w, target_h),
+                        flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,
+                    )
+                )
+                frame_view = memoryview(static_frame)
+                for _ in range(n_frames):
+                    proc.stdin.write(frame_view)
+            else:
+                denom = max(1, n_frames - 1)
+                for i in range(n_frames):
+                    prog = i / float(denom)
+                    s = cover_s * (base_s + 0.035 * prog)
+                    win_w = target_w / s
+                    win_h = target_h / s
+                    ox = (src_w - win_w) * rx
+                    oy = (src_h - win_h) * ry
+                    mat = np.array([[s, 0.0, -ox * s], [0.0, s, -oy * s]], dtype=np.float64)
+                    frame = np.ascontiguousarray(
+                        cv2.warpAffine(
+                            img_rgb, mat, (target_w, target_h),
+                            flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,
+                        )
+                    )
+                    proc.stdin.write(memoryview(frame))
+        except BrokenPipeError:
+            broken_pipe = True
+        finally:
+            try:
+                proc.stdin.close()
+            except Exception:
+                pass
+        rc = proc.wait()
+        err_file.seek(0)
+        stderr_bytes = err_file.read()
     if rc != 0 or broken_pipe:
         err_msg = stderr_bytes.decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"靜態照片子像素 Ken Burns 算圖失敗 ({src_path.name}, rc={rc}): {err_msg}")
@@ -392,51 +442,54 @@ def _stabilize_video_clip(
     border_zoom = 1.07
     cx, cy = float(target_w) / 2.0, float(target_h) / 2.0
 
+    cache_bv = _cache_video_bitrate(target_w, target_h)
     cmd = [
         FFMPEG_BIN, "-y", "-v", "error",
         "-f", "rawvideo", "-pix_fmt", "bgr24",
         "-s", f"{target_w}x{target_h}", "-r", str(target_fps), "-i", "pipe:0",
         "-i", str(raw_clip),
         "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "hevc_videotoolbox", "-b:v", "65M", "-tag:v", "hvc1",
+        "-c:v", "hevc_videotoolbox", "-b:v", cache_bv, "-tag:v", "hvc1",
         "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "copy", "-shortest", str(clip_out),
     ]
     cap2 = cv2.VideoCapture(str(raw_clip))
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    assert proc.stdin is not None
-    broken_pipe = False
-    try:
-        idx = 0
-        while True:
-            ok, frame = cap2.read()
-            if not ok:
-                break
-            dx_c, dy_c, da_c = corr[min(idx, n_frames - 1)]
-            cos_a = float(np.cos(da_c)) * border_zoom
-            sin_a = float(np.sin(da_c)) * border_zoom
-            tx = (1.0 - cos_a) * cx + sin_a * cy + float(dx_c)
-            ty = -sin_a * cx + (1.0 - cos_a) * cy + float(dy_c)
-            warp_m = np.array([[cos_a, -sin_a, tx], [sin_a, cos_a, ty]], dtype=np.float64)
-            out_frame = cv2.warpAffine(
-                frame, warp_m, (target_w, target_h),
-                flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,
-            )
-            proc.stdin.write(out_frame.tobytes())
-            idx += 1
-    except BrokenPipeError:
-        broken_pipe = True
-    finally:
-        cap2.release()
+    with tempfile.TemporaryFile() as err_file:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=err_file)
+        assert proc.stdin is not None
+        broken_pipe = False
         try:
-            proc.stdin.close()
-        except Exception:
-            pass
-    stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
-    if proc.stderr is not None:
-        proc.stderr.close()
-    rc = proc.wait()
+            idx = 0
+            while True:
+                ok, frame = cap2.read()
+                if not ok:
+                    break
+                dx_c, dy_c, da_c = corr[min(idx, n_frames - 1)]
+                cos_a = float(np.cos(da_c)) * border_zoom
+                sin_a = float(np.sin(da_c)) * border_zoom
+                tx = (1.0 - cos_a) * cx + sin_a * cy + float(dx_c)
+                ty = -sin_a * cx + (1.0 - cos_a) * cy + float(dy_c)
+                warp_m = np.array([[cos_a, -sin_a, tx], [sin_a, cos_a, ty]], dtype=np.float64)
+                out_frame = np.ascontiguousarray(
+                    cv2.warpAffine(
+                        frame, warp_m, (target_w, target_h),
+                        flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE,
+                    )
+                )
+                proc.stdin.write(memoryview(out_frame))
+                idx += 1
+        except BrokenPipeError:
+            broken_pipe = True
+        finally:
+            cap2.release()
+            try:
+                proc.stdin.close()
+            except Exception:
+                pass
+        rc = proc.wait()
+        err_file.seek(0)
+        stderr_bytes = err_file.read()
     if rc != 0 or broken_pipe:
         err_msg = stderr_bytes.decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"防手震影片算圖失敗 ({raw_clip.name}, rc={rc}): {err_msg}")
@@ -457,69 +510,80 @@ def get_cached_clip(
     cache_dir.mkdir(parents=True, exist_ok=True)
     _, h_key = build_clip_cache_key(item, target_w=target_w, target_h=target_h, target_fps=target_fps, lut_path=lut_path)
     clip_out = cache_dir / f"clip_{h_key}.mov"
+    key_lock = _get_cache_key_lock(str(clip_out.resolve()))
 
-    if clip_out.exists() and clip_out.stat().st_size > 10000:
-        actual_dur, _ = probe_stream_info(clip_out)
-        return clip_out, actual_dur
+    with key_lock:
+        if clip_out.exists() and clip_out.stat().st_size > 10000:
+            try:
+                actual_dur, _ = probe_stream_info(clip_out)
+                return clip_out, actual_dur
+            except Exception:
+                # 損毀或中斷寫入之快取殘檔自動清除重算
+                clip_out.unlink(missing_ok=True)
 
-    src_path = Path(item["file"]) if Path(item["file"]).is_absolute() else (source_dir / item["file"])
-    start = item["start"]
-    dur = item["dur"]
-    is_image = src_path.suffix.lower() in IMAGE_SUFFIXES
+        src_path = Path(item["file"]) if Path(item["file"]).is_absolute() else (source_dir / item["file"])
+        if not src_path.is_file():
+            raise FileNotFoundError(f"找不到分鏡來源檔案：{src_path}")
 
-    vf_str = build_clip_vf(item, target_w=target_w, target_h=target_h, target_fps=target_fps, lut_path=lut_path)
-    af_str = (
-        f"aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{dur:.3f},"
-        f"afade=t=in:st=0:d=0.025,afade=t=out:st={max(0.0, dur - 0.025):.3f}:d=0.025"
-    )
+        start = item["start"]
+        dur = item["dur"]
+        is_image = src_path.suffix.lower() in IMAGE_SUFFIXES
 
-    if is_image:
-        _render_still_image_clip(
-            src_path=src_path,
-            clip_out=clip_out,
-            item=item,
-            target_w=target_w,
-            target_h=target_h,
-            target_fps=target_fps,
-            lut_path=lut_path,
+        vf_str = build_clip_vf(item, target_w=target_w, target_h=target_h, target_fps=target_fps, lut_path=lut_path)
+        af_str = (
+            f"aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{dur:.3f},"
+            f"afade=t=in:st=0:d=0.025,afade=t=out:st={max(0.0, dur - 0.025):.3f}:d=0.025"
         )
-        actual_dur, _ = probe_stream_info(clip_out)
-        return clip_out, actual_dur
 
-    _, src_has_audio = probe_stream_info(src_path)
-    cmd = [FFMPEG_BIN, "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(src_path)]
-    if src_has_audio:
-        cmd += ["-map", "0:v:0", "-map", "0:a:0", "-vf", vf_str, "-af", af_str]
-    else:
-        cmd += [
-            "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
-            "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str,
-        ]
+        tmp_tag = f"{os.getpid()}_{threading.get_ident()}"
+        tmp_out = cache_dir / f".clip_{h_key}_{tmp_tag}.tmp.mov"
+        prestab_out = (cache_dir / f".clip_{h_key}_{tmp_tag}_prestab.mov") if bool(item.get("stabilize", False)) else None
 
-    use_stabilize = bool(item.get("stabilize", False))
-    prestab_out = (cache_dir / f"clip_{h_key}_prestab.mov") if use_stabilize else None
-    render_target = prestab_out if prestab_out is not None else clip_out
-
-    cmd += [
-        "-c:v", "hevc_videotoolbox", "-b:v", "65M", "-tag:v", "hvc1",
-        "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
-        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-        "-c:a", "pcm_s16le", "-shortest", str(render_target),
-    ]
-    if use_stabilize and prestab_out is not None:
         try:
-            subprocess.run(cmd, check=True)
-            _stabilize_video_clip(
-                raw_clip=prestab_out,
-                clip_out=clip_out,
-                target_w=target_w,
-                target_h=target_h,
-                target_fps=target_fps,
-            )
+            if is_image:
+                _render_still_image_clip(
+                    src_path=src_path,
+                    clip_out=tmp_out,
+                    item=item,
+                    target_w=target_w,
+                    target_h=target_h,
+                    target_fps=target_fps,
+                    lut_path=lut_path,
+                )
+            else:
+                _, src_has_audio = probe_stream_info(src_path)
+                cmd = [FFMPEG_BIN, "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(src_path)]
+                if src_has_audio:
+                    cmd += ["-map", "0:v:0", "-map", "0:a:0", "-vf", vf_str, "-af", af_str]
+                else:
+                    cmd += [
+                        "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+                        "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str,
+                    ]
+
+                render_target = prestab_out if prestab_out is not None else tmp_out
+                cache_bv = _cache_video_bitrate(target_w, target_h)
+                cmd += [
+                    "-c:v", "hevc_videotoolbox", "-b:v", cache_bv, "-tag:v", "hvc1",
+                    "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
+                    "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+                    "-c:a", "pcm_s16le", "-shortest", str(render_target),
+                ]
+                subprocess.run(cmd, check=True)
+                if prestab_out is not None:
+                    _stabilize_video_clip(
+                        raw_clip=prestab_out,
+                        clip_out=tmp_out,
+                        target_w=target_w,
+                        target_h=target_h,
+                        target_fps=target_fps,
+                    )
+
+            actual_dur, _ = probe_stream_info(tmp_out)
+            os.replace(tmp_out, clip_out)
+            return clip_out, actual_dur
         finally:
-            if prestab_out.exists():
-                prestab_out.unlink()
-    else:
-        subprocess.run(cmd, check=True)
-    actual_dur, _ = probe_stream_info(clip_out)
-    return clip_out, actual_dur
+            if prestab_out is not None and prestab_out.exists():
+                prestab_out.unlink(missing_ok=True)
+            if tmp_out.exists():
+                tmp_out.unlink(missing_ok=True)

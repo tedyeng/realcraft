@@ -182,7 +182,15 @@ function startStaticServer(siteDir) {
   return new Promise((resolve, reject) => {
     const rootResolved = path.resolve(siteDir);
     const server = http.createServer((req, res) => {
-      const reqPath = (req.url || '/').split('?')[0];
+      const rawPath = (req.url || '/').split('?')[0];
+      let reqPath;
+      try {
+        reqPath = decodeURIComponent(rawPath);
+      } catch {
+        res.writeHead(400);
+        res.end('Bad Request');
+        return;
+      }
       const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
       const full = path.resolve(rootResolved, rel);
       if (!full.startsWith(rootResolved + path.sep) && full !== rootResolved) {
@@ -276,6 +284,8 @@ async function main() {
   const chromium = await resolveChromium();
   const { server, url } = await startStaticServer(args.site);
   let browser;
+  let ffmpegProc;
+  let ffmpegExited = false;
 
   try {
     try {
@@ -334,11 +344,55 @@ async function main() {
       outMp4: args.out,
       software: args.software,
     });
-    const ffmpegProc = spawn('ffmpeg', ffmpegArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
+    ffmpegProc = spawn('ffmpeg', ffmpegArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
 
+    const MAX_STDERR_CHARS = 16384;
     let ffmpegStderr = '';
     ffmpegProc.stderr.on('data', (chunk) => {
       ffmpegStderr += chunk.toString();
+      if (ffmpegStderr.length > MAX_STDERR_CHARS) {
+        ffmpegStderr = ffmpegStderr.slice(-MAX_STDERR_CHARS);
+      }
+    });
+
+    let ffmpegEarlyErr = null;
+    let settleEarlyFailure = null;
+    const earlyFailurePromise = new Promise((_, reject) => {
+      settleEarlyFailure = reject;
+    });
+    // Prevent unhandled rejection if ffmpeg exits normally after loop completes
+    earlyFailurePromise.catch(() => {});
+
+    ffmpegProc.stdin.on('error', (err) => {
+      if (!ffmpegEarlyErr) {
+        ffmpegEarlyErr = new Error(`ffmpeg stdin error: ${err.message}; ${ffmpegStderr.slice(-800)}`);
+        if (settleEarlyFailure) settleEarlyFailure(ffmpegEarlyErr);
+      }
+    });
+
+    const ffmpegExitPromise = new Promise((resolve, reject) => {
+      ffmpegProc.on('error', (err) => {
+        ffmpegExited = true;
+        const wrapped = new Error(`Failed to spawn ffmpeg: ${err.message}`);
+        if (!ffmpegEarlyErr) {
+          ffmpegEarlyErr = wrapped;
+          if (settleEarlyFailure) settleEarlyFailure(wrapped);
+        }
+        reject(wrapped);
+      });
+      ffmpegProc.on('close', (code) => {
+        ffmpegExited = true;
+        if (code === 0) {
+          resolve();
+        } else {
+          const err = new Error(`ffmpeg exited with code ${code}: ${ffmpegStderr.slice(-800)}`);
+          if (!ffmpegEarlyErr) {
+            ffmpegEarlyErr = err;
+            if (settleEarlyFailure) settleEarlyFailure(err);
+          }
+          reject(err);
+        }
+      });
     });
 
     const maxScroll = await page.evaluate(() =>
@@ -350,6 +404,8 @@ async function main() {
 
     const tStart = Date.now();
     for (let f = 0; f < totalFrames; f++) {
+      if (ffmpegEarlyErr) throw ffmpegEarlyErr;
+
       const tSec = f / fps;
       const p = sampleProgress(keyframes, tSec);
       const scrollY = Math.round(p * maxScroll);
@@ -374,8 +430,14 @@ async function main() {
         }
       }
 
+      if (ffmpegEarlyErr || ffmpegExited) {
+        throw ffmpegEarlyErr || new Error(`ffmpeg exited unexpectedly at frame ${f}: ${ffmpegStderr.slice(-800)}`);
+      }
       if (!ffmpegProc.stdin.write(buf)) {
-        await new Promise((resolve) => ffmpegProc.stdin.once('drain', resolve));
+        await Promise.race([
+          new Promise((resolve) => ffmpegProc.stdin.once('drain', resolve)),
+          earlyFailurePromise,
+        ]);
       }
 
       if ((f + 1) % 180 === 0 || f === totalFrames - 1) {
@@ -385,14 +447,21 @@ async function main() {
     }
 
     ffmpegProc.stdin.end();
-    await new Promise((resolve, reject) => {
-      ffmpegProc.on('close', (code) => {
-        if (code === 0) resolve();
-        else reject(new Error(`ffmpeg exited with code ${code}: ${ffmpegStderr.slice(-800)}`));
-      });
-    });
+    await ffmpegExitPromise;
     console.log('Recorded parallax video ->', args.out);
   } finally {
+    if (ffmpegProc && !ffmpegExited) {
+      try {
+        ffmpegProc.stdin.destroy();
+      } catch {
+        // ignore
+      }
+      try {
+        ffmpegProc.kill('SIGKILL');
+      } catch {
+        // ignore
+      }
+    }
     if (browser) await browser.close();
     server.close();
   }
