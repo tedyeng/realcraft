@@ -811,5 +811,246 @@ class TestYouTubeDraftAndHistory(unittest.TestCase):
             mock_up2.assert_called_once()
 
 
+class TestYouTubeBatchAndRenderIntegration(unittest.TestCase):
+    def test_staggered_publish_times_and_cross_links(self):
+        from datetime import datetime, timezone
+        from reelcraft.youtube import (
+            append_cross_links_to_description,
+            compute_staggered_publish_times,
+        )
+
+        ref_now = datetime(2026, 12, 24, 0, 0, tzinfo=timezone.utc)
+        self.assertEqual(
+            compute_staggered_publish_times("2027-01-01T18:00:00+08:00", 0, 24.0, now_utc=ref_now),
+            [],
+        )
+        times = compute_staggered_publish_times("2027-01-01T18:00:00+08:00", 3, 24.0, now_utc=ref_now)
+        self.assertEqual(
+            times,
+            [
+                "2027-01-01T18:00:00+08:00",
+                "2027-01-02T18:00:00+08:00",
+                "2027-01-03T18:00:00+08:00",
+            ],
+        )
+        with self.assertRaises(ValueError):
+            compute_staggered_publish_times("2026-01-01T00:00:00+08:00", 2, 24.0, now_utc=ref_now)
+        with self.assertRaises(ValueError):
+            compute_staggered_publish_times("2027-01-01T18:00:00+08:00", 2, 0.0, now_utc=ref_now)
+
+        base_desc = "00:00 開場\n這是一段說明\n\n#白馬 #旅遊"
+        items = [("short", "電影版", "VID_S"), ("A", "微電影", "VID_A")]
+        linked = append_cross_links_to_description(base_desc, "short", items)
+        self.assertIn("🎬 本系列其他版本", linked)
+        self.assertIn("・微電影：https://youtu.be/VID_A", linked)
+        self.assertNotIn("VID_S", linked)
+        self.assertLess(linked.index("🎬 本系列其他版本"), linked.index("#白馬 #旅遊"))
+        # Idempotent on rerun
+        self.assertEqual(append_cross_links_to_description(linked, "short", items), linked)
+        # Trims to YouTube 5000-char description limit
+        long_desc = "x" * 5000
+        self.assertLessEqual(len(append_cross_links_to_description(long_desc, "short", items)), 5000)
+
+    def test_multi_edition_batch_dry_run_and_validation(self):
+        from dataclasses import replace
+        from reelcraft.cli import _load_theme_project
+
+        orig_proj = _load_theme_project("hakuba_happo_2026")
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for k in ("short", "A"):
+                (root / f"{orig_proj.editions[k].output_stem}_4K.mp4").write_bytes(b"0" * 2048)
+            for spec in orig_proj.thumbnails:
+                (root / spec.output_filename).write_bytes(b"\xff\xd8\xff\xe0jpg")
+            proj = replace(orig_proj, output_dir=root)
+
+            stdout_buf = io.StringIO()
+            with patch("reelcraft.cli._load_theme_project", return_value=proj), \
+                 patch(
+                     "reelcraft.youtube.metadata.probe_video_details",
+                     return_value={"width": 3840, "height": 2160, "duration": 120.0, "has_audio": True},
+                 ), \
+                 patch("urllib.request.urlopen") as mock_http, \
+                 redirect_stdout(stdout_buf):
+                publish_main([
+                    "upload", "hakuba_happo_2026",
+                    "--edition", "short,A",
+                    "--publish-at", "2027-05-01T18:00:00+08:00",
+                    "--schedule-interval", "24",
+                    "--dry-run",
+                ])
+            mock_http.assert_not_called()
+            out = stdout_buf.getvalue()
+            self.assertIn("2027-05-01T18:00:00+08:00", out)
+            self.assertIn("2027-05-02T18:00:00+08:00", out)
+            self.assertIn("--- edition: short ---", out)
+            self.assertIn("--- edition: A ---", out)
+
+            # --schedule-interval without --publish-at fails fast
+            with patch("reelcraft.cli._load_theme_project", return_value=proj):
+                with self.assertRaises(SystemExit) as ex1:
+                    publish_main(["upload", "hakuba_happo_2026", "--edition", "short,A", "--schedule-interval", "24"])
+                self.assertEqual(ex1.exception.code, 1)
+
+            # Single --video rejected in multi-edition batch mode
+            with patch("reelcraft.cli._load_theme_project", return_value=proj):
+                with self.assertRaises(SystemExit) as ex2:
+                    publish_main(["upload", "hakuba_happo_2026", "--edition", "short,A", "--video", str(root / "x.mp4")])
+                self.assertIn("多版本批次上傳", str(ex2.exception.code))
+
+            # Invalid edition key rejected
+            with patch("reelcraft.cli._load_theme_project", return_value=proj):
+                with self.assertRaises(SystemExit) as ex3:
+                    publish_main(["upload", "hakuba_happo_2026", "--edition", "short,MISSING"])
+                self.assertNotEqual(ex3.exception.code, 0)
+
+    def test_multi_edition_batch_upload_with_cross_link_and_upfront_dup_guard(self):
+        from contextlib import redirect_stderr
+        from reelcraft.youtube import publish_rendered_editions, record_upload_step
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            v_short = root / "film_short_4K.mp4"
+            v_a = root / "film_a_4K.mp4"
+            v_short.write_bytes(b"S" * 1024)
+            v_a.write_bytes(b"A" * 1024)
+            proj = ThemeProject(
+                theme_id="batch_test",
+                source_dir=root,
+                music_dir=None,
+                output_dir=root,
+                title_main="Batch Film",
+                title_sub="TEST",
+                outro_text="2026",
+                editions={
+                    "short": EditionSpec(name="電影版", output_stem="film_short", clips=[clip("a.mp4", 0.0, 10.0)]),
+                    "A": EditionSpec(name="微電影", output_stem="film_a", clips=[clip("b.mp4", 0.0, 10.0)]),
+                },
+            )
+            hist_path = root / "publish_history.json"
+            record_upload_step(
+                hist_path,
+                theme_id="batch_test",
+                edition="A",
+                file_fingerprint=compute_file_fingerprint(v_a),
+                video_path=v_a,
+                video_id="VID_DUP_A",
+                title="Dup A",
+                privacy_status="private",
+            )
+
+            # Upfront duplicate guard must block before uploading `short`
+            err_buf = io.StringIO()
+            with patch(
+                "reelcraft.youtube.metadata.probe_video_details",
+                return_value={"width": 3840, "height": 2160, "duration": 60.0, "has_audio": True},
+            ), patch("reelcraft.youtube.cli.upload_video_resumable") as mock_up, redirect_stderr(err_buf):
+                with self.assertRaises(SystemExit) as sysex:
+                    publish_rendered_editions(
+                        proj,
+                        [("short", v_short), ("A", v_a)],
+                        assume_yes=True,
+                        history_path=hist_path,
+                    )
+            self.assertEqual(sysex.exception.code, 1)
+            mock_up.assert_not_called()
+            self.assertIn("VID_DUP_A", err_buf.getvalue())
+
+            # Full batch upload with staggered schedule + cross-link
+            fresh_hist = root / "fresh_history.json"
+            uploaded_bodies = []
+            ids = iter(["VID_SHORT", "VID_A"])
+
+            def _fake_upload(video_path, resource_body, get_token):
+                uploaded_bodies.append((Path(video_path).name, resource_body))
+                return {"id": next(ids)}
+
+            update_calls = []
+
+            def _fake_update(video_id, get_token, **kwargs):
+                update_calls.append((video_id, kwargs))
+                return {"id": video_id, "metadata_updated": True}
+
+            with patch(
+                "reelcraft.youtube.metadata.probe_video_details",
+                return_value={"width": 3840, "height": 2160, "duration": 60.0, "has_audio": True},
+            ), patch("reelcraft.youtube.cli.get_valid_access_token", return_value=("TOK", {})), \
+                 patch("reelcraft.youtube.cli.fetch_authenticated_channel", return_value={"id": "UC1", "title": "MyCh"}), \
+                 patch("reelcraft.youtube.cli.upload_video_resumable", side_effect=_fake_upload), \
+                 patch("reelcraft.youtube.cli.update_video_metadata", side_effect=_fake_update):
+                results = publish_rendered_editions(
+                    proj,
+                    [("short", v_short), ("A", v_a)],
+                    publish_at="2027-06-01T18:00:00+08:00",
+                    schedule_interval=24.0,
+                    cross_link=True,
+                    assume_yes=True,
+                    history_path=fresh_hist,
+                )
+
+            self.assertEqual([r["id"] for r in results], ["VID_SHORT", "VID_A"])
+            self.assertEqual(uploaded_bodies[0][1]["status"]["privacyStatus"], "private")
+            self.assertEqual(uploaded_bodies[0][1]["status"]["publishAt"], "2027-06-01T18:00:00+08:00")
+            self.assertEqual(uploaded_bodies[1][1]["status"]["publishAt"], "2027-06-02T18:00:00+08:00")
+            self.assertEqual(len(update_calls), 2)
+            self.assertIn("https://youtu.be/VID_A", update_calls[0][1]["description"])
+            self.assertIn("https://youtu.be/VID_SHORT", update_calls[1][1]["description"])
+
+    def test_run_theme_cli_publish_guards_and_order(self):
+        from reelcraft.cli import run_theme_cli
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            proj = ThemeProject(
+                theme_id="render_pub_test",
+                source_dir=root,
+                music_dir=None,
+                output_dir=root,
+                title_main="Render Pub",
+                title_sub="TEST",
+                outro_text="2026",
+                editions={
+                    "short": EditionSpec(name="電影版", output_stem="render_pub_short", clips=[clip("a.mp4", 0.0, 10.0)]),
+                },
+            )
+
+            # --preview --publish blocked without --allow-preview
+            with patch("reelcraft.cli.render_edition") as mock_render:
+                with self.assertRaises(SystemExit):
+                    run_theme_cli(proj, ["--edition", "short", "--preview", "--publish"])
+                mock_render.assert_not_called()
+
+            # --schedule-interval without --publish-at blocked before render
+            with patch("reelcraft.cli.render_edition") as mock_render:
+                with self.assertRaises(SystemExit):
+                    run_theme_cli(proj, ["--edition", "short", "--publish", "--schedule-interval", "12"])
+                mock_render.assert_not_called()
+
+            # Thumbnails run BEFORE publish_rendered_editions, and 4K master path is passed (not _720p.mp4 share path)
+            call_order = []
+            captured_targets = []
+
+            def _fake_render(project, ed_key, **kwargs):
+                call_order.append("render")
+                return root / "render_pub_short_720p.mp4"
+
+            def _fake_thumbs(project):
+                call_order.append("thumbnails")
+
+            def _fake_publish(project, targets, **kwargs):
+                call_order.append("publish")
+                captured_targets.extend(targets)
+                self.assertTrue(kwargs["dry_run"])
+                return []
+
+            with patch("reelcraft.cli.render_edition", side_effect=_fake_render), \
+                 patch("reelcraft.cli.render_thumbnails", side_effect=_fake_thumbs), \
+                 patch("reelcraft.youtube.cli.publish_rendered_editions", side_effect=_fake_publish):
+                run_theme_cli(proj, ["--edition", "short", "--thumbnails", "--publish", "--dry-run"])
+
+            self.assertEqual(call_order, ["render", "thumbnails", "publish"])
+            self.assertEqual(captured_targets, [("short", root / "render_pub_short_4K.mp4")])
+
+
 if __name__ == "__main__":
     unittest.main()

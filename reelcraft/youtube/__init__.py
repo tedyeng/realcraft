@@ -1,4 +1,4 @@
-"""YouTube Data API v3 publishing subpackage (Phases 1–2)."""
+"""YouTube Data API v3 publishing subpackage (Phases 1–3)."""
 
 from reelcraft.youtube.auth import (
     DEFAULT_CLIENT_SECRET_PATH,
@@ -16,7 +16,7 @@ from reelcraft.youtube.auth import (
     run_oauth_loopback_flow,
     write_secure_json,
 )
-from reelcraft.youtube.cli import main
+from reelcraft.youtube.cli import main, publish_rendered_editions
 from reelcraft.youtube.draft import (
     build_publish_draft,
     default_draft_path,
@@ -99,6 +99,7 @@ __all__ = [
     "parse_theme_publish_doc",
     "parse_timeline_chapters_doc",
     "probe_video_details",
+    "publish_rendered_editions",
     "record_upload_step",
     "refresh_access_token",
     "resolve_client_secret_path",

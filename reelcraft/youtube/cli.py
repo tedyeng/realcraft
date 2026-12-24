@@ -1,4 +1,4 @@
-"""CLI entrypoint for `reelcraft publish {auth,draft,upload,status,update}`."""
+"""CLI entrypoint for `reelcraft publish {auth,draft,upload,status,update}` and batch render integration."""
 
 import argparse
 import json
@@ -29,7 +29,9 @@ from reelcraft.youtube.history import (
 )
 from reelcraft.youtube.metadata import (
     VALID_PRIVACY_STATUSES,
+    append_cross_links_to_description,
     build_video_resource_body,
+    compute_staggered_publish_times,
     load_draft_json,
     parse_tags_arg,
     resolve_upload_metadata,
@@ -289,18 +291,244 @@ def _print_upload_summary(meta: dict, report: dict) -> None:
     print("=" * 72)
 
 
+def _parse_editions_arg(project, raw_edition: Optional[str]) -> List[str]:
+    if raw_edition is None:
+        return ["short"] if "short" in project.editions else [next(iter(project.editions.keys()))]
+    text = raw_edition.strip()
+    if text.lower() == "all":
+        return list(project.editions.keys())
+
+    keys: List[str] = []
+    seen = set()
+    for part in text.split(","):
+        k = part.strip()
+        if not k:
+            continue
+        if k not in project.editions:
+            avail = ", ".join(project.editions.keys())
+            raise SystemExit(f"[錯誤] 主題 {project.theme_id} 不存在版本 {k!r}（可用：{avail}）")
+        if k not in seen:
+            keys.append(k)
+            seen.add(k)
+    if not keys:
+        avail = ", ".join(project.editions.keys())
+        raise SystemExit(f"[錯誤] `--edition` 未指定任何有效版本（可用：{avail}）")
+    return keys
+
+
+def _resolve_batch_publish_times(
+    count: int,
+    publish_at: Optional[str],
+    schedule_interval: Optional[float],
+) -> List[Optional[str]]:
+    if schedule_interval is not None and not publish_at:
+        raise ValueError("--schedule-interval 必須搭配 --publish-at 起始時間使用。")
+    if not publish_at:
+        return [None] * count
+    if count > 1 and schedule_interval is not None:
+        return compute_staggered_publish_times(publish_at, count, schedule_interval)
+    return [publish_at] * count
+
+
+def publish_rendered_editions(
+    project,
+    rendered_targets: List[Tuple[str, Path]],
+    *,
+    draft_path: Optional[Path] = None,
+    privacy_status: Optional[str] = None,
+    publish_at: Optional[str] = None,
+    schedule_interval: Optional[float] = None,
+    playlist: Optional[str] = None,
+    create_playlist_flag: bool = False,
+    cross_link: bool = False,
+    allow_preview: bool = False,
+    dry_run: bool = False,
+    assume_yes: bool = False,
+    force: bool = False,
+    wait_processing_timeout: float = 300.0,
+    poll_interval: float = 8.0,
+    client_secret: Optional[Path] = None,
+    token_path: Optional[Path] = None,
+    history_path: Optional[Path] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None,
+    tags: Optional[List[str]] = None,
+    thumbnail_path: Optional[Path] = None,
+    category_id: Optional[str] = None,
+) -> List[dict]:
+    """Validate, schedule, upload, and optionally cross-link one or more rendered editions."""
+    if not rendered_targets:
+        return []
+
+    publish_times = _resolve_batch_publish_times(len(rendered_targets), publish_at, schedule_interval)
+    is_single = len(rendered_targets) == 1
+
+    prepared: List[Tuple[dict, dict]] = []
+    all_errors: List[str] = []
+    for (ed_key, video_path), item_publish_at in zip(rendered_targets, publish_times):
+        eff_privacy = privacy_status if privacy_status is not None else ("private" if item_publish_at else None)
+        meta = resolve_upload_metadata(
+            project=project,
+            ed_key=ed_key,
+            video_path=video_path,
+            draft_path=draft_path if is_single else None,
+            title=title if is_single else None,
+            description=description if is_single else None,
+            tags=tags,
+            thumbnail_path=thumbnail_path if is_single else None,
+            category_id=category_id,
+            privacy_status=eff_privacy,
+            publish_at=item_publish_at,
+            playlist=playlist,
+        )
+        report = validate_upload_request(meta, allow_preview=allow_preview)
+        for warn in report["warnings"]:
+            print(f"⚠️  [{ed_key}] {warn}", flush=True)
+        for err in report["errors"]:
+            all_errors.append(f"[{ed_key}] {err}")
+        prepared.append((meta, report))
+
+    if all_errors:
+        for err in all_errors:
+            print(f"[預檢錯誤] {err}", file=sys.stderr)
+        raise SystemExit(1)
+
+    for meta, report in prepared:
+        _print_upload_summary(meta, report)
+
+    if dry_run:
+        print(f"\n[DRY RUN] 未進行 OAuth 授權或實際上傳（共 {len(prepared)} 個版本）。API Payload 如下：")
+        for meta, _ in prepared:
+            resource_body = build_video_resource_body(meta)
+            if not is_single:
+                print(f"\n--- edition: {meta.get('edition')} ---")
+            print(json.dumps(resource_body, ensure_ascii=False, indent=2))
+        return []
+
+    eff_history_path = resolve_history_path(history_path)
+    fingerprints = [compute_file_fingerprint(meta["video_path"]) for meta, _ in prepared]
+    if not force:
+        duplicates = []
+        for (meta, _), fp in zip(prepared, fingerprints):
+            dup = find_duplicate_upload(
+                eff_history_path,
+                theme_id=meta.get("theme_id"),
+                edition=meta.get("edition"),
+                file_fingerprint=fp,
+            )
+            if dup is not None:
+                duplicates.append((meta.get("edition"), dup))
+        if duplicates:
+            for ed_k, dup in duplicates:
+                print(f"[版本：{ed_k}]", file=sys.stderr)
+                _print_duplicate_and_abort(dup)
+            raise SystemExit(1)
+
+    secret_path = resolve_client_secret_path(client_secret)
+    tok_path = resolve_token_path(token_path)
+    get_token = _make_token_getter(tok_path, secret_path)
+    channel = fetch_authenticated_channel(get_token(force_refresh=False))
+    print(f"  目標頻道：{channel['title']} (ID: {channel['id']})", flush=True)
+
+    confirm_prompt = (
+        "確認開始上傳至此頻道？"
+        if is_single
+        else f"確認開始批次上傳共 {len(prepared)} 個版本至此頻道？"
+    )
+    if not _confirm_action(confirm_prompt, assume_yes=assume_yes):
+        print("已取消上傳。")
+        return []
+
+    uploaded_batch: List[dict] = []
+    playlists_cache: Optional[List[dict]] = None
+    for (meta, report), fp in zip(prepared, fingerprints):
+        uploaded_item, playlists_cache = _upload_single_prepared(
+            meta,
+            report,
+            get_token=get_token,
+            history_path=eff_history_path,
+            fingerprint=fp,
+            create_playlist_flag=create_playlist_flag,
+            assume_yes=assume_yes,
+            wait_processing_timeout=wait_processing_timeout,
+            poll_interval=poll_interval,
+            playlists_cache=playlists_cache,
+        )
+        uploaded_batch.append(uploaded_item)
+
+    if cross_link and len(uploaded_batch) >= 2:
+        uploaded_items = [
+            (
+                str(item["meta"]["edition"]),
+                project.editions[str(item["meta"]["edition"])].name
+                if project is not None and str(item["meta"]["edition"]) in project.editions
+                else str(item["meta"]["edition"]),
+                str(item["id"]),
+            )
+            for item in uploaded_batch
+        ]
+        print("\n[說明欄互連] 開始以 Read-Modify-Write 更新各版本跨版本連結...", flush=True)
+        for item in uploaded_batch:
+            ed_k = str(item["meta"]["edition"])
+            old_desc = str(item["meta"].get("description") or "")
+            new_desc = append_cross_links_to_description(old_desc, ed_k, uploaded_items)
+            if new_desc != old_desc:
+                update_video_metadata(item["id"], get_token, description=new_desc)
+                item["meta"]["description"] = new_desc
+                print(f"  [互連已更新] {ed_k} -> {item['id']}", flush=True)
+
+    return uploaded_batch
+
+
 def _cmd_upload(args: argparse.Namespace) -> None:
     from reelcraft.cli import _load_theme_project
+
+    if args.schedule_interval is not None and not args.publish_at:
+        raise ValueError("--schedule-interval 必須搭配 --publish-at 起始時間使用。")
 
     project = None
     ed_key: Optional[str] = args.edition
     if args.theme_id:
         project = _load_theme_project(args.theme_id)
-        if ed_key is None:
-            ed_key = "short" if "short" in project.editions else next(iter(project.editions.keys()))
-        if ed_key not in project.editions:
-            avail = ", ".join(project.editions.keys())
-            raise SystemExit(f"[錯誤] 主題 {project.theme_id} 不存在版本 {ed_key!r}（可用：{avail}）")
+        ed_keys = _parse_editions_arg(project, args.edition)
+        if len(ed_keys) > 1:
+            if (
+                args.video is not None
+                or args.draft is not None
+                or args.title is not None
+                or args.description_file is not None
+                or args.thumbnail is not None
+            ):
+                raise SystemExit(
+                    "[錯誤] 多版本批次上傳不支援單一 `--video`、`--draft`、`--title`、`--description-file` 或 `--thumbnail`。"
+                )
+            targets = [
+                (k, project.output_dir / f"{project.editions[k].output_stem}_4K.mp4")
+                for k in ed_keys
+            ]
+            publish_rendered_editions(
+                project,
+                targets,
+                privacy_status=args.privacy,
+                publish_at=args.publish_at,
+                schedule_interval=args.schedule_interval,
+                playlist=args.playlist,
+                create_playlist_flag=args.create_playlist,
+                cross_link=args.cross_link,
+                allow_preview=args.allow_preview,
+                dry_run=args.dry_run,
+                assume_yes=args.yes,
+                force=args.force,
+                wait_processing_timeout=args.wait_processing_timeout,
+                poll_interval=args.poll_interval,
+                client_secret=args.client_secret,
+                token_path=args.token_path,
+                history_path=args.history_path,
+                tags=parse_tags_arg(args.tags),
+                category_id=args.category_id,
+            )
+            return
+        ed_key = ed_keys[0]
     elif args.video is None and args.draft is None:
         raise SystemExit("[錯誤] 請指定 `<theme_id>`，或至少提供 `--video <path>`。")
 
@@ -308,6 +536,7 @@ def _cmd_upload(args: argparse.Namespace) -> None:
     if args.description_file is not None:
         description = Path(args.description_file).expanduser().read_text(encoding="utf-8")
 
+    eff_privacy = args.privacy if args.privacy is not None else ("private" if args.publish_at else None)
     meta = resolve_upload_metadata(
         project=project,
         ed_key=ed_key,
@@ -318,7 +547,7 @@ def _cmd_upload(args: argparse.Namespace) -> None:
         tags=parse_tags_arg(args.tags),
         thumbnail_path=args.thumbnail,
         category_id=args.category_id,
-        privacy_status=args.privacy,
+        privacy_status=eff_privacy,
         publish_at=args.publish_at,
         playlist=args.playlist,
     )
@@ -460,7 +689,7 @@ def main(argv: Optional[List[str]] = None) -> None:
 
     p_up = sub.add_parser("upload", help="執行預檢並以 16 MB 串流續傳上傳影片與縮圖")
     p_up.add_argument("theme_id", nargs="?", default=None, help="主題專案 ID（projects/<theme_id>.py；搭配 --video 時可省略）")
-    p_up.add_argument("--edition", type=str, default=None, help="主題版本鍵名（例如 short, A, B, C）")
+    p_up.add_argument("--edition", type=str, default=None, help="主題版本鍵名（支援逗號分隔多版本如 short,A 或 all）")
     p_up.add_argument("--video", type=Path, default=None, help="指定要上傳的 MP4 檔案路徑")
     p_up.add_argument("--draft", type=Path, default=None, help="發布草稿 JSON 檔案路徑")
     p_up.add_argument("--title", type=str, default=None, help="覆寫影片標題")
@@ -470,8 +699,10 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_up.add_argument("--category-id", type=str, default=None, help="YouTube 分類 ID（預設 19 Travel & Events）")
     p_up.add_argument("--privacy", choices=VALID_PRIVACY_STATUSES, default=None, help="隱私狀態（預設 private）")
     p_up.add_argument("--publish-at", type=str, default=None, help="排程發布時間（RFC 3339 未來時間，隱私須為 private）")
+    p_up.add_argument("--schedule-interval", type=float, default=None, help="多版本批次上傳錯開排程間隔小時數（須搭配 --publish-at）")
     p_up.add_argument("--playlist", type=str, default=None, help="上傳後加入指定名稱或 ID 之播放清單")
     p_up.add_argument("--create-playlist", action="store_true", help="找不到指定播放清單時自動建立")
+    p_up.add_argument("--cross-link", action="store_true", help="多版本批次上傳完畢後，以 Read-Modify-Write 在說明欄自動互連其他版本連結")
     p_up.add_argument("--allow-preview", action="store_true", help="允許上傳 _PREVIEW 或 720p 檔案")
     p_up.add_argument("--dry-run", action="store_true", help="僅執行預檢並印出 API Payload，不呼叫 OAuth 或上傳")
     p_up.add_argument("--yes", "-y", action="store_true", help="跳過上傳前互動確認")

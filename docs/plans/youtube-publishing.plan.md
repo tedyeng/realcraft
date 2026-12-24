@@ -1,6 +1,6 @@
 # Implementation Plan: YouTube Publishing Pipeline (`reelcraft publish`)
 Target Version: v2.7.0
-Status: Revised (Post-Review)
+Status: Implemented (All 3 Phases — Pending Live Private Test)
 Date: 2026-12-24
 
 ## Overview
@@ -157,21 +157,21 @@ Checkpoint 1: Phase 1 MVP 驗收
 - [ ] 實機完成一次 `--dry-run` 與一支 `private` 測試影片上傳（含自訂縮圖、`status` 查詢與 `update`）
 
 ### Phase 2: 文案整合、播放清單與防重複上傳
-- Task 5: 於 `reelcraft/youtube/draft.py` 實作 `docs/themes/<id>.md` ＋ `_timeline.md` 自動解析與 `reelcraft publish draft [--ai]`
-- Task 6: 於 `reelcraft/youtube/history.py` 實作 `--playlist` 自動查找／加入播放清單與 `publish_history.json`（含即時原子寫入與步驟狀態追蹤）
-- Task 7: 補齊 Phase 2 整合測試（文案解析、mocked Gemini SEO 草稿、播放清單、部分成功狀態與重複上傳攔截）
+- [x] Task 5: 於 `reelcraft/youtube/draft.py` 實作 `docs/themes/<id>.md` ＋ `_timeline.md` 自動解析與 `reelcraft publish draft [--ai]`
+- [x] Task 6: 於 `reelcraft/youtube/history.py` 實作 `--playlist` 自動查找／加入播放清單與 `publish_history.json`（含即時原子寫入與步驟狀態追蹤）
+- [x] Task 7: 補齊 Phase 2 整合測試（文案解析、mocked Gemini SEO 草稿、播放清單、部分成功狀態與重複上傳攔截）
 
 Checkpoint 2: Phase 2 整合驗收
-- 對既有橫式（如 `hakuba_happo_2026`）與直式（如 `matcha_mochi_taro_basque_2026_reel`）專案成功產出合法草稿 JSON 並通過章節／欄位預檢
-- 重複上傳相同指紋檔案（或前次僅完成影片上傳但縮圖失敗）會正確攔截並引導改用 `publish update`
+- [x] 對既有橫式（如 `hakuba_happo_2026`）與直式（如 `matcha_mochi_taro_basque_2026_reel`）專案成功產出合法草稿 JSON 並通過章節／欄位預檢
+- [x] 重複上傳相同指紋檔案（或前次僅完成影片上傳但縮圖失敗）會正確攔截並引導改用 `publish update`
 
 ### Phase 3: 工作流串接與多版本排程
-- Task 8: 於 `reelcraft/cli.py` 的 `run_theme_cli` 接入 `--publish` 選用旗標
-- Task 9: 支援多版本（`short` / `A` / `B` / `C`）批次排程發布與說明欄互連，同步更新 `README.md` 與 `CHANGELOG.md`
+- [x] Task 8: 於 `reelcraft/cli.py` 的 `run_theme_cli` 接入 `--publish` 選用旗標
+- [x] Task 9: 支援多版本（`short` / `A` / `B` / `C`）批次排程發布與說明欄互連，同步更新 `README.md` 與 `CHANGELOG.md`
 
 Checkpoint 3: Phase 3 驗收
-- `reelcraft render <id> --edition short --thumbnails --publish --dry-run` 端到端通過
-- CI 與全套測試通過，文件與 CLI `--help` 說明一致
+- [x] `reelcraft render <id> --edition short --thumbnails --publish --dry-run` 端到端通過
+- [x] CI 與全套測試通過，文件與 CLI `--help` 說明一致
 
 ## Detailed Tasks
 

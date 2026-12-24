@@ -148,9 +148,15 @@ def append_cross_links_to_description(
         hash_start = insert_at - 1
         while hash_start > 0 and lines[hash_start - 1].strip().startswith("#"):
             hash_start -= 1
-        merged = [*lines[:hash_start], "", *link_lines, "", *lines[hash_start:]]
+        body_end = hash_start
+        while body_end > 0 and lines[body_end - 1].strip() == "":
+            body_end -= 1
+        if body_end > 0:
+            merged = [*lines[:body_end], "", *link_lines, "", *lines[hash_start:insert_at]]
+        else:
+            merged = [*link_lines, "", *lines[hash_start:insert_at]]
     else:
-        merged = [*lines[:insert_at], "", *link_lines]
+        merged = [*lines[:insert_at], "", *link_lines] if insert_at > 0 else list(link_lines)
 
     result = "\n".join(merged).strip()
     if len(result) > MAX_DESCRIPTION_LEN:

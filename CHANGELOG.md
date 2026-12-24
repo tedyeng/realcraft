@@ -5,6 +5,26 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- **YouTube Data API v3 Publishing Pipeline (`reelcraft/youtube/`, `reelcraft publish`, Phases 1–3)**:
+  - **Phase 1 — MVP**:
+    - Added `YouTubePublishSpec`, `EditionSpec.youtube`, and `ThumbnailSpec.edition` in `reelcraft/models.py`, plus `extract_chapters_from_description()` and `validate_youtube_chapters()` in `reelcraft/timeline.py` (all optional and 100% backwards-compatible with existing `projects/*.py`).
+    - Added pure-stdlib OAuth 2.0 RFC 8252 PKCE (`S256`) + `state` loopback flow (`127.0.0.1:0`, ignores `/favicon.ico`, checks `"installed"` key, `access_type=offline&prompt=consent`, `0700`/`0600` atomic writes, `invalid_grant` 7-day Testing hint, channel verification) in `reelcraft/youtube/auth.py`.
+    - Added rotation-aware `ffprobe` inspection, quote/comma-aware tag length check, RFC 3339 future schedule validation, preview/720p guard, Shorts detection/warnings, and layered metadata merging in `reelcraft/youtube/metadata.py`.
+    - Added 16 MiB streaming resumable upload (`NoRedirectHandler`, `308 Resume Incomplete` offset recovery, `5xx` query-and-retry, single `401` refresh cap per chunk, `404`/`410` session rebuild, `403 quotaExceeded` fail-fast, `~/.cache/reelcraft/youtube/sessions/` checkpointing with `metadata_hash` invalidation), Shorts `processingDetails` polling before `thumbnails.set`, `status`, and Read-Modify-Write whitelist `update` (strips read-only fields & stale `publishAt`, thumbnail-only skips `videos.list`/`videos.update`) in `reelcraft/youtube/uploader.py`.
+    - Added `reelcraft publish {auth,upload,status,update}` CLI (with immediate `video_id`/URL output, standalone `--video`, `--dry-run`, and `--yes`), `.gitignore`/`.env.example` rules, and `docs/07-youtube-api-setup.md`.
+  - **Phase 2 — Draft Parsing, AI Copy, Playlists & Publish History**:
+    - Added `reelcraft/youtube/draft.py` supporting `docs/themes/<id>.md` parsing (Patterns A, B, and C), edition-scoped `_timeline.md` chapter isolation, optional Gemini `--ai` copy generation (`reelcraft publish draft [--ai]`), and wired Layer 4 doc resolution into `resolve_upload_metadata()`.
+    - Added `reelcraft/youtube/history.py` with paginated playlist matching/creation/insertion (`--playlist`, `--create-playlist`), fast first/last 1 MiB file fingerprinting (`publish_history.json` atomic updates), immediate `video_id` persistence for partial-success recovery, and duplicate-upload guard (override with `--force`).
+  - **Phase 3 — Render Workflow Integration & Multi-Edition Batch Scheduling**:
+    - Integrated opt-in `--publish` (plus `--dry-run`, `--privacy`, `--publish-at`, `--schedule-interval`, `--playlist`, `--cross-link`, `--allow-preview`, `--yes`) into `run_theme_cli` (`reelcraft/cli.py`), blocking `--preview --publish` unless `--allow-preview`, failing fast on invalid `--schedule-interval`, running `--thumbnails` before publishing, and passing the 4K master `_4K.mp4` path instead of `_720p.mp4`/`_1080p.mp4` share files.
+    - Added multi-edition batch support (`--edition short,A` or `all`) and `publish_rendered_editions()` in `reelcraft/youtube/cli.py` with upfront preflight & duplicate checks, `compute_staggered_publish_times()`, and idempotent Read-Modify-Write sibling cross-linking (`append_cross_links_to_description()`).
+    - Added comprehensive offline unit tests in `tests/test_youtube_publish.py`.
+
+---
+
 ## [2.6.0] - 2026-12-24
 
 ### Added

@@ -28,7 +28,24 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
     parser.add_argument("--thumbnails", action="store_true", help="產出該主題縮圖（橫式 1920x1080 YouTube 縮圖／直式 1080x1920 Reels 封面）")
     parser.add_argument("--only-thumbnails", action="store_true", help="僅產出縮圖／封面，不進行影片算圖")
     parser.add_argument("--clean-cache", action="store_true", help="算圖完成後清除中繼片段快取")
+    parser.add_argument("--publish", action="store_true", help="算圖完成後自動進入 YouTube 發布流程（reelcraft publish）")
+    parser.add_argument("--dry-run", action="store_true", help="搭配 --publish 僅執行發布預檢並印出 Payload")
+    parser.add_argument("--privacy", choices=["private", "unlisted", "public"], default=None, help="搭配 --publish 指定隱私狀態（預設 private）")
+    parser.add_argument("--publish-at", type=str, default=None, help="搭配 --publish 指定排程發布時間（RFC 3339）")
+    parser.add_argument("--schedule-interval", type=float, default=None, help="搭配 --publish 與多版本指定錯開排程間隔小時數")
+    parser.add_argument("--playlist", type=str, default=None, help="搭配 --publish 指定加入之播放清單名稱或 ID")
+    parser.add_argument("--cross-link", action="store_true", help="搭配 --publish 與多版本於說明欄自動互連其他版本連結")
+    parser.add_argument("--allow-preview", action="store_true", help="允許搭配 --preview --publish 上傳預覽片")
+    parser.add_argument("--yes", "-y", action="store_true", help="搭配 --publish 跳過上傳前互動確認")
     args = parser.parse_args(argv)
+
+    if args.publish and args.preview and not args.allow_preview:
+        raise SystemExit(
+            "[錯誤] 禁止搭配 `--preview` 直接 `--publish` 上傳預覽片；"
+            "請移除 `--preview` 產出正式 4K 版，或明確加上 `--allow-preview`。"
+        )
+    if args.publish and args.schedule_interval is not None and not args.publish_at:
+        raise SystemExit("[錯誤] `--schedule-interval` 必須搭配 `--publish-at` 起始時間使用。")
 
     if args.review:
         from reelcraft.curator import resolve_gemini_api_key
@@ -61,10 +78,18 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
         render_thumbnails(project)
         return
 
+    rendered_targets = []
     for i, k in enumerate(keys):
         keep = True if (i < len(keys) - 1 or not args.clean_cache) else False
         eff_sync_doc = bool(args.sync_doc or args.review)
         rendered_path = render_edition(project, k, keep_cache=keep, preview=args.preview, sync_doc=eff_sync_doc)
+        if rendered_path is not None:
+            publish_video_path = (
+                rendered_path
+                if args.preview
+                else (project.output_dir / f"{project.editions[k].output_stem}_4K.mp4")
+            )
+            rendered_targets.append((k, publish_video_path))
         if args.review and rendered_path is not None:
             from reelcraft.critic import review_rendered_video
             timeline_md = REPO_ROOT / "docs" / "themes" / f"{project.theme_id}_timeline.md"
@@ -78,6 +103,22 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
 
     if args.thumbnails:
         render_thumbnails(project)
+
+    if args.publish and rendered_targets:
+        from reelcraft.youtube.cli import publish_rendered_editions
+
+        publish_rendered_editions(
+            project,
+            rendered_targets,
+            privacy_status=args.privacy,
+            publish_at=args.publish_at,
+            schedule_interval=args.schedule_interval,
+            playlist=args.playlist,
+            cross_link=args.cross_link,
+            allow_preview=args.allow_preview,
+            dry_run=args.dry_run,
+            assume_yes=args.yes,
+        )
 
 
 def _ensure_repo_on_sys_path():

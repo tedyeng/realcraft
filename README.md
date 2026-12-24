@@ -6,7 +6,7 @@
 
 核心引擎與具體影片主題完全解耦：
 - **通用核心引擎（`reelcraft/` 套件 ＋ 向下相容薄入口）**：
-  - `reelcraft/`（完整模組化核心套件：`models`、`media`、`overlays`、`audio`、`cache`、`timeline`、`contrast`、`parallax_assets`、`parallax`、`parallax_template`、`thumbnails`、`renderer`、`scanner`、`curator`、`music`、`critic`、`gpx`、`cli`，並提供統一 `reelcraft` CLI 命令）
+  - `reelcraft/`（完整模組化核心套件：`models`、`media`、`overlays`、`audio`、`cache`、`timeline`、`contrast`、`parallax_assets`、`parallax`、`parallax_template`、`thumbnails`、`renderer`、`scanner`、`curator`、`music`、`critic`、`gpx`、`youtube/`、`cli`，並提供統一 `reelcraft` CLI 命令）
   - `cinematic_render_engine.py` 與 5 支根目錄相容薄層（`auto_highlight_edit.py`、`theme_slot_curator.py`、`music_catalog.py`、`video_critic.py`、`gpx_map_outro.py`）：透過 `sys.modules` 別名指向 `reelcraft.*`，確保所有既有 `projects/*.py` 與直接呼叫腳本的方式 100% 向下相容。
 - **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>_timeline.md`（或 `<theme_id>.md`）時間軸與文案紀錄檔。
 
@@ -26,6 +26,8 @@
    - 收錄「新增主題並製作 80–95 秒終極電影版」、「一鍵擴充三種長片版本（A/B/C）」、「一鍵產出 YouTube 章節文案＋專屬縮圖」與「4 秒無損換配樂」四大即貼即用範本。
 6. **[docs/06-v2-workflow-upgrade-plan.md](./docs/06-v2-workflow-upgrade-plan.md) — ReelCraft v2.0 六大工作流與引擎全面升級計劃書**
    - 詳述「首/中/尾三聯格膠卷排雷」、「鼓點錨點 `beat_anchor` 自動對拍與 `--detect-beats`」、「緊密字卡裁切 (Tight Bounding-Box Overlay) 與 `--preview` 秒級預覽」、「首尾文字區背景亮度自動感知壓暗」、「分鏡 ASMR 原音權重與 BGM 自動閃避 (Auto Ducking)」及「`pan_x`/`pan_y` 連續構圖與 `--sync-doc` 章節自動同步」。
+7. **[docs/07-youtube-api-setup.md](./docs/07-youtube-api-setup.md) — YouTube Data API v3 授權與發布設定指南**
+   - Desktop App OAuth 2.0 憑證建立步驟、Consent Screen 切換 In production 避免 7 天過期、`reelcraft publish` 指令範例與 2026 年 API 配額說明。
 
 ### 🗺 已完成之影片主題個案（`projects/` & `docs/themes/`）
 - **完整主題專案總覽（31 支完成影片 ＋ 5 份 GPX 軌跡設定 ＋ 3 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／宮城／福島／埼玉／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
@@ -60,10 +62,11 @@ reelcraft/
 │   ├── music.py                       # 配樂曲庫聲學體檢、自然尾音推薦與平行化 --preflight 算圖前預檢
 │   ├── critic.py                      # 階段三：Gemini 成片多模態自動審片與本地抽幀防幻覺核實 (--review)
 │   ├── gpx.py                         # 資料驅動 GPX 運動軌跡動態地圖片尾生成器（GpxOutroConfig）
+│   ├── youtube/                       # YouTube Data API v3 發布子套件（auth / metadata / uploader / draft / history / cli）
 │   └── cli.py                         # 統一 `reelcraft` CLI 與主題執行入口
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml                     # Ubuntu 自動化 CI（ruff check / node --check / 89 項 unittest）
+│       ├── ci.yml                     # Ubuntu 自動化 CI（ruff check / node --check / 109 項 unittest）
 │       └── pages.yml                  # GitHub Pages 自動部署 workflow（僅發布 showcase/）
 ├── tools/
 │   └── record_parallax.mjs            # Playwright + VideoToolbox 4K60/1080p/720p 自動捲動錄影器
@@ -74,7 +77,7 @@ reelcraft/
 ├── music_catalog.py                   # 向下相容薄層 -> reelcraft.music
 ├── video_critic.py                    # 向下相容薄層 -> reelcraft.critic
 ├── gpx_map_outro.py                   # 向下相容薄層 -> reelcraft.gpx
-├── tests/                             # Python unittest 自動化測試套件（89 項測試）
+├── tests/                             # Python unittest 自動化測試套件（109 項測試）
 ├── tmp/                               # 中繼分析 JSON 與聯絡表輸出目錄（已加入 .gitignore）
 ├── .venv/                             # Python 虛擬環境 (opencv-python-headless, numpy, pillow)
 ├── projects/                          # 各影片主題獨立設定檔與專案總覽（見 projects/README.md）
@@ -85,6 +88,7 @@ reelcraft/
     ├── 04-youtube-publishing-and-thumbnails.md
     ├── 05-prompt-templates.md
     ├── 06-v2-workflow-upgrade-plan.md
+    ├── 07-youtube-api-setup.md
     ├── ideas/                         # 概念發散與收斂文件 (*.idea.md)
     ├── specs/                         # 技術規格文件 (*.spec.md)
     ├── plans/                         # 實作計畫與任務拆解 (*.plan.md)
@@ -128,7 +132,7 @@ pip install -e ".[dev]"
 cp .env.example .env && chmod 600 .env
 ```
 
-### 統一 `reelcraft` CLI 速查（7 大子命令）
+### 統一 `reelcraft` CLI 速查（8 大子命令）
 
 ```bash
 # 查看總覽（亦可直接使用 .venv/bin/python -m reelcraft --help）
@@ -148,9 +152,10 @@ cp .env.example .env && chmod 600 .env
 # 3. preflight：算圖前約 2 秒預檢（拉焦失焦、人聲電平與斷句、跨場疊影、同檔／高相似構圖跳剪、配樂衝突）
 .venv/bin/reelcraft preflight togakushi_2026
 
-# 4. render：預覽並交由 Gemini 審片，確認無誤後正式算圖 4K + 分享版 + 縮圖 + 同步章節
+# 4. render：預覽並交由 Gemini 審片，確認無誤後正式算圖 4K + 分享版 + 縮圖 + 同步章節（可加 --publish 串接發布）
 .venv/bin/reelcraft render togakushi_2026 --edition short --preview --review
 .venv/bin/reelcraft render togakushi_2026 --edition short --thumbnails --sync-doc --clean-cache
+.venv/bin/reelcraft render togakushi_2026 --edition short,A --thumbnails --publish --publish-at "2027-01-01T18:00:00+08:00" --schedule-interval 24 --cross-link --dry-run
 
 # 5. review：獨立對既有 MP4 預覽片執行 Gemini 多模態審片與本地抽幀核實
 .venv/bin/reelcraft review --video ~/Movies/<preview>.mp4 --title "主題名稱"
@@ -165,6 +170,14 @@ cp .env.example .env && chmod 600 .env
 .venv/bin/reelcraft parallax record --site ./showcase/hakuba-happo-parallax --config projects/hakuba_happo_parallax.json --bgm none --clean-ui --out ~/Movies/hakuba-happo-parallax-intro-29s-4k.mp4
 .venv/bin/reelcraft parallax key --src /path/to/layer.png --out ./showcase/hakuba-sanzan-parallax/assets/layers/s1-near-3840.webp --mode magenta
 .venv/bin/reelcraft parallax contrast --image /path/to/frame.png --box 40,60,640,320 --text-rgb 244,240,232
+
+# 8. publish：YouTube Data API v3 授權、草稿解析、16 MB 分塊續傳、播放清單、狀態查詢與 Read-Modify-Write 更新（詳見 docs/07-youtube-api-setup.md）
+.venv/bin/reelcraft publish auth
+.venv/bin/reelcraft publish draft hakuba_happo_2026 --edition short [--ai]
+.venv/bin/reelcraft publish upload hakuba_happo_2026 --edition short,A --publish-at "2027-01-01T18:00:00+08:00" --schedule-interval 24 --cross-link --dry-run
+.venv/bin/reelcraft publish upload --video ~/Movies/my_film_4K.mp4 --title "標題" --privacy private
+.venv/bin/reelcraft publish status <video_id>
+.venv/bin/reelcraft publish update <video_id> --title "新標題" --thumbnail ~/Movies/cover.jpg
 ```
 
 #### 常用進階參數與腳本直呼
@@ -190,7 +203,7 @@ cp .env.example .env && chmod 600 .env
 .venv/bin/ruff check .
 node --check tools/record_parallax.mjs && node --check reelcraft/parallax_template/app.js
 
-# 離線 unittest 測試套件（共 89 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比、2.5D 視差與全部專案檔驗證）
+# 離線 unittest 測試套件（共 109 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比、2.5D 視差、YouTube 發布與全部專案檔驗證）
 .venv/bin/python -m unittest discover -s tests -v
 # Linux / CI 軟體編碼模式：
 REELCRAFT_SOFTWARE_ENCODE=1 .venv/bin/python -m unittest discover -s tests -v
