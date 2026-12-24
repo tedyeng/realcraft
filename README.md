@@ -66,7 +66,7 @@ reelcraft/
 │   └── cli.py                         # 統一 `reelcraft` CLI 與主題執行入口
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml                     # Ubuntu 自動化 CI（ruff check / node --check / 110 項 unittest）
+│       ├── ci.yml                     # Ubuntu 自動化 CI（ruff check / node --check / 113 項 unittest）
 │       └── pages.yml                  # GitHub Pages 自動部署 workflow（僅發布 showcase/）
 ├── tools/
 │   └── record_parallax.mjs            # Playwright + VideoToolbox 4K60/1080p/720p 自動捲動錄影器
@@ -77,7 +77,7 @@ reelcraft/
 ├── music_catalog.py                   # 向下相容薄層 -> reelcraft.music
 ├── video_critic.py                    # 向下相容薄層 -> reelcraft.critic
 ├── gpx_map_outro.py                   # 向下相容薄層 -> reelcraft.gpx
-├── tests/                             # Python unittest 自動化測試套件（110 項測試）
+├── tests/                             # Python unittest 自動化測試套件（113 項測試）
 ├── tmp/                               # 中繼分析 JSON 與聯絡表輸出目錄（已加入 .gitignore）
 ├── .venv/                             # Python 虛擬環境 (opencv-python-headless, numpy, pillow)
 ├── projects/                          # 各影片主題獨立設定檔與專案總覽（見 projects/README.md）
@@ -203,7 +203,7 @@ cp .env.example .env && chmod 600 .env
 .venv/bin/ruff check .
 node --check tools/record_parallax.mjs && node --check reelcraft/parallax_template/app.js
 
-# 離線 unittest 測試套件（共 110 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比、2.5D 視差、YouTube 發布與全部專案檔驗證）
+# 離線 unittest 測試套件（共 113 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比、2.5D 視差、YouTube 發布與全部專案檔驗證）
 .venv/bin/python -m unittest discover -s tests -v
 # Linux / CI 軟體編碼模式：
 REELCRAFT_SOFTWARE_ENCODE=1 .venv/bin/python -m unittest discover -s tests -v

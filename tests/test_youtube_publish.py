@@ -1128,5 +1128,344 @@ class TestYouTubeBatchAndRenderIntegration(unittest.TestCase):
                 mock_render.assert_not_called()
 
 
+class TestYouTubeReviewFixes(unittest.TestCase):
+    def test_uploader_offset_401_refresh_init_401_error_https_deadline_and_update_validation(self):
+        from reelcraft.youtube.uploader import _create_resumable_session
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            video = root / "clip.mp4"
+            video.write_bytes(b"A" * 1024)
+            body = {"snippet": {"title": "T"}, "status": {"privacyStatus": "private"}}
+
+            # 1) 503 -> offset query returns 401 -> refresh token -> 308 -> upload completes
+            class _503Then401Opener:
+                def __init__(self, fail_with_network: bool = False):
+                    self.stage = 0
+                    self.fail_with_network = fail_with_network
+
+                def open(self, req, timeout=120.0):
+                    if req.get_method() == "POST":
+                        return _json_response({}, status=200, headers={"Location": "https://upload.example/s1"})
+                    self.stage += 1
+                    if self.stage == 1:
+                        if self.fail_with_network:
+                            raise urllib.error.URLError("temp drop")
+                        raise _http_error(req.full_url, 503, "unavailable")
+                    if self.stage == 2:
+                        # Offset query gets 401 on stale token
+                        raise _http_error(req.full_url, 401, "expired")
+                    if self.stage == 3:
+                        # Offset query after refresh returns resume at 0
+                        raise _http_error(req.full_url, 308, "", headers={})
+                    return _json_response({"id": "VID_AFTER_REFRESH"})
+
+            for net_err in (False, True):
+                refresh_calls = []
+
+                def _get_tok(force_refresh=False, _calls=refresh_calls):
+                    if force_refresh:
+                        _calls.append(True)
+                        return "TOK_FRESH"
+                    return "TOK_OLD"
+
+                res = upload_video_resumable(
+                    video,
+                    body,
+                    _get_tok,
+                    chunk_size=256 * 1024,
+                    session_dir=root / f"sess_{int(net_err)}",
+                    opener=_503Then401Opener(fail_with_network=net_err),
+                    sleep_fn=lambda _: None,
+                )
+                self.assertEqual(res["id"], "VID_AFTER_REFRESH")
+                self.assertEqual(len(refresh_calls), 1)
+
+            # 2) _init_session 401 -> refresh -> 403 quotaExceeded raises structured RuntimeError
+            class _Init401ThenQuotaOpener:
+                def __init__(self):
+                    self.calls = 0
+
+                def open(self, req, timeout=120.0):
+                    self.calls += 1
+                    if self.calls == 1:
+                        raise _http_error(req.full_url, 401, "expired")
+                    raise _http_error(req.full_url, 403, '{"error":{"errors":[{"reason":"quotaExceeded"}]}}')
+
+            with self.assertRaises(RuntimeError) as qctx:
+                upload_video_resumable(
+                    video,
+                    body,
+                    lambda force_refresh=False: "TOK2" if force_refresh else "TOK1",
+                    chunk_size=256 * 1024,
+                    session_dir=root / "sess_init_quota",
+                    opener=_Init401ThenQuotaOpener(),
+                )
+            self.assertIn("quotaExceeded", str(qctx.exception))
+
+            # 3) Non-HTTPS upload_uri rejected in _create_resumable_session and discarded in load_session_checkpoint
+            class _HttpLocOpener:
+                def open(self, req, timeout=120.0):
+                    return _json_response({}, status=200, headers={"Location": "http://insecure.example/up"})
+
+            with self.assertRaises(ValueError):
+                _create_resumable_session(_HttpLocOpener(), body, 1024, "TOK", 10.0)
+
+            bad_ckpt = session_checkpoint_path(video, root / "sess_bad_uri")
+            save_session_checkpoint(
+                bad_ckpt,
+                upload_uri="http://insecure.example/stale",
+                file_fingerprint=compute_file_fingerprint(video),
+                metadata_hash=compute_metadata_hash(body),
+                video_path=video,
+            )
+            self.assertIsNone(
+                load_session_checkpoint(
+                    bad_ckpt,
+                    file_fingerprint=compute_file_fingerprint(video),
+                    metadata_hash=compute_metadata_hash(body),
+                )
+            )
+            self.assertFalse(bad_ckpt.exists())
+
+        # 4) wait_for_video_processing accounts for HTTP latency via monotonic_fn
+        clock_vals = iter([0.0, 12.0])  # Request alone exceeded timeout_sec=10.0
+        slept = []
+
+        class _AlwaysProcessingOpener:
+            def open(self, req, timeout=30.0):
+                return _json_response({"items": [{"id": "V1", "processingDetails": {"processingStatus": "processing"}}]})
+
+        with self.assertRaises(TimeoutError):
+            wait_for_video_processing(
+                "V1",
+                lambda force_refresh=False: "TOK",
+                poll_interval=5.0,
+                timeout_sec=10.0,
+                opener=_AlwaysProcessingOpener(),
+                sleep_fn=slept.append,
+                monotonic_fn=lambda: next(clock_vals),
+            )
+        self.assertEqual(slept, [])
+
+        # 5) update_video_metadata validates snippet & privacy before PUT
+        put_called = []
+
+        class _ValOpener:
+            def open(self, req, timeout=60.0):
+                if req.get_method() == "PUT":
+                    put_called.append(True)
+                return _json_response({
+                    "items": [{
+                        "id": "V42",
+                        "snippet": {"title": "OK", "description": "OK", "tags": ["ok"], "categoryId": "19"},
+                        "status": {"privacyStatus": "private"},
+                    }]
+                })
+
+        tok_fn = lambda force_refresh=False: "TOK"  # noqa: E731
+        for bad_kwargs in (
+            {"privacy_status": "friends_only"},
+            {"title": "X" * 101},
+            {"title": "Bad <Title>"},
+            {"description": "D" * 5001},
+            {"description": "Bad <desc>"},
+            {"tags": ["a" * 260, "b" * 260]},
+        ):
+            with self.assertRaises(ValueError):
+                update_video_metadata("V42", tok_fn, opener=_ValOpener(), **bad_kwargs)
+        self.assertEqual(put_called, [])
+
+    def test_auth_dir_permissions_https_uris_and_loopback_rejects_bad_state_without_aborting(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            shared_dir = root / "shared"
+            shared_dir.mkdir(mode=0o755)
+            if os.name != "nt":
+                os.chmod(shared_dir, 0o755)
+            shared_file = shared_dir / "token.json"
+            write_secure_json(shared_file, {"ok": True})
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(shared_dir.stat().st_mode), 0o755)
+                self.assertEqual(stat.S_IMODE(shared_file.stat().st_mode), 0o600)
+
+            new_dir = root / "brand_new" / "sub"
+            new_file = new_dir / "token.json"
+            write_secure_json(new_file, {"ok": True})
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(new_dir.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE(new_file.stat().st_mode), 0o600)
+
+            http_secret = root / "http_secret.json"
+            http_secret.write_text(
+                json.dumps({
+                    "installed": {
+                        "client_id": "cid",
+                        "client_secret": "csec",
+                        "auth_uri": "http://accounts.example/auth",
+                        "token_uri": "https://oauth2.googleapis.com/token",
+                    }
+                }),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                load_client_secrets(http_secret)
+            with self.assertRaises(ValueError):
+                build_authorization_url("CID", "http://127.0.0.1:1/oauth2callback", "S", "C", auth_uri="http://evil.example/a")
+
+        statuses = []
+
+        def fake_browser(auth_url: str):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)
+            redirect_uri = qs["redirect_uri"][0]
+            state = qs["state"][0]
+
+            def _hit():
+                time.sleep(0.05)
+                for q in (
+                    "code=BAD&state=WRONG",
+                    f"state={state}",
+                    f"code=GOOD_CODE&state={state}",
+                ):
+                    try:
+                        with urllib.request.urlopen(f"{redirect_uri}?{q}", timeout=3) as resp:
+                            statuses.append(resp.status)
+                            resp.read()
+                    except urllib.error.HTTPError as err:
+                        statuses.append(err.code)
+                        err.close()
+
+            threading.Thread(target=_hit, daemon=True).start()
+
+        tok = run_oauth_loopback_flow(
+            {"client_id": "CID", "client_secret": "CSEC"},
+            timeout_sec=10.0,
+            open_browser_fn=fake_browser,
+            token_exchange_fn=lambda code, redirect_uri, verifier, cs: {
+                "access_token": f"AT_{code}",
+                "refresh_token": "RT",
+                "expires_in": 3600,
+            },
+        )
+        self.assertEqual(statuses, [400, 400, 200])
+        self.assertEqual(tok["access_token"], "AT_GOOD_CODE")
+
+    def test_metadata_history_cli_and_cross_link_error_aggregation(self):
+        from contextlib import redirect_stderr
+        from reelcraft.cli import run_theme_cli
+        from reelcraft.youtube import append_cross_links_to_description, load_publish_history, publish_rendered_editions
+
+        # 1) Lowercase 'z' accepted in RFC 3339
+        now = datetime(2026, 12, 24, 10, 0, tzinfo=timezone.utc)
+        self.assertGreater(validate_rfc3339_future("2026-12-25T10:00:00z", now_utc=now), now)
+
+        # 2) Angle brackets in description rejected
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            vid = root / "film_4K.mp4"
+            vid.write_bytes(b"0" * 1024)
+            rep = validate_upload_request(
+                {
+                    "video_path": vid,
+                    "thumbnail_path": None,
+                    "title": "OK Title",
+                    "description": "Arrow -> bad > char",
+                    "tags": [],
+                    "privacy_status": "private",
+                    "publish_at": None,
+                },
+                probe_fn=lambda _: {"width": 3840, "height": 2160, "duration": 60.0, "has_audio": True},
+            )
+            self.assertTrue(any("description" in e for e in rep["errors"]))
+
+            # 3) Over-limit cross-link trims body, preserves complete URL and hashtag block, stays idempotent
+            items = [("short", "電影版", "VID_S"), ("A", "微電影", "VID_A")]
+            long_desc = ("長篇遊記內容 " * 800).strip() + "\n\n#白馬 #旅遊"
+            linked = append_cross_links_to_description(long_desc, "short", items)
+            self.assertLessEqual(len(linked), 5000)
+            self.assertIn("・微電影：https://youtu.be/VID_A", linked)
+            self.assertTrue(linked.endswith("#白馬 #旅遊"))
+            self.assertEqual(append_cross_links_to_description(linked, "short", items), linked)
+
+            # 4) Corrupt publish_history.json backed up to .bak with warning
+            hist_path = root / "publish_history.json"
+            hist_path.write_text("{broken json", encoding="utf-8")
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                loaded = load_publish_history(hist_path)
+            self.assertEqual(loaded, {"schema_version": 1, "records": {}})
+            self.assertTrue((root / "publish_history.json.bak").is_file())
+            self.assertIn(".bak", err_buf.getvalue())
+
+            # 5) _cmd_update treats PUBLIC (from draft) case-insensitively
+            draft_path = root / "upd_draft.json"
+            draft_path.write_text(json.dumps({"privacy_status": "PUBLIC"}), encoding="utf-8")
+            out_buf = io.StringIO()
+            with patch("builtins.input", return_value="n"), \
+                 patch("reelcraft.youtube.cli.update_video_metadata") as mock_upd, \
+                 redirect_stdout(out_buf):
+                publish_main(["update", "VID_PUB", "--from-draft", str(draft_path)])
+            mock_upd.assert_not_called()
+            self.assertIn("已取消更新", out_buf.getvalue())
+
+            # 6) cross_link aggregates errors without skipping remaining sibling editions
+            v_short = root / "s_4K.mp4"
+            v_a = root / "a_4K.mp4"
+            v_short.write_bytes(b"S" * 1024)
+            v_a.write_bytes(b"A" * 1024)
+            proj = ThemeProject(
+                theme_id="xl_err_test",
+                source_dir=root,
+                music_dir=None,
+                output_dir=root,
+                title_main="XL Film",
+                title_sub="TEST",
+                outro_text="2026",
+                editions={
+                    "short": EditionSpec(name="電影版", output_stem="s", clips=[clip("a.mp4", 0.0, 10.0)]),
+                    "A": EditionSpec(name="微電影", output_stem="a", clips=[clip("b.mp4", 0.0, 10.0)]),
+                },
+            )
+            attempted = []
+            ids = iter(["VID_S1", "VID_A1"])
+
+            def _partial_update(video_id, get_token, **kwargs):
+                attempted.append(video_id)
+                if video_id == "VID_S1":
+                    raise RuntimeError("boom on first")
+                return {"id": video_id, "metadata_updated": True}
+
+            xl_err_buf = io.StringIO()
+            with patch(
+                "reelcraft.youtube.metadata.probe_video_details",
+                return_value={"width": 3840, "height": 2160, "duration": 60.0, "has_audio": True},
+            ), patch("reelcraft.youtube.cli.get_valid_access_token", return_value=("TOK", {})), \
+                 patch("reelcraft.youtube.cli.fetch_authenticated_channel", return_value={"id": "UC1", "title": "MyCh"}), \
+                 patch("reelcraft.youtube.cli.upload_video_resumable", side_effect=lambda *a, **k: {"id": next(ids)}), \
+                 patch("reelcraft.youtube.cli.update_video_metadata", side_effect=_partial_update), \
+                 redirect_stderr(xl_err_buf):
+                with self.assertRaises(RuntimeError) as ctx:
+                    publish_rendered_editions(
+                        proj,
+                        [("short", v_short), ("A", v_a)],
+                        cross_link=True,
+                        assume_yes=True,
+                        history_path=root / "xl_hist.json",
+                    )
+            self.assertEqual(attempted, ["VID_S1", "VID_A1"])
+            self.assertIn("VID_S1", str(ctx.exception))
+            self.assertIn("boom on first", xl_err_buf.getvalue())
+
+            # 7) --only-thumbnails --publish warns on stderr and skips publish
+            warn_buf = io.StringIO()
+            with patch("reelcraft.cli.render_thumbnails") as mock_th, \
+                 patch("reelcraft.youtube.cli.publish_rendered_editions") as mock_pub, \
+                 redirect_stderr(warn_buf):
+                run_theme_cli(proj, ["--only-thumbnails", "--publish"])
+            mock_th.assert_called_once()
+            mock_pub.assert_not_called()
+            self.assertIn("--only-thumbnails", warn_buf.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

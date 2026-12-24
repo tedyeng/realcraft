@@ -99,6 +99,8 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
         return
 
     if args.only_thumbnails:
+        if args.publish:
+            print("⚠️  已指定 `--only-thumbnails`，本次僅產出縮圖並略過 `--publish` 上傳流程。", file=sys.stderr)
         render_thumbnails(project)
         return
 

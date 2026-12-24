@@ -58,11 +58,32 @@ def resolve_token_path(cli_path: Optional[Path] = None) -> Path:
     return _resolve_config_path(cli_path, "REELCRAFT_YT_TOKEN_PATH", DEFAULT_TOKEN_PATH)
 
 
+def _validate_https_url(url: str, label: str) -> str:
+    cleaned = str(url or "").strip()
+    parsed = urllib.parse.urlparse(cleaned)
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        raise ValueError(f"{label} 必須使用 https:// URL（收到：{url!r}）。")
+    return cleaned
+
+
+def _is_within_managed_root(parent: Path) -> bool:
+    try:
+        resolved = parent.resolve()
+    except OSError:
+        return False
+    managed_roots = (
+        (Path.home() / ".config" / "reelcraft").resolve(),
+        (Path.home() / ".cache" / "reelcraft").resolve(),
+    )
+    return any(resolved == root or root in resolved.parents for root in managed_roots)
+
+
 def write_secure_json(path: Path, payload: dict) -> None:
-    """Atomically write JSON with restrictive POSIX permissions (dir 0700, file 0600)."""
+    """Atomically write JSON with restrictive POSIX permissions (0600 file; 0700 only for new or ReelCraft-managed dirs)."""
     target = Path(path).expanduser()
+    parent_existed = target.parent.exists()
     target.parent.mkdir(parents=True, exist_ok=True)
-    if os.name != "nt":
+    if os.name != "nt" and (not parent_existed or _is_within_managed_root(target.parent)):
         os.chmod(target.parent, 0o700)
 
     fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent))
@@ -113,11 +134,13 @@ def load_client_secrets(path: Path) -> Dict[str, str]:
     if not client_id or not client_secret:
         raise ValueError(f"OAuth 憑證檔缺少 client_id 或 client_secret：{secret_path}")
 
+    auth_uri = _validate_https_url(str(installed.get("auth_uri") or GOOGLE_AUTH_URL), "auth_uri")
+    token_uri = _validate_https_url(str(installed.get("token_uri") or GOOGLE_TOKEN_URL), "token_uri")
     return {
         "client_id": client_id,
         "client_secret": client_secret,
-        "auth_uri": str(installed.get("auth_uri") or GOOGLE_AUTH_URL),
-        "token_uri": str(installed.get("token_uri") or GOOGLE_TOKEN_URL),
+        "auth_uri": auth_uri,
+        "token_uri": token_uri,
     }
 
 
@@ -138,6 +161,7 @@ def build_authorization_url(
     auth_uri: str = GOOGLE_AUTH_URL,
 ) -> str:
     """Build Google OAuth 2.0 authorization URL guaranteeing offline refresh_token issuance."""
+    safe_auth_uri = _validate_https_url(auth_uri, "auth_uri")
     params = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
@@ -149,7 +173,7 @@ def build_authorization_url(
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",
     }
-    return f"{auth_uri}?{urllib.parse.urlencode(params)}"
+    return f"{safe_auth_uri}?{urllib.parse.urlencode(params)}"
 
 
 def _read_http_error_body(err: urllib.error.HTTPError) -> str:
@@ -163,9 +187,10 @@ def _read_http_error_body(err: urllib.error.HTTPError) -> str:
 
 
 def _post_token_form(token_uri: str, form_data: Dict[str, str], timeout_sec: float = 30.0) -> dict:
+    safe_token_uri = _validate_https_url(token_uri, "token_uri")
     encoded = urllib.parse.urlencode(form_data).encode("utf-8")
     req = urllib.request.Request(
-        token_uri,
+        safe_token_uri,
         data=encoded,
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
@@ -265,15 +290,24 @@ def run_oauth_loopback_flow(
                 self.end_headers()
                 return
             qs = urllib.parse.parse_qs(parsed.query)
-            if "error" in qs:
+            returned_state = (qs.get("state") or [""])[0]
+            if not secrets.compare_digest(returned_state, expected_state):
+                body = "Invalid or missing OAuth state parameter."
+                status_code = 400
+            elif "error" in qs:
                 callback_result["error"] = qs["error"][0]
                 body = "Authorization failed. You may close this browser tab."
                 status_code = 400
             else:
-                callback_result["code"] = (qs.get("code") or [""])[0]
-                callback_result["state"] = (qs.get("state") or [""])[0]
-                body = "ReelCraft YouTube authorization received. You may close this browser tab."
-                status_code = 200
+                code = (qs.get("code") or [""])[0]
+                if not code:
+                    body = "Missing OAuth authorization code."
+                    status_code = 400
+                else:
+                    callback_result["code"] = code
+                    callback_result["state"] = returned_state
+                    body = "ReelCraft YouTube authorization received. You may close this browser tab."
+                    status_code = 200
             encoded = f"<html><body><h2>{body}</h2></body></html>".encode("utf-8")
             self.send_response(status_code)
             self.send_header("Content-Type", "text/html; charset=utf-8")

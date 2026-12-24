@@ -468,14 +468,22 @@ def publish_rendered_editions(
             for item in uploaded_batch
         ]
         print("\n[說明欄互連] 開始以 Read-Modify-Write 更新各版本跨版本連結...", flush=True)
+        cross_link_errors: List[Tuple[str, str, str]] = []
         for item in uploaded_batch:
             ed_k = str(item["meta"]["edition"])
             old_desc = str(item["meta"].get("description") or "")
             new_desc = append_cross_links_to_description(old_desc, ed_k, uploaded_items)
             if new_desc != old_desc:
-                update_video_metadata(item["id"], get_token, description=new_desc)
-                item["meta"]["description"] = new_desc
-                print(f"  [互連已更新] {ed_k} -> {item['id']}", flush=True)
+                try:
+                    update_video_metadata(item["id"], get_token, description=new_desc)
+                    item["meta"]["description"] = new_desc
+                    print(f"  [互連已更新] {ed_k} -> {item['id']}", flush=True)
+                except Exception as exc:
+                    print(f"⚠️  [互連失敗] {ed_k} ({item['id']})：{exc}", file=sys.stderr, flush=True)
+                    cross_link_errors.append((ed_k, str(item["id"]), str(exc)))
+        if cross_link_errors:
+            details = "; ".join(f"{ed_k} ({vid}): {msg}" for ed_k, vid, msg in cross_link_errors)
+            raise RuntimeError(f"部分版本說明欄互連更新失敗：{details}")
 
     return uploaded_batch
 
@@ -644,7 +652,9 @@ def _cmd_update(args: argparse.Namespace) -> None:
     privacy = args.privacy if args.privacy is not None else draft.get("privacy_status")
     publish_at = args.publish_at if args.publish_at is not None else draft.get("publish_at")
 
-    if privacy == "public" and not _confirm_action(f"確認將影片 {args.video_id} 設為公開 (public)？", assume_yes=args.yes):
+    if privacy is not None and str(privacy).strip().lower() == "public" and not _confirm_action(
+        f"確認將影片 {args.video_id} 設為公開 (public)？", assume_yes=args.yes
+    ):
         print("已取消更新。")
         return
 

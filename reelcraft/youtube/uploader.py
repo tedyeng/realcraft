@@ -11,8 +11,15 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from reelcraft.youtube.auth import write_secure_json
-from reelcraft.youtube.metadata import validate_rfc3339_future
+from reelcraft.youtube.auth import _validate_https_url, write_secure_json
+from reelcraft.youtube.metadata import (
+    MAX_DESCRIPTION_LEN,
+    MAX_TAGS_TOTAL_LEN,
+    MAX_TITLE_LEN,
+    VALID_PRIVACY_STATUSES,
+    compute_tags_char_length,
+    validate_rfc3339_future,
+)
 
 YT_UPLOAD_VIDEOS_URL = "https://www.googleapis.com/upload/youtube/v3/videos"
 YT_VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
@@ -120,6 +127,10 @@ def load_session_checkpoint(
     if not isinstance(data, dict) or not data.get("upload_uri"):
         checkpoint_path.unlink(missing_ok=True)
         return None
+    parsed_uri = urllib.parse.urlparse(str(data["upload_uri"]).strip())
+    if parsed_uri.scheme.lower() != "https" or not parsed_uri.netloc:
+        checkpoint_path.unlink(missing_ok=True)
+        return None
     if data.get("file_fingerprint") != file_fingerprint or data.get("metadata_hash") != metadata_hash:
         checkpoint_path.unlink(missing_ok=True)
         return None
@@ -210,7 +221,7 @@ def _create_resumable_session(
         upload_uri = resp.headers.get("Location") or resp.headers.get("location")
     if not upload_uri:
         raise RuntimeError("YouTube resumable upload 初始化成功，但回應缺少 Location (upload_uri)。")
-    return upload_uri
+    return _validate_https_url(upload_uri, "upload_uri")
 
 
 def _query_upload_offset(
@@ -221,8 +232,9 @@ def _query_upload_offset(
     timeout_sec: float,
 ) -> Tuple[str, Optional[int], Optional[dict]]:
     """Query current received byte offset. Returns (state, next_offset, video_json)."""
+    safe_uri = _validate_https_url(upload_uri, "upload_uri")
     req = urllib.request.Request(
-        upload_uri,
+        safe_uri,
         data=b"",
         headers={
             "Authorization": f"Bearer {access_token}",
@@ -286,20 +298,25 @@ def upload_video_resumable(
     start_ts = time.monotonic()
 
     def _init_session(token: str) -> str:
-        try:
-            uri = _create_resumable_session(http_opener, resource_body, total_size, token, timeout_sec)
-        except urllib.error.HTTPError as err:
-            code = err.code
-            body = _read_and_close_http_error(err)
-            if code == 401:
-                new_token = get_token_fn(force_refresh=True)
-                nonlocal access_token
-                access_token = new_token
-                uri = _create_resumable_session(http_opener, resource_body, total_size, new_token, timeout_sec)
-            elif code == 403 and _is_quota_exceeded(body):
-                raise RuntimeError(f"YouTube API 配額已用盡 (quotaExceeded)：{body[:400]}") from None
-            else:
+        nonlocal access_token
+        cur_token = token
+        uri: Optional[str] = None
+        for attempt in range(2):
+            try:
+                uri = _create_resumable_session(http_opener, resource_body, total_size, cur_token, timeout_sec)
+                break
+            except urllib.error.HTTPError as err:
+                code = err.code
+                body = _read_and_close_http_error(err)
+                if code == 401 and attempt == 0:
+                    cur_token = get_token_fn(force_refresh=True)
+                    access_token = cur_token
+                    continue
+                if code == 403 and _is_quota_exceeded(body):
+                    raise RuntimeError(f"YouTube API 配額已用盡 (quotaExceeded)：{body[:400]}") from None
                 raise RuntimeError(f"建立上傳 session 失敗 (HTTP {code})：{body[:400]}") from None
+        if not uri:
+            raise RuntimeError("建立上傳 session 失敗：未取得 upload_uri。")
         save_session_checkpoint(
             ckpt_path,
             upload_uri=uri,
@@ -334,6 +351,16 @@ def upload_video_resumable(
     with open(path, "rb") as fh:
         transient_retries = 0
         refreshed_on_chunk = False
+
+        def _query_offset_with_refresh() -> Tuple[str, Optional[int], Optional[dict]]:
+            nonlocal access_token, refreshed_on_chunk
+            q_st, q_off, q_vid = _query_upload_offset(http_opener, upload_uri, total_size, access_token, timeout_sec)
+            if q_st == "unauthorized" and not refreshed_on_chunk:
+                refreshed_on_chunk = True
+                access_token = get_token_fn(force_refresh=True)
+                q_st, q_off, q_vid = _query_upload_offset(http_opener, upload_uri, total_size, access_token, timeout_sec)
+            return q_st, q_off, q_vid
+
         while offset < total_size:
             fh.seek(offset)
             chunk = fh.read(min(chunk_size, total_size - offset))
@@ -409,9 +436,7 @@ def upload_video_resumable(
                 if code in (500, 502, 503, 504) and transient_retries < max_retries:
                     transient_retries += 1
                     sleep_fn(min(30.0, 1.5 * (2 ** (transient_retries - 1))))
-                    q_state, q_offset, q_video = _query_upload_offset(
-                        http_opener, upload_uri, total_size, access_token, timeout_sec
-                    )
+                    q_state, q_offset, q_video = _query_offset_with_refresh()
                     if q_state == "done" and q_video is not None:
                         clear_session_checkpoint(ckpt_path)
                         return q_video
@@ -423,6 +448,7 @@ def upload_video_resumable(
                         clear_session_checkpoint(ckpt_path)
                         upload_uri = _init_session(access_token)
                         offset = 0
+                        refreshed_on_chunk = False
                         continue
                 raise RuntimeError(f"影片分塊上傳失敗 (HTTP {code})：{body[:400]}") from None
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -432,9 +458,7 @@ def upload_video_resumable(
                     ) from exc
                 transient_retries += 1
                 sleep_fn(min(30.0, 1.5 * (2 ** (transient_retries - 1))))
-                q_state, q_offset, q_video = _query_upload_offset(
-                    http_opener, upload_uri, total_size, access_token, timeout_sec
-                )
+                q_state, q_offset, q_video = _query_offset_with_refresh()
                 if q_state == "done" and q_video is not None:
                     clear_session_checkpoint(ckpt_path)
                     return q_video
@@ -446,6 +470,7 @@ def upload_video_resumable(
                     clear_session_checkpoint(ckpt_path)
                     upload_uri = _init_session(access_token)
                     offset = 0
+                    refreshed_on_chunk = False
                     continue
                 raise RuntimeError(f"網路中斷後無法查詢上傳偏移量（state={q_state}）：{exc}") from exc
 
@@ -509,10 +534,11 @@ def wait_for_video_processing(
     timeout_sec: float = 300.0,
     opener: Optional[urllib.request.OpenerDirector] = None,
     sleep_fn: Callable[[float], None] = time.sleep,
+    monotonic_fn: Callable[[], float] = time.monotonic,
 ) -> dict:
     """Poll processingDetails until succeeded; fail fast on failed/terminated (required for Shorts thumbnails)."""
-    elapsed = 0.0
-    while elapsed <= timeout_sec:
+    deadline = monotonic_fn() + float(timeout_sec)
+    while True:
         info = get_video_status(video_id, get_token_fn, opener=opener)
         proc = info.get("processingDetails") or {}
         proc_status = str(proc.get("processingStatus") or "").lower()
@@ -521,10 +547,10 @@ def wait_for_video_processing(
         if proc_status in ("failed", "terminated"):
             reason = proc.get("processingFailureReason") or proc_status
             raise RuntimeError(f"YouTube 影片轉檔失敗 ({video_id})：{reason}")
-        if elapsed + poll_interval > timeout_sec:
+        remaining = deadline - monotonic_fn()
+        if remaining <= 0:
             break
-        sleep_fn(poll_interval)
-        elapsed += poll_interval
+        sleep_fn(min(float(poll_interval), remaining))
     raise TimeoutError(f"等待 YouTube 影片轉檔完成逾時 (>{timeout_sec:.0f}s)：{video_id}")
 
 
@@ -599,9 +625,12 @@ def update_video_metadata(
         thumb_res = upload_thumbnail(video_id, thumbnail_path, get_token_fn, opener=opener, timeout_sec=timeout_sec)
         return {"id": video_id, "metadata_updated": False, "thumbnail": thumb_res}
 
+    if privacy_status is not None and privacy_status.strip().lower() not in VALID_PRIVACY_STATUSES:
+        raise ValueError(f"無效的隱私狀態：{privacy_status!r}（可選：{', '.join(VALID_PRIVACY_STATUSES)}）。")
+
     if publish_at is not None:
         validate_rfc3339_future(publish_at)
-        if privacy_status is not None and privacy_status.lower() != "private":
+        if privacy_status is not None and privacy_status.strip().lower() != "private":
             raise ValueError("設定排程發布時間 (`--publish-at`) 時，隱私狀態必須為 `private`。")
 
     # Read current state so unspecified fields and required categoryId are preserved
@@ -630,6 +659,26 @@ def update_video_metadata(
             new_snippet["defaultLanguage"] = str(default_language)
         if not new_snippet.get("categoryId"):
             new_snippet["categoryId"] = "19"
+
+        final_title = str(new_snippet.get("title") or "").strip()
+        if not final_title:
+            raise ValueError("影片標題 (title) 不可為空。")
+        if len(final_title) > MAX_TITLE_LEN:
+            raise ValueError(f"影片標題長度超過上限 ({len(final_title)} > {MAX_TITLE_LEN} 字元)。")
+        if "<" in final_title or ">" in final_title:
+            raise ValueError("影片標題不可包含 `<` 或 `>` 字元。")
+
+        final_desc = str(new_snippet.get("description") or "")
+        if len(final_desc) > MAX_DESCRIPTION_LEN:
+            raise ValueError(f"影片說明長度超過上限 ({len(final_desc)} > {MAX_DESCRIPTION_LEN} 字元)。")
+        if "<" in final_desc or ">" in final_desc:
+            raise ValueError("影片說明 (description) 不可包含 `<` 或 `>` 字元。")
+
+        final_tags = list(new_snippet.get("tags") or [])
+        tags_len = compute_tags_char_length(final_tags)
+        if tags_len > MAX_TAGS_TOTAL_LEN:
+            raise ValueError(f"標籤 (tags) 換算總長度超過 YouTube 上限 ({tags_len} > {MAX_TAGS_TOTAL_LEN} 字元，含逗號與引號)。")
+
         update_body["snippet"] = new_snippet
         parts.append("snippet")
 
@@ -637,7 +686,7 @@ def update_video_metadata(
         cur_status = current.get("status") or {}
         new_status = {k: cur_status[k] for k in WRITABLE_STATUS_FIELDS if k in cur_status}
         if privacy_status is not None:
-            eff_priv = privacy_status.lower()
+            eff_priv = privacy_status.strip().lower()
             new_status["privacyStatus"] = eff_priv
             if eff_priv in ("public", "unlisted") and "publishAt" in new_status:
                 del new_status["publishAt"]

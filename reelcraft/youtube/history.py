@@ -1,6 +1,8 @@
 """Publish history duplicate-upload guard and YouTube playlist helpers."""
 
 import json
+import os
+import sys
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -33,13 +35,25 @@ def make_history_key(
 
 
 def load_publish_history(history_path: Path) -> dict:
-    """Load local publish history JSON, returning an empty schema if missing."""
+    """Load local publish history JSON, backing up corrupt files to `.bak` with a warning."""
     path = Path(history_path).expanduser()
     if not path.is_file():
         return {"schema_version": 1, "records": {}}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as exc:
+        backup_path = path.with_name(f"{path.name}.bak")
+        try:
+            os.replace(path, backup_path)
+            print(
+                f"⚠️  publish_history 檔案損毀 ({path}: {exc})，已備份至 {backup_path} 並重新建立。",
+                file=sys.stderr,
+            )
+        except OSError as os_exc:
+            print(
+                f"⚠️  publish_history 檔案損毀 ({path}: {exc})，且無法備份至 {backup_path}：{os_exc}",
+                file=sys.stderr,
+            )
         return {"schema_version": 1, "records": {}}
     if not isinstance(data, dict) or not isinstance(data.get("records"), dict):
         return {"schema_version": 1, "records": {}}

@@ -82,7 +82,7 @@ def validate_rfc3339_future(publish_at: str, *, now_utc: Optional[datetime] = No
     raw = str(publish_at or "").strip()
     if not raw:
         raise ValueError("publish_at 不可為空字串。")
-    normalized = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+    normalized = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
     try:
         dt = datetime.fromisoformat(normalized)
     except ValueError as exc:
@@ -111,6 +111,33 @@ def compute_staggered_publish_times(
     return [(start_dt + timedelta(hours=i * float(interval_hours))).isoformat() for i in range(count)]
 
 
+def _trim_body_to_fit(body: str, budget: int) -> str:
+    if budget <= 0 or not body:
+        return ""
+    if len(body) <= budget:
+        return body
+    candidate = body[:budget]
+    # Prefer breaking at a newline or whitespace so words/URLs are not chopped mid-token
+    cut_nl = candidate.rfind("\n")
+    if cut_nl >= max(0, budget - 200):
+        candidate = candidate[:cut_nl]
+    else:
+        cut_sp = candidate.rfind(" ")
+        if cut_sp >= max(0, budget - 80):
+            candidate = candidate[:cut_sp]
+    return candidate.rstrip()
+
+
+def _fit_suffix_lines(suffix_lines: List[str], max_len: int) -> str:
+    kept = list(suffix_lines)
+    while kept:
+        text = "\n".join(kept).strip()
+        if len(text) <= max_len:
+            return text
+        kept.pop()
+    return ""
+
+
 def append_cross_links_to_description(
     description: str,
     current_ed_key: str,
@@ -124,7 +151,7 @@ def append_cross_links_to_description(
     link_lines = ["🎬 本系列其他版本", *[f"・{label}：https://youtu.be/{vid}" for _, label, vid in others]]
     desc = (description or "").strip()
     if not desc:
-        return "\n".join(link_lines)[:MAX_DESCRIPTION_LEN]
+        return _fit_suffix_lines(link_lines, MAX_DESCRIPTION_LEN)
 
     lines = desc.splitlines()
     # Strip any prior auto-generated cross-links block to keep updates idempotent
@@ -151,17 +178,25 @@ def append_cross_links_to_description(
         body_end = hash_start
         while body_end > 0 and lines[body_end - 1].strip() == "":
             body_end -= 1
-        if body_end > 0:
-            merged = [*lines[:body_end], "", *link_lines, "", *lines[hash_start:insert_at]]
-        else:
-            merged = [*link_lines, "", *lines[hash_start:insert_at]]
+        body_text = "\n".join(lines[:body_end]).strip()
+        suffix_lines = [*link_lines, "", *lines[hash_start:insert_at]]
     else:
-        merged = [*lines[:insert_at], "", *link_lines] if insert_at > 0 else list(link_lines)
+        body_text = "\n".join(lines[:insert_at]).strip()
+        suffix_lines = list(link_lines)
 
-    result = "\n".join(merged).strip()
-    if len(result) > MAX_DESCRIPTION_LEN:
-        result = result[:MAX_DESCRIPTION_LEN]
-    return result
+    suffix_text = _fit_suffix_lines(suffix_lines, MAX_DESCRIPTION_LEN)
+    if not suffix_text:
+        return _trim_body_to_fit(body_text, MAX_DESCRIPTION_LEN)
+    if not body_text:
+        return suffix_text
+    if len(body_text) + 2 + len(suffix_text) <= MAX_DESCRIPTION_LEN:
+        return f"{body_text}\n\n{suffix_text}"
+
+    budget = MAX_DESCRIPTION_LEN - 2 - len(suffix_text)
+    trimmed_body = _trim_body_to_fit(body_text, budget)
+    if not trimmed_body:
+        return suffix_text
+    return f"{trimmed_body}\n\n{suffix_text}"
 
 
 def load_draft_json(draft_path: Path) -> dict:
@@ -430,6 +465,8 @@ def validate_upload_request(
     description = str(meta.get("description") or "")
     if len(description) > MAX_DESCRIPTION_LEN:
         errors.append(f"影片說明長度超過上限 ({len(description)} > {MAX_DESCRIPTION_LEN} 字元)。")
+    if "<" in description or ">" in description:
+        errors.append("影片說明 (description) 不可包含 `<` 或 `>` 字元。")
 
     tags = list(meta.get("tags") or [])
     tags_len = compute_tags_char_length(tags)

@@ -4,6 +4,8 @@
 !.env.example
 client_secret*.json
 *youtube_token*.json
+token.json
+publish_history.json
 
 # Python virtual environment & bytecode
 .venv/
