@@ -1314,6 +1314,7 @@ class TestYouTubeReviewFixes(unittest.TestCase):
                 build_authorization_url("CID", "http://127.0.0.1:1/oauth2callback", "S", "C", auth_uri="http://evil.example/a")
 
         statuses = []
+        hit_threads = []
 
         def fake_browser(auth_url: str):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)
@@ -1335,7 +1336,9 @@ class TestYouTubeReviewFixes(unittest.TestCase):
                         statuses.append(err.code)
                         err.close()
 
-            threading.Thread(target=_hit, daemon=True).start()
+            t = threading.Thread(target=_hit, daemon=True)
+            t.start()
+            hit_threads.append(t)
 
         tok = run_oauth_loopback_flow(
             {"client_id": "CID", "client_secret": "CSEC"},
@@ -1347,6 +1350,8 @@ class TestYouTubeReviewFixes(unittest.TestCase):
                 "expires_in": 3600,
             },
         )
+        for t in hit_threads:
+            t.join(timeout=3)
         self.assertEqual(statuses, [400, 400, 200])
         self.assertEqual(tok["access_token"], "AT_GOOD_CODE")
 
