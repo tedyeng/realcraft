@@ -677,6 +677,27 @@ class TestRenderEngineCore(unittest.TestCase):
                     renderer_mod.render_edition(proj, "short", preview=True)
                 mock_cache.assert_not_called()
 
+            # When music_dir is None (e.g., --no-music), emit explicit notice instead of raising
+            import io
+            from contextlib import redirect_stdout
+
+            proj.music_dir = None
+            cached_clip = td_path / "cached.mov"
+            cached_clip.write_bytes(b"ok")
+            stdout_buf = io.StringIO()
+
+            def fake_run(cmd, check=True):
+                Path(cmd[-1]).parent.mkdir(parents=True, exist_ok=True)
+                Path(cmd[-1]).write_bytes(b"mp4")
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with patch.object(renderer_mod, "get_cached_clip", return_value=(cached_clip, 3.5)), \
+                 patch.object(renderer_mod.subprocess, "run", side_effect=fake_run), \
+                 redirect_stdout(stdout_buf):
+                renderer_mod.render_edition(proj, "short", preview=True)
+            self.assertIn("[提示]", stdout_buf.getvalue())
+            self.assertIn("music_dir 為 None", stdout_buf.getvalue())
+
     def test_render_edition_custom_outro_silent_video_scales_and_clamps_xfade(self):
         import reelcraft.renderer as renderer_mod
 

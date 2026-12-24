@@ -8,8 +8,9 @@ import subprocess
 import sys
 import tempfile
 import threading
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -26,8 +27,15 @@ from reelcraft.models import (
     video_encoder_args,
 )
 
+
+@dataclass
+class _CacheKeyLockEntry:
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    waiters: int = 0
+
+
 _CACHE_LOCKS_GUARD = threading.Lock()
-_CACHE_KEY_LOCKS: Dict[str, List[object]] = {}
+_CACHE_KEY_LOCKS: Dict[str, _CacheKeyLockEntry] = {}
 
 
 @contextlib.contextmanager
@@ -36,17 +44,17 @@ def _acquire_cache_key_lock(cache_key: str):
     with _CACHE_LOCKS_GUARD:
         entry = _CACHE_KEY_LOCKS.get(cache_key)
         if entry is None:
-            entry = [threading.Lock(), 0]
+            entry = _CacheKeyLockEntry()
             _CACHE_KEY_LOCKS[cache_key] = entry
-        entry[1] = int(entry[1]) + 1
-        lock = entry[0]
+        entry.waiters += 1
+        lock = entry.lock
     try:
         with lock:
             yield
     finally:
         with _CACHE_LOCKS_GUARD:
-            entry[1] = int(entry[1]) - 1
-            if int(entry[1]) <= 0 and _CACHE_KEY_LOCKS.get(cache_key) is entry:
+            entry.waiters -= 1
+            if entry.waiters <= 0 and _CACHE_KEY_LOCKS.get(cache_key) is entry:
                 del _CACHE_KEY_LOCKS[cache_key]
 
 
