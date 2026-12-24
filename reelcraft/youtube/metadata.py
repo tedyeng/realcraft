@@ -2,9 +2,9 @@
 
 import json
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from reelcraft.models import FFPROBE_BIN, ThemeProject, YouTubePublishSpec
 from reelcraft.timeline import extract_chapters_from_description, validate_youtube_chapters
@@ -95,6 +95,69 @@ def validate_rfc3339_future(publish_at: str, *, now_utc: Optional[datetime] = No
     return dt
 
 
+def compute_staggered_publish_times(
+    start_publish_at: str,
+    count: int,
+    interval_hours: float,
+    *,
+    now_utc: Optional[datetime] = None,
+) -> List[str]:
+    """Compute staggered RFC 3339 publishAt timestamps preserving the original timezone offset."""
+    if count <= 0:
+        return []
+    if interval_hours <= 0:
+        raise ValueError(f"interval_hours 必須大於 0（收到：{interval_hours}）。")
+    start_dt = validate_rfc3339_future(start_publish_at, now_utc=now_utc)
+    return [(start_dt + timedelta(hours=i * float(interval_hours))).isoformat() for i in range(count)]
+
+
+def append_cross_links_to_description(
+    description: str,
+    current_ed_key: str,
+    uploaded_items: List[Tuple[str, str, str]],
+) -> str:
+    """Insert a sibling-edition cross-links block before trailing hashtags, capped at MAX_DESCRIPTION_LEN."""
+    others = [(ed_k, label, vid) for ed_k, label, vid in uploaded_items if ed_k != current_ed_key and vid]
+    if not others:
+        return description
+
+    link_lines = ["🎬 本系列其他版本", *[f"・{label}：https://youtu.be/{vid}" for _, label, vid in others]]
+    desc = (description or "").strip()
+    if not desc:
+        return "\n".join(link_lines)[:MAX_DESCRIPTION_LEN]
+
+    lines = desc.splitlines()
+    # Strip any prior auto-generated cross-links block to keep updates idempotent
+    filtered: List[str] = []
+    skipping = False
+    for line in lines:
+        if line.strip() == "🎬 本系列其他版本":
+            skipping = True
+            continue
+        if skipping:
+            if line.strip().startswith("・") or line.strip() == "":
+                continue
+            skipping = False
+        filtered.append(line)
+    lines = filtered
+
+    insert_at = len(lines)
+    while insert_at > 0 and lines[insert_at - 1].strip() == "":
+        insert_at -= 1
+    if insert_at > 0 and lines[insert_at - 1].strip().startswith("#"):
+        hash_start = insert_at - 1
+        while hash_start > 0 and lines[hash_start - 1].strip().startswith("#"):
+            hash_start -= 1
+        merged = [*lines[:hash_start], "", *link_lines, "", *lines[hash_start:]]
+    else:
+        merged = [*lines[:insert_at], "", *link_lines]
+
+    result = "\n".join(merged).strip()
+    if len(result) > MAX_DESCRIPTION_LEN:
+        result = result[:MAX_DESCRIPTION_LEN]
+    return result
+
+
 def load_draft_json(draft_path: Path) -> dict:
     """Load an editable publish draft JSON file and verify it is a dict."""
     path = Path(draft_path).expanduser()
@@ -140,11 +203,23 @@ def resolve_upload_metadata(
     made_for_kids: Optional[bool] = None,
     playlist: Optional[str] = None,
     recording_date: Optional[str] = None,
+    docs_themes_dir: Optional[Path] = None,
 ) -> dict:
-    """Merge upload metadata using priority: CLI > draft JSON > EditionSpec.youtube > Phase 1 fallback."""
+    """Merge upload metadata using priority: CLI > draft JSON > EditionSpec.youtube > docs/themes/ > fallback."""
     draft = load_draft_json(draft_path) if draft_path is not None else {}
     ed = project.editions[ed_key] if (project is not None and ed_key is not None) else None
     yt_spec: Optional[YouTubePublishSpec] = ed.youtube if ed is not None else None
+
+    doc_meta: dict = {}
+    if project is not None and ed_key is not None:
+        from reelcraft.youtube.draft import parse_theme_publish_doc
+
+        doc_meta = parse_theme_publish_doc(
+            project.theme_id,
+            ed_key,
+            docs_themes_dir=docs_themes_dir,
+            is_vertical=project.is_vertical,
+        )
 
     if video_path is not None:
         eff_video = Path(video_path).expanduser()
@@ -161,6 +236,8 @@ def resolve_upload_metadata(
         eff_title = str(draft["title"])
     elif yt_spec and yt_spec.title:
         eff_title = yt_spec.title
+    elif doc_meta.get("title"):
+        eff_title = str(doc_meta["title"])
     elif project is not None and ed is not None:
         eff_title = f"{project.title_main} — {ed.name}" if project.title_main else ed.name
     else:
@@ -172,6 +249,8 @@ def resolve_upload_metadata(
         eff_desc = str(draft["description"])
     elif yt_spec and yt_spec.description is not None:
         eff_desc = yt_spec.description
+    elif doc_meta.get("description") is not None:
+        eff_desc = str(doc_meta["description"])
     else:
         eff_desc = ""
 
@@ -182,6 +261,8 @@ def resolve_upload_metadata(
         eff_tags = [str(t).strip() for t in raw_tags if str(t).strip()] if isinstance(raw_tags, list) else []
     elif yt_spec and yt_spec.tags:
         eff_tags = list(yt_spec.tags)
+    elif doc_meta.get("tags"):
+        eff_tags = list(doc_meta["tags"])
     else:
         eff_tags = []
 
@@ -191,6 +272,12 @@ def resolve_upload_metadata(
         eff_thumb = Path(str(draft["thumbnail_path"])).expanduser()
     elif project is not None and ed_key is not None:
         eff_thumb = resolve_edition_thumbnail(project, ed_key, yt_spec=yt_spec)
+        if eff_thumb is None and doc_meta.get("thumbnail_path"):
+            cand = Path(str(doc_meta["thumbnail_path"])).expanduser()
+            if cand.is_file():
+                eff_thumb = cand
+            elif (project.output_dir / cand.name).is_file():
+                eff_thumb = project.output_dir / cand.name
     else:
         eff_thumb = None
 

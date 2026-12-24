@@ -607,8 +607,208 @@ class TestResumableUploaderAndUpdates(unittest.TestCase):
             text=True,
         )
         self.assertEqual(res.returncode, 0, res.stderr)
-        for cmd in ("auth", "upload", "status", "update"):
+        for cmd in ("auth", "draft", "upload", "status", "update"):
             self.assertIn(cmd, res.stdout)
+
+
+class TestYouTubeDraftAndHistory(unittest.TestCase):
+    def test_parse_real_theme_docs_patterns_a_b_c_and_timeline_edition_isolation(self):
+        from reelcraft.cli import _load_theme_project
+        from reelcraft.youtube import build_publish_draft, parse_theme_publish_doc
+
+        # Pattern A (multi-edition fenced blocks) + edition-scoped timeline isolation
+        doc_short = parse_theme_publish_doc("hakuba_happo_2026", "short")
+        self.assertIn("電影版", doc_short["title"])
+        self.assertIn("00:14 八方纜車", doc_short["description"])  # NOT overwritten by D timeline!
+        self.assertNotIn("00:28 第一章 · 白馬八方駅", doc_short["description"])
+
+        doc_a = parse_theme_publish_doc("hakuba_happo_2026", "A")
+        self.assertIn("微電影", doc_a["title"])
+        self.assertIn("01:05 八方尾根自然研究路", doc_a["description"])
+
+        doc_b = parse_theme_publish_doc("hakuba_happo_2026", "B")
+        self.assertIn("雙樂章", doc_b["title"])
+
+        doc_c = parse_theme_publish_doc("hakuba_happo_2026", "C")
+        self.assertIn("完整收藏版", doc_c["title"])
+
+        doc_d = parse_theme_publish_doc("hakuba_happo_2026", "D")
+        self.assertIn("典藏版", doc_d["title"])
+        # D matches hakuba_happo_2026_timeline.md (`D`)
+        self.assertIn("07:16 第四章 · 白馬八方池", doc_d["description"])
+
+        # Pattern B (separate subsections + explicit CSV tags)
+        doc_ip = parse_theme_publish_doc("imperial_palace_run_2026", "short")
+        self.assertIn("皇居 5 公里", doc_ip["title"])
+        self.assertIn("新手皇居跑步實用小貼士", doc_ip["description"])
+        self.assertIn("東京皇居跑步", doc_ip["tags"])
+
+        # Pattern C (inline YouTube Shorts bullet format)
+        doc_reel = parse_theme_publish_doc("showa_kinen_2026_reel", "short", is_vertical=True)
+        self.assertIn("#Shorts", doc_reel["title"])
+        self.assertIn("國營昭和記念公園", doc_reel["description"])
+        self.assertIn("昭和記念公園", doc_reel["tags"])
+
+        # Vertical project with only *_timeline.md (no <id>.md)
+        matcha_proj = _load_theme_project("matcha_mochi_taro_basque_2026_reel")
+        matcha_draft = build_publish_draft(matcha_proj, "short", use_ai=False)
+        self.assertEqual(matcha_draft["theme_id"], "matcha_mochi_taro_basque_2026_reel")
+        self.assertTrue(matcha_draft["title"])
+        self.assertEqual(matcha_draft["privacy_status"], "private")
+
+    def test_generate_ai_publish_copy_and_missing_key_fail_fast(self):
+        from reelcraft.youtube import build_publish_draft, generate_ai_publish_copy
+
+        proj = ThemeProject(
+            theme_id="ai_draft_test",
+            source_dir=Path("."),
+            music_dir=None,
+            output_dir=Path("."),
+            title_main="霧雨古剎",
+            title_sub="NAGANO",
+            outro_text="OCT 2026",
+            editions={
+                "short": EditionSpec(
+                    name="電影版",
+                    output_stem="ai_film",
+                    clips=[clip("a.mp4", 0.0, 12.0, caption=("隨神門  |  GATE", 3.0))],
+                )
+            },
+        )
+        with patch("reelcraft.youtube.draft.resolve_gemini_api_key", return_value=None):
+            with self.assertRaises(RuntimeError) as ctx:
+                generate_ai_publish_copy(proj, "short")
+        self.assertIn("GEMINI_API_KEY", str(ctx.exception))
+
+        fake_ai = {
+            "title": "AI <潔淨標題>",
+            "description": "00:00 霧雨古剎\n精彩紀錄 #長野",
+            "tags": ["長野", "古剎", "4K 60fps"],
+        }
+        with patch("reelcraft.youtube.draft.resolve_gemini_api_key", return_value="KEY"), \
+             patch("reelcraft.youtube.draft.call_gemini_json", return_value=fake_ai):
+            draft = build_publish_draft(proj, "short", use_ai=True, docs_themes_dir=Path("/nonexistent"))
+        self.assertEqual(draft["title"], "AI 潔淨標題")
+        self.assertIn("#長野", draft["description"])
+        self.assertIn("4K 60fps", draft["tags"])
+
+    def test_playlists_pagination_matching_create_and_insert(self):
+        from reelcraft.youtube import add_video_to_playlist, create_playlist, find_playlist_by_name, list_my_playlists
+
+        req_log = []
+
+        class _PlaylistOpener:
+            def open(self, req, timeout=30.0):
+                body = json.loads(req.data.decode("utf-8")) if req.data else None
+                req_log.append((req.get_method(), req.full_url, body))
+                if req.get_method() == "GET" and "pageToken=PAGE2" not in req.full_url:
+                    return _json_response({
+                        "items": [{"id": "PL1", "snippet": {"title": "2026 日本賞楓"}}],
+                        "nextPageToken": "PAGE2",
+                    })
+                if req.get_method() == "GET":
+                    return _json_response({
+                        "items": [{"id": "PL2", "snippet": {"title": "Tokyo Shorts"}}],
+                    })
+                if "playlistItems" in req.full_url:
+                    return _json_response({"id": "PLI_1"})
+                return _json_response({"id": "PL_NEW", "snippet": {"title": body["snippet"]["title"]}})
+
+        get_tok = lambda force_refresh=False: "TOK"  # noqa: E731
+        opener = _PlaylistOpener()
+        all_pls = list_my_playlists(get_tok, opener=opener)
+        self.assertEqual(len(all_pls), 2)
+        self.assertEqual(find_playlist_by_name(all_pls, "tokyo shorts")["id"], "PL2")
+        self.assertEqual(find_playlist_by_name(all_pls, "PL1")["id"], "PL1")
+
+        created = create_playlist("New List", get_tok, privacy_status="unlisted", opener=opener)
+        self.assertEqual(created["id"], "PL_NEW")
+        added = add_video_to_playlist("PL2", "VID99", get_tok, opener=opener)
+        self.assertEqual(added["id"], "PLI_1")
+        self.assertEqual(req_log[-1][2]["snippet"]["resourceId"]["videoId"], "VID99")
+
+    def test_large_fingerprint_and_partial_success_duplicate_guard(self):
+        from contextlib import redirect_stderr
+        from reelcraft.youtube import find_duplicate_upload, record_upload_step
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            big = root / "big_4K.mp4"
+            big.write_bytes(b"H" * (1024 * 1024) + b"M" * (512 * 1024) + b"T" * (1024 * 1024))
+            fp = compute_file_fingerprint(big)
+            self.assertTrue(fp.startswith(f"{big.stat().st_size}:"))
+
+            history_path = root / "publish_history.json"
+            record_upload_step(
+                history_path,
+                theme_id="hakuba",
+                edition="short",
+                file_fingerprint=fp,
+                video_path=big,
+                video_id="VID_PARTIAL",
+                title="Test Film",
+                privacy_status="private",
+                video_uploaded=True,
+                thumbnail_set=False,
+                playlist_added=False,
+            )
+            found = find_duplicate_upload(history_path, theme_id="hakuba", edition="short", file_fingerprint=fp)
+            self.assertIsNotNone(found)
+            self.assertEqual(found["video_id"], "VID_PARTIAL")
+            self.assertFalse(found["thumbnail_set"])
+
+            # Simulate upload CLI failing during thumbnail step after video upload succeeded
+            thumb = root / "cover.jpg"
+            thumb.write_bytes(b"\xff\xd8\xff\xe0jpg")
+            fresh_video = root / "fresh_4K.mp4"
+            fresh_video.write_bytes(b"Z" * 2048)
+            fresh_hist = root / "hist2.json"
+
+            thumb_err_buf = io.StringIO()
+            with patch("reelcraft.youtube.metadata.probe_video_details", return_value={"width": 3840, "height": 2160, "duration": 60.0, "has_audio": True}), \
+                 patch("reelcraft.youtube.cli.get_valid_access_token", return_value=("TOK", {})), \
+                 patch("reelcraft.youtube.cli.fetch_authenticated_channel", return_value={"id": "UC1", "title": "MyCh"}), \
+                 patch("reelcraft.youtube.cli.upload_video_resumable", return_value={"id": "VID_SAVED"}), \
+                 patch("reelcraft.youtube.cli.upload_thumbnail", side_effect=RuntimeError("thumb failed")), \
+                 redirect_stderr(thumb_err_buf):
+                with self.assertRaises(SystemExit) as thumb_ex:
+                    publish_main([
+                        "upload", "--video", str(fresh_video), "--title", "PartialTest",
+                        "--thumbnail", str(thumb), "--yes", "--history-path", str(fresh_hist),
+                    ])
+            self.assertEqual(thumb_ex.exception.code, 1)
+            self.assertIn("thumb failed", thumb_err_buf.getvalue())
+
+            fresh_fp = compute_file_fingerprint(fresh_video)
+            saved = find_duplicate_upload(fresh_hist, theme_id=None, edition=None, file_fingerprint=fresh_fp)
+            self.assertIsNotNone(saved)
+            self.assertEqual(saved["video_id"], "VID_SAVED")
+            self.assertFalse(saved["thumbnail_set"])
+
+            # Second upload without --force must be blocked
+            err_buf = io.StringIO()
+            with patch("reelcraft.youtube.metadata.probe_video_details", return_value={"width": 3840, "height": 2160, "duration": 60.0, "has_audio": True}), \
+                 patch("reelcraft.youtube.cli.upload_video_resumable") as mock_up, \
+                 redirect_stderr(err_buf):
+                with self.assertRaises(SystemExit) as sysex:
+                    publish_main([
+                        "upload", "--video", str(fresh_video), "--title", "PartialTest",
+                        "--yes", "--history-path", str(fresh_hist),
+                    ])
+            self.assertEqual(sysex.exception.code, 1)
+            mock_up.assert_not_called()
+            self.assertIn("VID_SAVED", err_buf.getvalue())
+
+            # With --force it proceeds
+            with patch("reelcraft.youtube.metadata.probe_video_details", return_value={"width": 3840, "height": 2160, "duration": 60.0, "has_audio": True}), \
+                 patch("reelcraft.youtube.cli.get_valid_access_token", return_value=("TOK", {})), \
+                 patch("reelcraft.youtube.cli.fetch_authenticated_channel", return_value={"id": "UC1", "title": "MyCh"}), \
+                 patch("reelcraft.youtube.cli.upload_video_resumable", return_value={"id": "VID_FORCED"}) as mock_up2:
+                publish_main([
+                    "upload", "--video", str(fresh_video), "--title", "PartialTest",
+                    "--yes", "--force", "--history-path", str(fresh_hist),
+                ])
+            mock_up2.assert_called_once()
 
 
 if __name__ == "__main__":
