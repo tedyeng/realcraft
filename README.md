@@ -1,8 +1,8 @@
-# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.4.0）
+# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.5.0）
 
 **ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、配樂聲學體檢、Gemini 多模態成片審片、4K 2.5D 視差微網站與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
 
-> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.4.0`）。
+> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.5.0`）。
 
 核心引擎與具體影片主題完全解耦：
 - **通用核心引擎（`reelcraft/` 套件 ＋ 相容入口）**：

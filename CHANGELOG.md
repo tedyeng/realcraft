@@ -5,7 +5,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [2.5.0] - 2026-12-24
 
 ### Added
 - **Clean-UI Cinema Recording Mode (`--clean-ui` / `?cinema=1`)**:
