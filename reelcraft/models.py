@@ -1,6 +1,7 @@
 """Core data models, constants, and clip helpers for ReelCraft."""
 
 import os
+import re
 import shutil
 import sys
 from dataclasses import dataclass, field
@@ -37,6 +38,17 @@ def use_software_encode() -> bool:
     return sys.platform != "darwin"
 
 
+def _double_bitrate(bitrate: str) -> str:
+    """回傳 2× 目標碼率字串供 libx264 VBV `-bufsize` 使用（例如 `45M` -> `90M`）。"""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([kKmMgG]?)\s*", str(bitrate))
+    if not m:
+        return str(bitrate)
+    val = float(m.group(1)) * 2.0
+    unit = m.group(2)
+    num_str = str(int(val)) if val.is_integer() else f"{val:g}"
+    return f"{num_str}{unit}"
+
+
 def video_encoder_args(
     *,
     bitrate: str = "45M",
@@ -51,7 +63,7 @@ def video_encoder_args(
             "-preset", "veryfast" if preview else "medium",
             "-crf", "23" if preview else "18",
             "-maxrate", bitrate,
-            "-bufsize", bitrate,
+            "-bufsize", _double_bitrate(bitrate),
         ]
     if preview:
         return ["-c:v", "h264_videotoolbox", "-b:v", bitrate, "-profile:v", "high"]

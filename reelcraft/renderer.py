@@ -70,12 +70,19 @@ def render_edition(
         eff_lut = item.get("lut") if item.get("lut") is not None else project.lut
         resolve_lut_path(eff_lut)
 
-    if project.music_dir is not None and ed.bgm_tracks:
-        missing_bgm = [rel for rel in ed.bgm_tracks if not (project.music_dir / rel).is_file()]
-        if missing_bgm:
-            raise FileNotFoundError(
-                f"找不到設定的配樂檔案（music_dir={project.music_dir}）：{', '.join(missing_bgm)}"
+    if ed.bgm_tracks:
+        if project.music_dir is None:
+            print(
+                f"[提示] 版本 {ed_key} 已設定 {len(ed.bgm_tracks)} 首配樂，但 music_dir 為 None"
+                "（例如啟用 --no-music），將略過背景音樂並保留 100% 原始環境音。",
+                flush=True,
             )
+        else:
+            missing_bgm = [rel for rel in ed.bgm_tracks if not (project.music_dir / rel).is_file()]
+            if missing_bgm:
+                raise FileNotFoundError(
+                    f"找不到設定的配樂檔案（music_dir={project.music_dir}）：{', '.join(missing_bgm)}"
+                )
 
     print("\n================================================================================")
     print(f"開始執行【{ed.name}】[{mode_tag}]（{target_w}x{target_h} @ {target_fps}fps）：共 {len(ed.clips)} 段分鏡...")

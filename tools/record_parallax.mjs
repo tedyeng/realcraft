@@ -462,8 +462,18 @@ async function main() {
         // ignore
       }
     }
-    if (browser) await browser.close();
-    server.close();
+    if (browser) {
+      try {
+        await browser.close();
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      server.close();
+    } catch {
+      // ignore
+    }
   }
 }
 

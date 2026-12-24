@@ -1,13 +1,15 @@
 """FFmpeg stream probing, luma measurement, .cube LUT resolution, and clip caching."""
 
+import contextlib
 import hashlib
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -25,16 +27,27 @@ from reelcraft.models import (
 )
 
 _CACHE_LOCKS_GUARD = threading.Lock()
-_CACHE_KEY_LOCKS: Dict[str, threading.Lock] = {}
+_CACHE_KEY_LOCKS: Dict[str, List[object]] = {}
 
 
-def _get_cache_key_lock(cache_key: str) -> threading.Lock:
+@contextlib.contextmanager
+def _acquire_cache_key_lock(cache_key: str):
+    """以引用計數管理每支快取檔專屬鎖，確保鎖釋放且無等待者後自動回收避免記憶體累積。"""
     with _CACHE_LOCKS_GUARD:
-        lock = _CACHE_KEY_LOCKS.get(cache_key)
-        if lock is None:
-            lock = threading.Lock()
-            _CACHE_KEY_LOCKS[cache_key] = lock
-        return lock
+        entry = _CACHE_KEY_LOCKS.get(cache_key)
+        if entry is None:
+            entry = [threading.Lock(), 0]
+            _CACHE_KEY_LOCKS[cache_key] = entry
+        entry[1] = int(entry[1]) + 1
+        lock = entry[0]
+    try:
+        with lock:
+            yield
+    finally:
+        with _CACHE_LOCKS_GUARD:
+            entry[1] = int(entry[1]) - 1
+            if int(entry[1]) <= 0 and _CACHE_KEY_LOCKS.get(cache_key) is entry:
+                del _CACHE_KEY_LOCKS[cache_key]
 
 
 def _cache_video_bitrate(target_w: int, target_h: int) -> str:
@@ -510,15 +523,17 @@ def get_cached_clip(
     cache_dir.mkdir(parents=True, exist_ok=True)
     _, h_key = build_clip_cache_key(item, target_w=target_w, target_h=target_h, target_fps=target_fps, lut_path=lut_path)
     clip_out = cache_dir / f"clip_{h_key}.mov"
-    key_lock = _get_cache_key_lock(str(clip_out.resolve()))
-
-    with key_lock:
+    with _acquire_cache_key_lock(str(clip_out.resolve())):
         if clip_out.exists() and clip_out.stat().st_size > 10000:
             try:
                 actual_dur, _ = probe_stream_info(clip_out)
                 return clip_out, actual_dur
-            except Exception:
+            except Exception as exc:
                 # 損毀或中斷寫入之快取殘檔自動清除重算
+                print(
+                    f"[警告] 快取片段損毀或無法讀取 ({clip_out.name})，將清除重算：{exc}",
+                    file=sys.stderr,
+                )
                 clip_out.unlink(missing_ok=True)
 
         src_path = Path(item["file"]) if Path(item["file"]).is_absolute() else (source_dir / item["file"])

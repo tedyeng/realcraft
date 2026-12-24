@@ -830,8 +830,13 @@ class TestRenderEngineCore(unittest.TestCase):
                 Path(cmd[-1]).write_bytes(b"valid_mov" * 2000)
                 return subprocess.CompletedProcess(cmd, 0)
 
+            import io
+            from contextlib import redirect_stderr
+
+            stderr_buf = io.StringIO()
             with patch.object(cache_mod, "probe_stream_info", side_effect=fake_probe), \
-                 patch.object(cache_mod.subprocess, "run", side_effect=fake_run):
+                 patch.object(cache_mod.subprocess, "run", side_effect=fake_run), \
+                 redirect_stderr(stderr_buf):
                 with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
                     f1 = ex.submit(get_cached_clip, src_dir, cache_dir, item, 1280, 720, 30)
                     f2 = ex.submit(get_cached_clip, src_dir, cache_dir, item, 1280, 720, 30)
@@ -846,6 +851,8 @@ class TestRenderEngineCore(unittest.TestCase):
             self.assertEqual(len(encode_calls), 1)
             self.assertIn("8M", encode_calls[0])
             self.assertEqual(list(cache_dir.glob("*.tmp.mov")), [])
+            self.assertIn("corrupt moov", stderr_buf.getvalue())
+            self.assertEqual(cache_mod._CACHE_KEY_LOCKS, {})
 
             # Missing source file raises FileNotFoundError immediately
             with self.assertRaises(FileNotFoundError):
@@ -936,7 +943,8 @@ class TestRenderEngineCore(unittest.TestCase):
             self.assertTrue(use_software_encode())
             sw_main = video_encoder_args(bitrate="45M", preview=False)
             self.assertIn("libx264", sw_main)
-            self.assertIn("45M", sw_main)
+            self.assertEqual(sw_main[sw_main.index("-maxrate") + 1], "45M")
+            self.assertEqual(sw_main[sw_main.index("-bufsize") + 1], "90M")
 
         with patch.dict(os.environ, {"REELCRAFT_SOFTWARE_ENCODE": "0"}, clear=False):
             self.assertFalse(use_software_encode())
@@ -946,7 +954,9 @@ class TestRenderEngineCore(unittest.TestCase):
             hw_prev = video_encoder_args(bitrate="5M", preview=True)
             self.assertIn("h264_videotoolbox", hw_prev)
 
-        self.assertIn("libx264", video_encoder_args(bitrate="8M", software=True))
+        sw_8m = video_encoder_args(bitrate="8M", software=True)
+        self.assertIn("libx264", sw_8m)
+        self.assertEqual(sw_8m[sw_8m.index("-bufsize") + 1], "16M")
         self.assertIn("hevc_videotoolbox", video_encoder_args(bitrate="8M", software=False))
 
     def test_load_truetype_font_cross_platform_fallback(self):
