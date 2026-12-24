@@ -12,10 +12,32 @@ from reelcraft.renderer import render_edition
 from reelcraft.thumbnails import render_thumbnails
 
 
+def _parse_theme_editions(project: ThemeProject, raw_edition: str) -> List[str]:
+    text = raw_edition.strip()
+    if text.lower() == "all":
+        return list(project.editions.keys())
+
+    avail = ", ".join(project.editions.keys())
+    keys: List[str] = []
+    seen = set()
+    for part in text.split(","):
+        k = part.strip()
+        if not k:
+            continue
+        if k not in project.editions:
+            raise SystemExit(f"[錯誤] 主題 {project.theme_id} 不存在版本 {k!r}（可用：{avail}、all）")
+        if k not in seen:
+            keys.append(k)
+            seen.add(k)
+    if not keys:
+        raise SystemExit(f"[錯誤] `--edition` 未指定任何有效版本（可用：{avail}、all）")
+    return keys
+
+
 def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
     default_ed = "short" if "short" in project.editions else next(iter(project.editions.keys()))
     parser = argparse.ArgumentParser(description=f"影片主題算圖引擎：{project.title_main}")
-    parser.add_argument("--edition", choices=[*project.editions.keys(), "all"], default=default_ed, help=f"要算圖的版本 (預設：{default_ed}，或指定 all)")
+    parser.add_argument("--edition", type=str, default=default_ed, help=f"要算圖的版本（預設：{default_ed}；支援逗號分隔如 short,A 或 all）")
     parser.add_argument("--output-dir", type=Path, default=None, help=f"自訂輸出資料夾路徑 (預設：{project.output_dir})")
     parser.add_argument("--source-dir", type=Path, default=None, help=f"自訂原始素材資料夾路徑 (預設：{project.source_dir})")
     parser.add_argument("--music-dir", type=str, default=None, help=f"自訂配樂庫資料夾路徑，若傳入 'none' 則不使用背景音樂 (預設：{project.music_dir})")
@@ -34,8 +56,10 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
     parser.add_argument("--publish-at", type=str, default=None, help="搭配 --publish 指定排程發布時間（RFC 3339）")
     parser.add_argument("--schedule-interval", type=float, default=None, help="搭配 --publish 與多版本指定錯開排程間隔小時數")
     parser.add_argument("--playlist", type=str, default=None, help="搭配 --publish 指定加入之播放清單名稱或 ID")
+    parser.add_argument("--create-playlist", action="store_true", help="搭配 --publish 找不到指定播放清單時自動建立")
     parser.add_argument("--cross-link", action="store_true", help="搭配 --publish 與多版本於說明欄自動互連其他版本連結")
     parser.add_argument("--allow-preview", action="store_true", help="允許搭配 --preview --publish 上傳預覽片")
+    parser.add_argument("--force", action="store_true", help="搭配 --publish 忽略防重複上傳紀錄強制重新上傳")
     parser.add_argument("--yes", "-y", action="store_true", help="搭配 --publish 跳過上傳前互動確認")
     args = parser.parse_args(argv)
 
@@ -61,7 +85,7 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
     elif args.music_dir is not None:
         project.music_dir = Path(args.music_dir).expanduser()
 
-    keys = list(project.editions.keys()) if args.edition == "all" else [args.edition]
+    keys = _parse_theme_editions(project, args.edition)
 
     if args.preflight:
         from reelcraft.music import preflight_check_edition
@@ -114,10 +138,12 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
             publish_at=args.publish_at,
             schedule_interval=args.schedule_interval,
             playlist=args.playlist,
+            create_playlist_flag=args.create_playlist,
             cross_link=args.cross_link,
             allow_preview=args.allow_preview,
             dry_run=args.dry_run,
             assume_yes=args.yes,
+            force=args.force,
         )
 
 
@@ -170,7 +196,7 @@ def main(argv: Optional[List[str]] = None):
     sub.add_parser("review", add_help=False, help="Gemini 多模態成片審片與防幻覺核實（reelcraft.critic）")
     sub.add_parser("gpx", add_help=False, help="Garmin GPX 4K 軌跡地圖片尾生成器（reelcraft.gpx）")
     sub.add_parser("parallax", add_help=False, help="4K 2.5D 視差微網站建構、錄影、去背與 WCAG 對比預檢")
-    sub.add_parser("publish", add_help=False, help="YouTube Data API v3 發布工具（授權 / 串流續傳 / 狀態查詢 / 更新）")
+    sub.add_parser("publish", add_help=False, help="YouTube Data API v3 發布工具（授權 / 草稿 / 串流續傳 / 播放清單 / 狀態查詢 / 更新）")
 
     args, rest = parser.parse_known_args(argv)
 
@@ -200,7 +226,7 @@ def main(argv: Optional[List[str]] = None):
         if not rest or rest[0] in ("-h", "--help"):
             print(
                 "usage: reelcraft render <theme_id> [--edition ...] [--preview] [--review] "
-                "[--thumbnails] [--only-thumbnails] [--sync-doc] [--detect-beats] [--clean-cache]\n\n"
+                "[--thumbnails] [--only-thumbnails] [--sync-doc] [--detect-beats] [--clean-cache] [--publish]\n\n"
                 "載入 projects/<theme_id>.py 並執行算圖；執行 "
                 "`reelcraft render <theme_id> --help` 可檢視該主題之完整版本與算圖選項。"
             )

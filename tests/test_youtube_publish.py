@@ -1051,6 +1051,82 @@ class TestYouTubeBatchAndRenderIntegration(unittest.TestCase):
             self.assertEqual(call_order, ["render", "thumbnails", "publish"])
             self.assertEqual(captured_targets, [("short", root / "render_pub_short_4K.mp4")])
 
+    def test_run_theme_cli_comma_editions_and_publish_passthrough(self):
+        from reelcraft.cli import run_theme_cli
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            proj = ThemeProject(
+                theme_id="render_multi_pub_test",
+                source_dir=root,
+                music_dir=None,
+                output_dir=root,
+                title_main="Render Multi Pub",
+                title_sub="TEST",
+                outro_text="2026",
+                editions={
+                    "short": EditionSpec(name="電影版", output_stem="render_multi_short", clips=[clip("a.mp4", 0.0, 10.0)]),
+                    "A": EditionSpec(name="微電影", output_stem="render_multi_a", clips=[clip("b.mp4", 0.0, 10.0)]),
+                },
+            )
+
+            call_order = []
+            captured_targets = []
+            captured_kwargs = {}
+
+            def _fake_render(project, ed_key, **kwargs):
+                call_order.append(f"render:{ed_key}")
+                return root / f"{project.editions[ed_key].output_stem}_720p.mp4"
+
+            def _fake_thumbs(project):
+                call_order.append("thumbnails")
+
+            def _fake_publish(project, targets, **kwargs):
+                call_order.append("publish")
+                captured_targets.extend(targets)
+                captured_kwargs.update(kwargs)
+                return []
+
+            with patch("reelcraft.cli.render_edition", side_effect=_fake_render), \
+                 patch("reelcraft.cli.render_thumbnails", side_effect=_fake_thumbs), \
+                 patch("reelcraft.youtube.cli.publish_rendered_editions", side_effect=_fake_publish):
+                run_theme_cli(
+                    proj,
+                    [
+                        "--edition", "short,A",
+                        "--thumbnails",
+                        "--publish",
+                        "--publish-at", "2027-06-01T18:00:00+08:00",
+                        "--schedule-interval", "24",
+                        "--playlist", "MyList",
+                        "--create-playlist",
+                        "--cross-link",
+                        "--force",
+                        "--yes",
+                    ],
+                )
+
+            self.assertEqual(call_order, ["render:short", "render:A", "thumbnails", "publish"])
+            self.assertEqual(
+                captured_targets,
+                [
+                    ("short", root / "render_multi_short_4K.mp4"),
+                    ("A", root / "render_multi_a_4K.mp4"),
+                ],
+            )
+            self.assertTrue(captured_kwargs["create_playlist_flag"])
+            self.assertTrue(captured_kwargs["force"])
+            self.assertTrue(captured_kwargs["cross_link"])
+            self.assertEqual(captured_kwargs["playlist"], "MyList")
+            self.assertEqual(captured_kwargs["schedule_interval"], 24.0)
+            self.assertTrue(captured_kwargs["assume_yes"])
+
+            # Invalid edition inside comma list must fail before rendering
+            with patch("reelcraft.cli.render_edition") as mock_render:
+                with self.assertRaises(SystemExit):
+                    run_theme_cli(proj, ["--edition", "short,MISSING"])
+                mock_render.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
