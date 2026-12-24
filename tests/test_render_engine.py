@@ -928,6 +928,50 @@ class TestRenderEngineCore(unittest.TestCase):
         self.assertIn("[3:a]aformat=sample_rates=48000:channel_layouts=stereo[m2_3]", fc)
         self.assertIn("afade=t=out:st=118.250:d=1.75:curve=qsin[aout]", fc)
 
+    def test_video_encoder_args_switches_between_videotoolbox_and_software(self):
+        import os
+        from reelcraft.models import use_software_encode, video_encoder_args
+
+        with patch.dict(os.environ, {"REELCRAFT_SOFTWARE_ENCODE": "1"}, clear=False):
+            self.assertTrue(use_software_encode())
+            sw_main = video_encoder_args(bitrate="45M", preview=False)
+            self.assertIn("libx264", sw_main)
+            self.assertIn("45M", sw_main)
+
+        with patch.dict(os.environ, {"REELCRAFT_SOFTWARE_ENCODE": "0"}, clear=False):
+            self.assertFalse(use_software_encode())
+            hw_main = video_encoder_args(bitrate="45M", preview=False)
+            self.assertIn("hevc_videotoolbox", hw_main)
+            self.assertIn("hvc1", hw_main)
+            hw_prev = video_encoder_args(bitrate="5M", preview=True)
+            self.assertIn("h264_videotoolbox", hw_prev)
+
+        self.assertIn("libx264", video_encoder_args(bitrate="8M", software=True))
+        self.assertIn("hevc_videotoolbox", video_encoder_args(bitrate="8M", software=False))
+
+    def test_load_truetype_font_cross_platform_fallback(self):
+        from reelcraft.overlays import load_truetype_font
+
+        font = load_truetype_font("/nonexistent/path/FakeFont.ttc", 36, index=0, text="測試")
+        self.assertIsNotNone(font)
+        probe = ImageDraw.Draw(Image.new("RGBA", (32, 32), (0, 0, 0, 0)))
+        self.assertGreater(probe.textlength("ABC", font=font), 0.0)
+
+    def test_all_project_files_define_valid_theme_project(self):
+        from reelcraft.models import REPO_ROOT
+
+        proj_files = sorted((REPO_ROOT / "projects").glob("*.py"))
+        self.assertGreaterEqual(len(proj_files), 20)
+        for pf in proj_files:
+            with self.subTest(project=pf.name):
+                proj = cli._load_theme_project(pf.stem)
+                self.assertIsInstance(proj, ThemeProject)
+                self.assertTrue(proj.theme_id)
+                self.assertGreater(len(proj.editions), 0)
+                for ed_key, ed in proj.editions.items():
+                    self.assertIsInstance(ed, EditionSpec)
+                    self.assertGreater(len(ed.clips), 0, f"{pf.name} edition '{ed_key}' has no clips")
+
 
 if __name__ == "__main__":
     unittest.main()

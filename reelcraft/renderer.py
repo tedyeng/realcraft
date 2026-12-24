@@ -9,15 +9,12 @@ from typing import List, Tuple
 
 from reelcraft.audio import build_dynamic_audio_filters, build_music_bed
 from reelcraft.cache import (
-    build_clip_cache_key,
-    build_clip_vf,
-    escape_ffmpeg_filter_path,
     get_cached_clip,
     measure_region_luma,
     probe_stream_info,
     resolve_lut_path,
 )
-from reelcraft.models import FFMPEG_BIN, REPO_ROOT, ThemeProject
+from reelcraft.models import FFMPEG_BIN, REPO_ROOT, ThemeProject, use_software_encode, video_encoder_args
 from reelcraft.overlays import (
     create_dialogue_subtitle_png,
     create_lower_left_caption_png,
@@ -80,9 +77,9 @@ def render_edition(
                 f"找不到設定的配樂檔案（music_dir={project.music_dir}）：{', '.join(missing_bgm)}"
             )
 
-    print(f"\n================================================================================")
+    print("\n================================================================================")
     print(f"開始執行【{ed.name}】[{mode_tag}]（{target_w}x{target_h} @ {target_fps}fps）：共 {len(ed.clips)} 段分鏡...")
-    print(f"================================================================================")
+    print("================================================================================")
 
     tasks = [(i, item) for i, item in enumerate(ed.clips, start=1)]
     pre_map = {}
@@ -383,11 +380,7 @@ def render_edition(
             filter_lines.append(f"{a_merged}{af_chain}[aout]")
 
         raw_out = work_dir / f"raw_{ed_key}.mp4"
-        v_codec_args = (
-            ["-c:v", "h264_videotoolbox", "-b:v", "5M", "-profile:v", "high"]
-            if preview
-            else ["-c:v", "hevc_videotoolbox", "-b:v", "45M", "-tag:v", "hvc1"]
-        )
+        v_codec_args = video_encoder_args(bitrate="5M" if preview else "45M", preview=preview)
         subprocess.run([
             FFMPEG_BIN, "-y", "-v", "error", "-stats",
             *inputs,
@@ -570,10 +563,12 @@ def render_edition(
             share_scale = "scale=1280:720:flags=lanczos"
             share_bv, share_ba, share_label = "6M", "192k", "720p 分享版"
 
+        share_hwaccel = [] if use_software_encode() else ["-hwaccel", "videotoolbox"]
+        share_vcodec = video_encoder_args(bitrate=share_bv, preview=True)
         subprocess.run([
-            FFMPEG_BIN, "-y", "-v", "error", "-hwaccel", "videotoolbox",
+            FFMPEG_BIN, "-y", "-v", "error", *share_hwaccel,
             "-i", str(out_main), "-vf", share_scale,
-            "-c:v", "h264_videotoolbox", "-b:v", share_bv, "-profile:v", "high", "-pix_fmt", "yuv420p",
+            *share_vcodec, "-pix_fmt", "yuv420p",
             "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
             "-c:a", "aac", "-b:a", share_ba, "-ar", "48000",
             "-movflags", "+faststart", str(out_share),

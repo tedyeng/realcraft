@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from reelcraft.contrast import audit_region_contrast
 from reelcraft.models import (
@@ -17,7 +17,7 @@ from reelcraft.models import (
     FONT_SANS_CJK,
     ThemeProject,
 )
-from reelcraft.overlays import draw_tracked_text, fit_font_size, measure_tracked_text
+from reelcraft.overlays import draw_tracked_text, fit_font_size, load_truetype_font, measure_tracked_text
 
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
@@ -28,29 +28,28 @@ def build_thumbnail_gradient_overlay(width: int, height: int, is_vertical: bool)
     if width <= 0 or height <= 0:
         raise ValueError(f"縮圖寬高必須為正整數，收到：{width}x{height}")
 
-    arr = np.zeros((height, width, 4), dtype=np.uint8)
-    ny = np.arange(height, dtype=np.float64) / float(height)
+    arr = np.empty((height, width, 4), dtype=np.uint8)
+    ny = np.arange(height, dtype=np.float32) / np.float32(height)
 
     if is_vertical:
         a_bot = np.maximum(0.0, (ny - 0.54) / 0.46) ** 1.25 * 225.0
         a_top = np.maximum(0.0, (0.24 - ny) / 0.24) ** 1.6 * 110.0
         alpha_1d = np.minimum(228.0, np.maximum(a_bot, a_top)).astype(np.uint8)
-        mask = alpha_1d > 0
-        arr[mask, :, 0] = 10
-        arr[mask, :, 1] = 12
-        arr[mask, :, 2] = 16
+        mask_1d = (alpha_1d > 0).view(np.uint8)[:, None]
+        arr[:, :, 0] = mask_1d * np.uint8(10)
+        arr[:, :, 1] = mask_1d * np.uint8(12)
+        arr[:, :, 2] = mask_1d * np.uint8(16)
         arr[:, :, 3] = alpha_1d[:, None]
     else:
-        ny_2d = ny[:, None]
-        nx_2d = (np.arange(width, dtype=np.float64) / float(width))[None, :]
-        a_bot = np.maximum(0.0, (ny_2d - 0.42) / 0.58) ** 1.35 * 195.0
-        a_left = np.maximum(0.0, (0.62 - nx_2d) / 0.62) ** 1.6 * 125.0
-        a_top = np.maximum(0.0, (0.20 - ny_2d) / 0.20) ** 1.5 * 70.0
-        alpha = np.minimum(215.0, np.maximum(a_bot, a_left * 0.85) + a_top * 0.5).astype(np.uint8)
-        mask = alpha > 0
-        arr[mask, 0] = 8
-        arr[mask, 1] = 12
-        arr[mask, 2] = 18
+        nx = np.arange(width, dtype=np.float32) / np.float32(width)
+        a_bot_1d = np.maximum(0.0, (ny - 0.42) / 0.58) ** 1.35 * 195.0
+        a_left_1d = (np.maximum(0.0, (0.62 - nx) / 0.62) ** 1.6 * 125.0) * 0.85
+        a_top_1d = (np.maximum(0.0, (0.20 - ny) / 0.20) ** 1.5 * 70.0) * 0.5
+        alpha = np.minimum(215.0, np.maximum(a_bot_1d[:, None], a_left_1d[None, :]) + a_top_1d[:, None]).astype(np.uint8)
+        mask = (alpha > 0).view(np.uint8)
+        np.multiply(mask, np.uint8(8), out=arr[:, :, 0])
+        np.multiply(mask, np.uint8(12), out=arr[:, :, 1])
+        np.multiply(mask, np.uint8(18), out=arr[:, :, 2])
         arr[:, :, 3] = alpha
 
     return Image.fromarray(arr)
@@ -133,7 +132,7 @@ def render_thumbnails(project: ThemeProject):
                 # 直式 1080x1920 Reels 封面：上下柔和漸層＋文字置於 IG 4:5 個人頁安全區 (y: 285~1635) 下緣，保留中央主景完整透氣
                 cx = W // 2
                 has_cjk = any(ord(c) > 127 for c in spec.badge)
-                b_font = ImageFont.truetype(FONT_SANS_CJK if has_cjk else FONT_HELV, 26, index=0 if has_cjk else 1)
+                b_font = load_truetype_font(FONT_SANS_CJK if has_cjk else FONT_HELV, 26, index=0 if has_cjk else 1, text=spec.badge)
                 b_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
                 bd = ImageDraw.Draw(b_layer)
                 tw = measure_tracked_text(bd, spec.badge, b_font, 3)
@@ -180,7 +179,7 @@ def render_thumbnails(project: ThemeProject):
             else:
                 # 橫式 1920x1080 YouTube 縮圖
                 has_cjk = any(ord(c) > 127 for c in spec.badge)
-                b_font = ImageFont.truetype(FONT_SANS_CJK if has_cjk else FONT_HELV, 28, index=0 if has_cjk else 1)
+                b_font = load_truetype_font(FONT_SANS_CJK if has_cjk else FONT_HELV, 28, index=0 if has_cjk else 1, text=spec.badge)
                 b_layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
                 bd = ImageDraw.Draw(b_layer)
                 tw = sum(bd.textlength(ch, font=b_font) for ch in spec.badge) + 3 * max(0, len(spec.badge) - 1)
@@ -189,9 +188,9 @@ def render_thumbnails(project: ThemeProject):
                 draw_tracked_text(bd, spec.badge, b_font, 3, bx + pad_x, by + pad_y - 1, (255, 255, 255, 250), align="left")
                 img = Image.alpha_composite(img, b_layer)
 
-                font_main = ImageFont.truetype(FONT_MINCHO if spec.use_mincho else FONT_SANS_CJK, 114, index=0)
-                font_sub = ImageFont.truetype(FONT_SANS_CJK, 50, index=0)
-                font_en = ImageFont.truetype(FONT_HELV, 30, index=1)
+                font_main = load_truetype_font(FONT_MINCHO if spec.use_mincho else FONT_SANS_CJK, 114, index=0, text=spec.main_title)
+                font_sub = load_truetype_font(FONT_SANS_CJK, 50, index=0, text=spec.sub_title)
+                font_en = load_truetype_font(FONT_HELV, 30, index=1, text=spec.en_footer)
 
                 x0, y_main, y_sub, y_en = 76, 692, 838, 935
                 sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))

@@ -37,6 +37,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from reelcraft.models import video_encoder_args
+from reelcraft.overlays import load_truetype_font
+
 FFMPEG_BIN = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 
 WIDTH = 3840
@@ -74,8 +77,12 @@ def _font_supports_text(font: ImageFont.FreeTypeFont, text: str) -> bool:
     return True
 
 
-def _load_title_font(text: str, size: int) -> ImageFont.FreeTypeFont:
-    """優先載入ヒラギノ明朝；若缺字（如台灣地名「唭」）則自動改用宋體 TC Bold 或 Hiragino Sans GB。"""
+def _load_font(font_path: str, size: int, index: int = 0, text: str = ""):
+    return load_truetype_font(font_path, size, index=index, text=text)
+
+
+def _load_title_font(text: str, size: int):
+    """優先載入ヒラギノ明朝；若缺字（如台灣地名「唭」）則自動改用宋體 TC Bold 或 Hiragino Sans GB，並支援 Linux 回退。"""
     candidates = [
         (FONT_MINCHO, 1),
         (FONT_SONGTI_TC, 2),
@@ -90,7 +97,7 @@ def _load_title_font(text: str, size: int) -> ImageFont.FreeTypeFont:
                 return f
         except Exception:
             continue
-    return ImageFont.truetype(FONT_MINCHO, size, index=1)
+    return _load_font(FONT_MINCHO, size, index=1, text=text)
 
 DEFAULT_OUT = Path.home() / "Movies" / "gpx_map_outro.mp4"
 TILE_CACHE_DIR = Path(__file__).resolve().parent / ".clip_cache" / "map_tiles"
@@ -673,8 +680,8 @@ def build_static_overlays(
         fill=(255, 238, 235, 248) if cfg.metrics_mode == "hike" else (255, 245, 215, 245),
     )
 
-    f_pin_en = ImageFont.truetype(FONT_HELV, 28, index=1)
-    f_pin_zh = ImageFont.truetype(FONT_SANS_CJK, 34, index=0)
+    f_pin_en = _load_font(FONT_HELV, 28, index=1)
+    f_pin_zh = _load_font(FONT_SANS_CJK, 34, index=0)
     if is_left_start:
         d.line([(sx + 26, sy), (sx + 84, sy)], fill=(*acc_soft, 185), width=2)
         draw_tracked_text(d, cfg.start_badge, f_pin_en, 4, sx + 98, sy - 38, (*acc_rgb, 248), align="left")
@@ -701,7 +708,7 @@ def build_static_overlays(
             if cfg.finish_name:
                 draw_tracked_text(d, cfg.finish_name, f_pin_zh, 4, fx - 90, fy + 4, (248, 250, 255, 248), align="right")
 
-    f_lm = ImageFont.truetype(FONT_SANS_CJK, 30, index=0)
+    f_lm = _load_font(FONT_SANS_CJK, 30, index=0)
     for lm in cfg.landmarks:
         lx, ly = project_fn(lm.lat, lm.lon)
         d.ellipse([lx - 5, ly - 5, lx + 5, ly + 5], fill=(224, 234, 248, 210))
@@ -710,9 +717,9 @@ def build_static_overlays(
 
     # 左側紀錄片標題區（x=210 起算）
     lx0 = 210
-    f_eyebrow = ImageFont.truetype(FONT_HELV, 30, index=1)
+    f_eyebrow = _load_font(FONT_HELV, 30, index=1)
     f_title = _load_title_font(cfg.title, 88)
-    f_sub = ImageFont.truetype(FONT_HELV, 28, index=0)
+    f_sub = _load_font(FONT_HELV, 28, index=0)
 
     d.rectangle([lx0, 396, lx0 + 7, 434], fill=(*acc_rgb, 245))
     dt_str = (
@@ -728,7 +735,7 @@ def build_static_overlays(
         draw_tracked_text(d, cfg.subtitle, f_sub, sub_track, lx0 + 2, 588, (192, 208, 226, 205))
 
     # 動態里程上方微標籤 + 分隔線（walk / hike 模式將於結算時動態淡換為 TOTAL DISTANCE）
-    f_lbl_sm = ImageFont.truetype(FONT_HELV, 26, index=1)
+    f_lbl_sm = _load_font(FONT_HELV, 26, index=1)
     if cfg.metrics_mode not in ("walk", "hike"):
         draw_tracked_text(d, "LIVE DISTANCE", f_lbl_sm, 6, lx0 + 2, 725, (158, 180, 204, 205))
     d.rectangle([lx0, 998, lx0 + 920, 1001], fill=(*acc_rgb, 135))
@@ -767,9 +774,9 @@ def build_static_overlays(
             ("AVG HR", f"{int(round(summary.avg_hr))}", "BPM", lx0 + 480, 1340),
         ]
 
-    f_m_lbl = ImageFont.truetype(FONT_HELV, 26, index=1)
-    f_m_val = ImageFont.truetype(FONT_HELV, 94, index=1)
-    f_m_unit = ImageFont.truetype(FONT_HELV, 32, index=0)
+    f_m_lbl = _load_font(FONT_HELV, 26, index=1)
+    f_m_val = _load_font(FONT_HELV, 94, index=1)
+    f_m_unit = _load_font(FONT_HELV, 32, index=0)
 
     for lbl, val, unit, mx, my in metrics:
         draw_tracked_text(sd, lbl, f_m_lbl, 6, mx, my, (158, 180, 204, 215))
@@ -777,7 +784,7 @@ def build_static_overlays(
         draw_tracked_text(sd, unit, f_m_unit, 3, mx + vw + 18, my + 98, (*acc_soft, 230))
 
     # 完成膠囊小標
-    f_badge = ImageFont.truetype(FONT_HELV, 26, index=1)
+    f_badge = _load_font(FONT_HELV, 26, index=1)
     badge_tw = measure_tracked_text_simple(sd, cfg.badge_text, f_badge, 5)
     bw = cfg.badge_width if cfg.badge_width is not None else max(380, int(round(badge_tw + 110)))
     sd.rounded_rectangle([lx0, 1585, lx0 + bw, 1645], radius=30, fill=(*acc_rgb, 38), outline=(*acc_soft, 175), width=2)
@@ -787,7 +794,7 @@ def build_static_overlays(
     # 3. 底部黑邊內片尾落款
     outro_img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     od = ImageDraw.Draw(outro_img)
-    f_outro = ImageFont.truetype(FONT_HELV, 34, index=1)
+    f_outro = _load_font(FONT_HELV, 34, index=1)
     eff_bar_h = max(60, cfg.bar_h)
     outro_y = HEIGHT - eff_bar_h + (eff_bar_h - 36) // 2 - 2
     outro_txt = cfg.outro_text or f"{cfg.eyebrow}  ·  {dt_str}"
@@ -918,8 +925,8 @@ def render_map_outro_video(
     cv2.polylines(full_core_4k, [pts_int], isClosed=is_loop, color=255, thickness=5, lineType=cv2.LINE_AA)
     full_core_f = full_core_4k.astype(np.float32) / 255.0
 
-    font_live_num = ImageFont.truetype(FONT_HELV, 168, index=1)
-    font_live_unit = ImageFont.truetype(FONT_HELV, 48, index=1)
+    font_live_num = _load_font(FONT_HELV, 168, index=1)
+    font_live_unit = _load_font(FONT_HELV, 48, index=1)
     final_counter_patch = render_live_counter_patch(summary.dist_km, font_live_num, font_live_unit, config=cfg)
 
     col_outer = np.array(cfg.glow_outer_bgr, dtype=np.float32)
@@ -940,7 +947,7 @@ def render_map_outro_video(
         "-f", "lavfi", "-t", f"{total_sec:.3f}",
         "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
         "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "hevc_videotoolbox", "-b:v", "45M", "-tag:v", "hvc1",
+        *video_encoder_args(bitrate="45M", preview=False),
         "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "aac", "-b:a", "256k",
@@ -967,7 +974,7 @@ def render_map_outro_video(
     live_lbl_roi = total_lbl_roi = None
     lx_lbl, ly_lbl, lw_lbl, lh_lbl = 210, 720, 420, 44
     if cfg.metrics_mode in ("walk", "hike"):
-        f_lbl_dyn = ImageFont.truetype(FONT_HELV, 26, index=1)
+        f_lbl_dyn = _load_font(FONT_HELV, 26, index=1)
         im_live = Image.new("RGBA", (lw_lbl, lh_lbl), (0, 0, 0, 0))
         draw_tracked_text(ImageDraw.Draw(im_live), "LIVE DISTANCE", f_lbl_dyn, 6, 2, 5, (158, 180, 204, 205))
         live_lbl_roi = np.array(im_live)

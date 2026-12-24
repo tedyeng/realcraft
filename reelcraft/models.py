@@ -1,6 +1,8 @@
 """Core data models, constants, and clip helpers for ReelCraft."""
 
+import os
 import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
@@ -23,6 +25,37 @@ FONT_SANS_CJK = "/System/Library/Fonts/Hiragino Sans GB.ttc"
 FONT_HELV = "/System/Library/Fonts/HelveticaNeue.ttc"
 
 CACHE_SCHEMA_VERSION = 1
+
+
+def use_software_encode() -> bool:
+    """判斷是否改用軟體編碼器（REELCRAFT_SOFTWARE_ENCODE=1 或非 macOS 平台）。"""
+    env_val = os.environ.get("REELCRAFT_SOFTWARE_ENCODE", "").strip().lower()
+    if env_val in ("1", "true", "yes", "on"):
+        return True
+    if env_val in ("0", "false", "no", "off"):
+        return False
+    return sys.platform != "darwin"
+
+
+def video_encoder_args(
+    *,
+    bitrate: str = "45M",
+    preview: bool = False,
+    software: Optional[bool] = None,
+) -> List[str]:
+    """回傳 FFmpeg 視訊編碼參數（macOS 預設 VideoToolbox；Linux 或軟體模式自動使用 libx264）。"""
+    use_sw = use_software_encode() if software is None else bool(software)
+    if use_sw:
+        return [
+            "-c:v", "libx264",
+            "-preset", "veryfast" if preview else "medium",
+            "-crf", "23" if preview else "18",
+            "-maxrate", bitrate,
+            "-bufsize", bitrate,
+        ]
+    if preview:
+        return ["-c:v", "h264_videotoolbox", "-b:v", bitrate, "-profile:v", "high"]
+    return ["-c:v", "hevc_videotoolbox", "-b:v", bitrate, "-tag:v", "hvc1"]
 
 
 def beats(n_beats: float, bpm: float = 110.0, xfade_compensate: float = 0.0) -> float:

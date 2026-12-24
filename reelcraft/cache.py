@@ -12,8 +12,6 @@ from typing import Dict, Optional, Tuple
 import numpy as np
 from PIL import Image, ImageOps
 
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
-
 from reelcraft.models import (
     CACHE_SCHEMA_VERSION,
     FFMPEG_BIN,
@@ -22,7 +20,10 @@ from reelcraft.models import (
     TARGET_FPS,
     TARGET_HEIGHT,
     TARGET_WIDTH,
+    video_encoder_args,
 )
+
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 
 _CACHE_LOCKS_GUARD = threading.Lock()
 _CACHE_KEY_LOCKS: Dict[str, threading.Lock] = {}
@@ -299,7 +300,7 @@ def _render_still_image_clip(
         "-s", f"{target_w}x{target_h}", "-r", str(target_fps), "-i", "pipe:0",
         "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
         "-map", "0:v:0", "-map", "1:a:0", "-vf", vf_str,
-        "-c:v", "hevc_videotoolbox", "-b:v", cache_bv, "-tag:v", "hvc1",
+        *video_encoder_args(bitrate=cache_bv, preview=False),
         "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "pcm_s16le", "-shortest", str(clip_out),
@@ -449,7 +450,7 @@ def _stabilize_video_clip(
         "-s", f"{target_w}x{target_h}", "-r", str(target_fps), "-i", "pipe:0",
         "-i", str(raw_clip),
         "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "hevc_videotoolbox", "-b:v", cache_bv, "-tag:v", "hvc1",
+        *video_encoder_args(bitrate=cache_bv, preview=False),
         "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "copy", "-shortest", str(clip_out),
@@ -564,7 +565,7 @@ def get_cached_clip(
                 render_target = prestab_out if prestab_out is not None else tmp_out
                 cache_bv = _cache_video_bitrate(target_w, target_h)
                 cmd += [
-                    "-c:v", "hevc_videotoolbox", "-b:v", cache_bv, "-tag:v", "hvc1",
+                    *video_encoder_args(bitrate=cache_bv, preview=False),
                     "-pix_fmt", "yuv420p", "-video_track_timescale", "60000",
                     "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                     "-c:a", "pcm_s16le", "-shortest", str(render_target),

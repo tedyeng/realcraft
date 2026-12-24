@@ -20,8 +20,6 @@ Gemini 多模態成片自動審片與本地防幻覺核實工具 (video_critic.p
 import argparse
 import json
 import math
-import os
-import shutil
 import subprocess
 import sys
 import time

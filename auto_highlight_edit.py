@@ -19,7 +19,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -370,8 +369,9 @@ def decode_and_score_frames(
         out_w = int(round(display_w * (ANALYSIS_HEIGHT / display_h) / 2.0)) * 2
 
     out_w, out_h = max(2, out_w), max(2, out_h)
+    hwaccel_args = ["-hwaccel", "videotoolbox"] if sys.platform == "darwin" else []
     cmd = [
-        FFMPEG_BIN, "-v", "error", "-hwaccel", "videotoolbox",
+        FFMPEG_BIN, "-v", "error", *hwaccel_args,
         "-i", str(filepath),
         "-vf", f"fps={ANALYSIS_FPS},scale={out_w}:{out_h}:flags=fast_bilinear",
         "-f", "rawvideo", "-pix_fmt", "bgr24", "-",

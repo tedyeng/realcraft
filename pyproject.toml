@@ -14,6 +14,11 @@ dependencies = [
     "pillow>=10.0.0",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.6.0",
+]
+
 [project.scripts]
 reelcraft = "reelcraft.cli:main"
 
@@ -22,3 +27,18 @@ include = ["reelcraft*"]
 
 [tool.setuptools.package-data]
 reelcraft = ["parallax_template/*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 140
+extend-exclude = [".venv", "tmp", ".clip_cache", "showcase"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"projects/*.py" = ["E402"]
+"projects/theme_template.py" = ["E402", "F401"]
+"cinematic_render_engine.py" = ["F401"]
+"reelcraft/__init__.py" = ["F401"]

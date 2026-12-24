@@ -3,7 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import timedelta, timezone
+from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
