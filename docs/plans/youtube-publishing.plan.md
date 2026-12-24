@@ -146,15 +146,15 @@ Phase 3 — 算圖工作流串接與多版本批次排程發布（獨立 PR）
 ## Task List Summary
 
 ### Phase 1: MVP（授權、大檔續傳、縮圖與基礎 CLI）
-- Task 1: 擴充 `reelcraft/models.py`、`reelcraft/timeline.py` 與 `.gitignore` / `.env.example`
-- Task 2: 於 `reelcraft/youtube/auth.py` 實作 OAuth 2.0 PKCE + `state` 本機 loopback 授權、Token 自動刷新與頻道驗證
-- Task 3: 於 `reelcraft/youtube/metadata.py` 與 `uploader.py` 實作預檢、16 MB 串流續傳（含 `NoRedirectHandler`、`308` offset 解析、`401`/`404`/`410` 復原與 `~/.cache` checkpoint）、縮圖上傳（含 Shorts 終止態輪詢）、`status` 與 Read-Modify-Write `update`
-- Task 4: 建立 `reelcraft/youtube/cli.py` 並註冊 `reelcraft publish` 子命令、建立跨平台 `tests/test_youtube_publish.py` 與 GCP 設定指南
+- [x] Task 1: 擴充 `reelcraft/models.py`、`reelcraft/timeline.py` 與 `.gitignore` / `.env.example`
+- [x] Task 2: 於 `reelcraft/youtube/auth.py` 實作 OAuth 2.0 PKCE + `state` 本機 loopback 授權、Token 自動刷新與頻道驗證
+- [x] Task 3: 於 `reelcraft/youtube/metadata.py` 與 `uploader.py` 實作預檢、16 MB 串流續傳（含 `NoRedirectHandler`、`308` offset 解析、`401`/`404`/`410` 復原與 `~/.cache` checkpoint）、縮圖上傳（含 Shorts 終止態輪詢）、`status` 與 Read-Modify-Write `update`
+- [x] Task 4: 建立 `reelcraft/youtube/cli.py` 並註冊 `reelcraft publish` 子命令、建立跨平台 `tests/test_youtube_publish.py` 與 GCP 設定指南
 
 Checkpoint 1: Phase 1 MVP 驗收
-- `.venv/bin/ruff check .` 零錯誤且全部既有測試零回歸
-- `tests/test_youtube_publish.py` 完整覆蓋 OAuth（含 `state` 與 `/favicon.ico` 略過）、分塊續傳、308 斷點復原、401/410 復原、Shorts 終止態輪詢、Read-Modify-Write `update` 與預檢攔截
-- 實機完成一次 `--dry-run` 與一支 `private` 測試影片上傳（含自訂縮圖、`status` 查詢與 `update`）
+- [x] `.venv/bin/ruff check .` 零錯誤且全部既有測試零回歸
+- [x] `tests/test_youtube_publish.py` 完整覆蓋 OAuth（含 `state` 與 `/favicon.ico` 略過）、分塊續傳、308 斷點復原、401/410 復原、Shorts 終止態輪詢、Read-Modify-Write `update` 與預檢攔截
+- [ ] 實機完成一次 `--dry-run` 與一支 `private` 測試影片上傳（含自訂縮圖、`status` 查詢與 `update`）
 
 ### Phase 2: 文案整合、播放清單與防重複上傳
 - Task 5: 於 `reelcraft/youtube/draft.py` 實作 `docs/themes/<id>.md` ＋ `_timeline.md` 自動解析與 `reelcraft publish draft [--ai]`

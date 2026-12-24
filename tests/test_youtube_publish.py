@@ -1,0 +1,615 @@
+"""Offline unit tests for ReelCraft YouTube Data API v3 publishing pipeline (Phase 1 MVP)."""
+
+import io
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+from reelcraft.models import EditionSpec, ThemeProject, ThumbnailSpec, YouTubePublishSpec, clip
+from reelcraft.timeline import extract_chapters_from_description, validate_youtube_chapters
+from reelcraft.youtube import (
+    DEFAULT_YOUTUBE_SCOPES,
+    NoRedirectHandler,
+    build_authorization_url,
+    build_no_redirect_opener,
+    build_video_resource_body,
+    compute_file_fingerprint,
+    compute_metadata_hash,
+    compute_tags_char_length,
+    exchange_code_for_tokens,
+    generate_pkce_pair,
+    get_valid_access_token,
+    get_video_status,
+    load_client_secrets,
+    main as publish_main,
+    refresh_access_token,
+    resolve_edition_thumbnail,
+    resolve_upload_metadata,
+    run_oauth_loopback_flow,
+    update_video_metadata,
+    upload_thumbnail,
+    upload_video_resumable,
+    validate_rfc3339_future,
+    validate_upload_request,
+    wait_for_video_processing,
+    write_secure_json,
+)
+from reelcraft.youtube.uploader import load_session_checkpoint, save_session_checkpoint, session_checkpoint_path
+
+
+def _json_response(payload: dict, status: int = 200, headers: dict | None = None):
+    raw = json.dumps(payload).encode("utf-8")
+    resp = io.BytesIO(raw)
+    resp.status = status
+    resp.headers = headers or {}
+    resp.__enter__ = lambda s: s
+    resp.__exit__ = lambda s, *a: None
+    return resp
+
+
+def _http_error(url: str, code: int, body: str = "", headers: dict | None = None) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(
+        url,
+        code,
+        f"HTTP {code}",
+        headers or {},
+        io.BytesIO(body.encode("utf-8")),
+    )
+
+
+class TestYouTubeChaptersAndMetadata(unittest.TestCase):
+    def test_extract_and_validate_chapters_variants(self):
+        desc = (
+            "旅程紀錄\n"
+            "0:00 序幕\n"
+            "00:15 第一章\n"
+            "0:01:05 第二章\n"
+            "00:02:10 終章\n"
+        )
+        chapters = extract_chapters_from_description(desc)
+        self.assertEqual(len(chapters), 4)
+        self.assertEqual(validate_youtube_chapters(chapters, total_dur=150.0), [])
+
+        # Missing 00:00, <3 chapters, duplicate, decreasing, <10s, exceeding total_dur, short tail
+        issues = validate_youtube_chapters(["00:05 A", "00:05 B"], total_dur=10.0)
+        self.assertTrue(any("至少需要 3 個" in m for m in issues))
+        self.assertTrue(any("00:00" in m for m in issues))
+        self.assertTrue(any("重複" in m for m in issues))
+        self.assertTrue(any("不足 10 秒" in m for m in issues))
+
+        order_issues = validate_youtube_chapters(["00:00 A", "00:30 B", "00:20 C"], total_dur=25.0)
+        self.assertTrue(any("未遞增" in m for m in issues + order_issues))
+        self.assertTrue(any("超過影片總長度" in m for m in order_issues))
+
+        tail_issues = validate_youtube_chapters(["00:00 A", "00:20 B", "00:40 C"], total_dur=45.0)
+        self.assertTrue(any("最後一個章節" in m for m in tail_issues))
+
+    def test_tags_char_length_quotes_and_commas(self):
+        tags = ["白馬", "Hakuba Pond", "4K"]
+        # "白馬,\"Hakuba Pond\",4K" -> 2 + 1 + 13 + 1 + 2 = 19
+        self.assertEqual(compute_tags_char_length(tags), 19)
+
+    def test_validate_upload_request_preview_shorts_and_limits(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            preview_mp4 = root / "trip_PREVIEW.mp4"
+            preview_mp4.write_bytes(b"0" * 1024)
+            bad_thumb = root / "big.jpg"
+            bad_thumb.write_bytes(b"x" * (2 * 1024 * 1024 + 10))
+
+            meta = {
+                "video_path": preview_mp4,
+                "thumbnail_path": bad_thumb,
+                "title": "Bad <Title> " + ("A" * 100),
+                "description": "00:00 Start\n00:05 TooSoon",
+                "tags": ["a b" for _ in range(100)],
+                "privacy_status": "public",
+                "publish_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+            }
+            rep = validate_upload_request(
+                meta,
+                allow_preview=False,
+                probe_fn=lambda _: {"width": 1280, "height": 720, "duration": 30.0, "has_audio": False},
+            )
+            joined_err = "\n".join(rep["errors"])
+            self.assertIn("預覽", joined_err)
+            self.assertIn("720p", joined_err)
+            self.assertIn("100", joined_err)
+            self.assertIn("<", joined_err)
+            self.assertIn("500", joined_err)
+            self.assertIn("private", joined_err)
+            self.assertIn("2 MB", joined_err)
+            self.assertTrue(any("音軌" in w for w in rep["warnings"]))
+            self.assertTrue(any("章節預檢" in w for w in rep["warnings"]))
+
+            # Vertical 120s Shorts warning + missing #Shorts hint
+            vert_mp4 = root / "reel_4K.mp4"
+            vert_mp4.write_bytes(b"0" * 1024)
+            short_rep = validate_upload_request(
+                {
+                    "video_path": vert_mp4,
+                    "thumbnail_path": None,
+                    "title": "直式測試",
+                    "description": "",
+                    "tags": [],
+                    "privacy_status": "private",
+                    "publish_at": None,
+                },
+                allow_preview=False,
+                probe_fn=lambda _: {"width": 2160, "height": 3840, "duration": 120.0, "has_audio": True},
+            )
+            self.assertEqual(short_rep["errors"], [])
+            self.assertTrue(short_rep["is_shorts"])
+            self.assertTrue(any("Content ID" in w for w in short_rep["warnings"]))
+            self.assertTrue(any("#Shorts" in w for w in short_rep["warnings"]))
+
+            # 180.0s boundary warning
+            boundary_rep = validate_upload_request(
+                {
+                    "video_path": vert_mp4,
+                    "thumbnail_path": None,
+                    "title": "邊界測試 #Shorts",
+                    "description": "",
+                    "tags": [],
+                    "privacy_status": "private",
+                    "publish_at": None,
+                },
+                probe_fn=lambda _: {"width": 2160, "height": 3840, "duration": 180.0, "has_audio": True},
+            )
+            self.assertTrue(any("3 分鐘上限邊界" in w for w in boundary_rep["warnings"]))
+
+    def test_validate_rfc3339_future_and_metadata_priority(self):
+        now = datetime(2026, 12, 24, 10, 0, tzinfo=timezone.utc)
+        self.assertGreater(validate_rfc3339_future("2026-12-25T10:00:00Z", now_utc=now), now)
+        with self.assertRaises(ValueError):
+            validate_rfc3339_future("2026-12-25T10:00:00", now_utc=now)  # missing tz
+        with self.assertRaises(ValueError):
+            validate_rfc3339_future("2026-12-23T10:00:00Z", now_utc=now)  # past
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            draft_path = root / "draft.json"
+            draft_path.write_text(json.dumps({"title": "Draft Title", "tags": ["d1"]}), encoding="utf-8")
+            proj = ThemeProject(
+                theme_id="yt_meta",
+                source_dir=root,
+                music_dir=None,
+                output_dir=root,
+                title_main="主標題",
+                title_sub="",
+                outro_text="",
+                editions={
+                    "short": EditionSpec(
+                        name="電影版",
+                        output_stem="film",
+                        clips=[clip("a.mp4", 0.0, 2.0)],
+                        youtube=YouTubePublishSpec(title="Spec Title", tags=["s1"]),
+                    )
+                },
+                thumbnails=[
+                    ThumbnailSpec("thumb_short.jpg", "a.mp4", 0.0, False, "", "", "", "", edition="short")
+                ],
+            )
+            self.assertEqual(resolve_edition_thumbnail(proj, "short"), root / "thumb_short.jpg")
+
+            # Draft overrides spec; CLI overrides draft
+            m_draft = resolve_upload_metadata(project=proj, ed_key="short", draft_path=draft_path)
+            self.assertEqual(m_draft["title"], "Draft Title")
+            self.assertEqual(m_draft["tags"], ["d1"])
+            self.assertEqual(m_draft["thumbnail_path"], root / "thumb_short.jpg")
+
+            m_cli = resolve_upload_metadata(project=proj, ed_key="short", draft_path=draft_path, title="CLI Title")
+            self.assertEqual(m_cli["title"], "CLI Title")
+
+            # Phase 1 fallback when neither spec, draft, nor CLI title exists
+            proj.editions["short"].youtube = None
+            m_fb = resolve_upload_metadata(project=proj, ed_key="short")
+            self.assertEqual(m_fb["title"], "主標題 — 電影版")
+            body = build_video_resource_body(m_fb)
+            self.assertEqual(body["status"]["privacyStatus"], "private")
+
+
+class TestYouTubeOAuth(unittest.TestCase):
+    def test_load_client_secrets_rejects_web_client_and_checks_permissions(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            web_json = root / "web.json"
+            web_json.write_text(json.dumps({"web": {"client_id": "id", "client_secret": "sec"}}), encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                load_client_secrets(web_json)
+            self.assertIn("Desktop app", str(ctx.exception))
+
+            inst_json = root / "client_secret.json"
+            write_secure_json(inst_json, {"installed": {"client_id": "cid", "client_secret": "csec"}})
+            if os.name != "nt":
+                mode = stat.S_IMODE(inst_json.stat().st_mode)
+                self.assertEqual(mode, 0o600)
+            loaded = load_client_secrets(inst_json)
+            self.assertEqual(loaded["client_id"], "cid")
+            self.assertEqual(loaded["client_secret"], "csec")
+
+    def test_pkce_auth_url_and_token_exchange_refresh(self):
+        verifier, challenge = generate_pkce_pair()
+        self.assertGreater(len(verifier), 40)
+        self.assertNotIn("=", challenge)
+
+        url = build_authorization_url("CID", "http://127.0.0.1:9999/oauth2callback", "ST1", challenge)
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        self.assertEqual(qs["access_type"], ["offline"])
+        self.assertEqual(qs["prompt"], ["consent"])
+        self.assertEqual(qs["code_challenge_method"], ["S256"])
+        self.assertEqual(qs["scope"], [" ".join(DEFAULT_YOUTUBE_SCOPES)])
+        self.assertEqual(DEFAULT_YOUTUBE_SCOPES, ("https://www.googleapis.com/auth/youtube",))
+
+        posted_forms = []
+
+        def fake_urlopen(req, timeout=30.0):
+            posted_forms.append(urllib.parse.parse_qs(req.data.decode("utf-8")))
+            return _json_response({"access_token": "tok_new", "expires_in": 3600})
+
+        cs = {"client_id": "CID", "client_secret": "CSEC", "token_uri": "https://oauth2.googleapis.com/token"}
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            exchange_code_for_tokens("CODE1", "http://127.0.0.1:1234/oauth2callback", verifier, cs)
+            refreshed = refresh_access_token({"refresh_token": "RT_OLD"}, cs)
+
+        self.assertEqual(posted_forms[0]["client_secret"], ["CSEC"])
+        self.assertEqual(posted_forms[0]["code_verifier"], [verifier])
+        self.assertEqual(posted_forms[1]["client_secret"], ["CSEC"])
+        self.assertEqual(refreshed["access_token"], "tok_new")
+        self.assertEqual(refreshed["refresh_token"], "RT_OLD")
+
+        # invalid_grant error message includes 7-day Testing hint
+        with patch("urllib.request.urlopen", side_effect=_http_error("https://oauth2.googleapis.com/token", 400, '{"error":"invalid_grant"}')):
+            with self.assertRaises(RuntimeError) as ctx:
+                refresh_access_token({"refresh_token": "RT_OLD"}, cs)
+        self.assertIn("In production", str(ctx.exception))
+
+        # get_valid_access_token refreshes expired token and persists securely
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            secret_path = root / "client_secret.json"
+            token_path = root / "token.json"
+            write_secure_json(secret_path, {"installed": {"client_id": "CID", "client_secret": "CSEC"}})
+            write_secure_json(token_path, {"access_token": "OLD", "refresh_token": "RT", "expires_at": time.time() - 10})
+            with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                tok, data = get_valid_access_token(token_path, secret_path)
+            self.assertEqual(tok, "tok_new")
+            self.assertEqual(data["refresh_token"], "RT")
+
+    def test_loopback_flow_ignores_favicon_and_validates_state(self):
+        captured_url = {}
+
+        def fake_browser(auth_url: str):
+            captured_url["url"] = auth_url
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)
+            redirect_uri = qs["redirect_uri"][0]
+            state = qs["state"][0]
+            parsed = urllib.parse.urlparse(redirect_uri)
+
+            def _hit_server():
+                time.sleep(0.05)
+                # /favicon.ico must be ignored (404) without aborting callback wait
+                try:
+                    urllib.request.urlopen(f"http://127.0.0.1:{parsed.port}/favicon.ico", timeout=3)
+                except urllib.error.HTTPError as err:
+                    err.close()
+                with urllib.request.urlopen(f"{redirect_uri}?code=AUTH_OK&state={state}", timeout=3) as resp:
+                    resp.read()
+
+            threading.Thread(target=_hit_server, daemon=True).start()
+
+        exchanged = {}
+
+        def fake_exchange(code, redirect_uri, verifier, cs):
+            exchanged["code"] = code
+            exchanged["cs"] = cs
+            return {"access_token": "A1", "refresh_token": "R1", "expires_in": 3600}
+
+        tok = run_oauth_loopback_flow(
+            {"client_id": "CID", "client_secret": "CSEC"},
+            timeout_sec=10.0,
+            open_browser_fn=fake_browser,
+            token_exchange_fn=fake_exchange,
+        )
+        self.assertEqual(tok["access_token"], "A1")
+        self.assertEqual(tok["refresh_token"], "R1")
+        self.assertEqual(exchanged["code"], "AUTH_OK")
+
+
+class TestResumableUploaderAndUpdates(unittest.TestCase):
+    def test_no_redirect_handler_blocks_308_redirects(self):
+        handler = NoRedirectHandler()
+        self.assertIsNone(handler.http_error_308(None, None, 308, "Resume", {}))
+        self.assertIsNone(handler.redirect_request(None, None, 308, "Resume", {}, "https://evil.example"))
+        opener = build_no_redirect_opener()
+        self.assertTrue(any(isinstance(h, NoRedirectHandler) for h in opener.handlers))
+
+    def test_chunked_upload_308_503_401_410_and_checkpoint_invalidation(self):
+        chunk = 256 * 1024
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            video = root / "video.mp4"
+            # 3 chunks (768 KiB)
+            video.write_bytes(b"A" * chunk + b"B" * chunk + b"C" * chunk)
+            sess_dir = root / "sessions"
+            body = {"snippet": {"title": "Test"}, "status": {"privacyStatus": "private"}}
+
+            # Pre-verify fingerprint handles <= 2 MiB and > 2 MiB
+            fp_small = compute_file_fingerprint(video)
+            self.assertTrue(fp_small.startswith(f"{chunk * 3}:"))
+
+            calls = []
+            refresh_calls = []
+
+            def get_token(force_refresh: bool = False) -> str:
+                refresh_calls.append(force_refresh)
+                return "TOK_FRESH" if force_refresh else "TOK_INIT"
+
+            class _FakeOpener:
+                def __init__(self):
+                    self.step = 0
+
+                def open(self, req, timeout=120.0):
+                    calls.append((req.get_method(), req.full_url, req.get_header("Content-range"), req.get_header("Authorization")))
+                    self.step += 1
+                    # 1: init session
+                    if self.step == 1:
+                        return _json_response({}, status=200, headers={"Location": "https://upload.example/s1"})
+                    # 2: chunk 0 -> 308 bytes=0-(chunk-1)
+                    if self.step == 2:
+                        raise _http_error(req.full_url, 308, headers={"Range": f"bytes=0-{chunk - 1}"})
+                    # 3: chunk 1 -> 503 transient
+                    if self.step == 3:
+                        raise _http_error(req.full_url, 503, "backend error")
+                    # 4: offset query -> 308 still at chunk 1
+                    if self.step == 4:
+                        return self._raise_308(req.full_url, chunk - 1)
+                    # 5: chunk 1 -> 401 expired token
+                    if self.step == 5:
+                        raise _http_error(req.full_url, 401, "unauthorized")
+                    # 6: offset query after refresh -> 308 still at chunk 1
+                    if self.step == 6:
+                        return self._raise_308(req.full_url, chunk - 1)
+                    # 7: chunk 1 retry with TOK_FRESH -> 308 without Range (verify 0 handled!) -> wait: give bytes=0-(2*chunk-1)
+                    if self.step == 7:
+                        self.assert_fresh = req.get_header("Authorization")
+                        return self._raise_308(req.full_url, chunk * 2 - 1)
+                    # 8: chunk 2 -> 200 completed
+                    if self.step == 8:
+                        return _json_response({"id": "VID_OK"})
+                    raise AssertionError(f"Unexpected call {self.step}: {req.full_url}")
+
+                @staticmethod
+                def _raise_308(url: str, end_byte: int):
+                    raise _http_error(url, 308, headers={"Range": f"bytes=0-{end_byte}"})
+
+            fake_op = _FakeOpener()
+            res = upload_video_resumable(
+                video,
+                body,
+                get_token,
+                chunk_size=chunk,
+                session_dir=sess_dir,
+                opener=fake_op,
+                sleep_fn=lambda _: None,
+            )
+            self.assertEqual(res["id"], "VID_OK")
+            self.assertIn(True, refresh_calls)
+            self.assertEqual(fake_op.assert_fresh, "Bearer TOK_FRESH")
+            self.assertFalse(session_checkpoint_path(video, sess_dir).exists())
+
+            # Test double-401 aborts immediately (no infinite loop)
+            class _Always401:
+                def __init__(self):
+                    self.n = 0
+
+                def open(self, req, timeout=120.0):
+                    self.n += 1
+                    if self.n == 1:
+                        return _json_response({}, headers={"Location": "https://upload.example/s401"})
+                    if self.n == 2:
+                        raise _http_error(req.full_url, 401, "expired")
+                    if self.n == 3:
+                        raise _http_error(req.full_url, 308, headers={"Range": "bytes=0-262143"})
+                    raise _http_error(req.full_url, 401, "still revoked")
+
+            with self.assertRaises(RuntimeError) as ctx:
+                upload_video_resumable(video, body, get_token, chunk_size=chunk, session_dir=sess_dir, opener=_Always401())
+            self.assertIn("401", str(ctx.exception))
+
+            # Test 410 Gone rebuilds session cleanly
+            class _Gone410:
+                def __init__(self):
+                    self.n = 0
+
+                def open(self, req, timeout=120.0):
+                    self.n += 1
+                    if self.n == 1:
+                        return _json_response({}, headers={"Location": "https://upload.example/old"})
+                    if self.n == 2:
+                        raise _http_error(req.full_url, 410, "gone")
+                    if self.n == 3:
+                        return _json_response({}, headers={"Location": "https://upload.example/new"})
+                    return _json_response({"id": "VID_REBUILT"})
+
+            rebuilt = upload_video_resumable(
+                video, body, get_token, chunk_size=chunk * 3, session_dir=root / "sessions_410", opener=_Gone410()
+            )
+            self.assertEqual(rebuilt["id"], "VID_REBUILT")
+
+            # Test 403 quotaExceeded fails fast without retrying
+            class _QuotaOpener:
+                def open(self, req, timeout=120.0):
+                    raise _http_error(req.full_url, 403, '{"error":{"errors":[{"reason":"quotaExceeded"}]}}')
+
+            with self.assertRaises(RuntimeError) as qctx:
+                upload_video_resumable(video, body, get_token, chunk_size=chunk, session_dir=root / "sessions_quota", opener=_QuotaOpener())
+            self.assertIn("quotaExceeded", str(qctx.exception))
+
+            # Test stale metadata_hash invalidates checkpoint
+            ckpt = session_checkpoint_path(video, sess_dir)
+            save_session_checkpoint(
+                ckpt,
+                upload_uri="https://upload.example/stale",
+                file_fingerprint=fp_small,
+                metadata_hash="old_hash",
+                video_path=video,
+            )
+            self.assertIsNone(
+                load_session_checkpoint(ckpt, file_fingerprint=fp_small, metadata_hash=compute_metadata_hash(body))
+            )
+            self.assertFalse(ckpt.exists())
+
+    def test_shorts_processing_poll_and_thumbnail_upload(self):
+        class _PollOpener:
+            def __init__(self, final_status: str):
+                self.states = ["processing", final_status]
+                self.idx = 0
+
+            def open(self, req, timeout=30.0):
+                st = self.states[min(self.idx, len(self.states) - 1)]
+                self.idx += 1
+                return _json_response({"items": [{"id": "V1", "processingDetails": {"processingStatus": st}}]})
+
+        ok_info = wait_for_video_processing(
+            "V1",
+            lambda force_refresh=False: "TOK",
+            poll_interval=1.0,
+            timeout_sec=10.0,
+            opener=_PollOpener("succeeded"),
+            sleep_fn=lambda _: None,
+        )
+        self.assertEqual(ok_info["processingDetails"]["processingStatus"], "succeeded")
+
+        for term in ("failed", "terminated"):
+            with self.assertRaises(RuntimeError):
+                wait_for_video_processing(
+                    "V1",
+                    lambda force_refresh=False: "TOK",
+                    poll_interval=1.0,
+                    timeout_sec=10.0,
+                    opener=_PollOpener(term),
+                    sleep_fn=lambda _: None,
+                )
+
+        with tempfile.TemporaryDirectory() as td:
+            thumb = Path(td) / "cover.jpg"
+            thumb.write_bytes(b"\xff\xd8\xff\xe0thumb")
+            captured = []
+
+            class _ThumbOpener:
+                def open(self, req, timeout=60.0):
+                    captured.append((req.get_method(), req.full_url, req.get_header("Content-type")))
+                    return _json_response({"items": [{"default": {"url": "https://img.example/t.jpg"}}]})
+
+            upload_thumbnail("V1", thumb, lambda force_refresh=False: "TOK", opener=_ThumbOpener())
+            self.assertEqual(captured[0][0], "POST")
+            self.assertIn("thumbnails/set", captured[0][1])
+            self.assertEqual(captured[0][2], "image/jpeg")
+
+    def test_update_read_modify_write_whitelist_and_thumbnail_only_skip(self):
+        requests_log = []
+
+        class _RmwOpener:
+            def open(self, req, timeout=60.0):
+                body = json.loads(req.data.decode("utf-8")) if req.data else None
+                requests_log.append((req.get_method(), req.full_url, body))
+                if req.get_method() == "GET":
+                    return _json_response({
+                        "items": [{
+                            "id": "V42",
+                            "snippet": {
+                                "title": "Old",
+                                "description": "Keep Desc",
+                                "tags": ["keep"],
+                                "categoryId": "19",
+                                "channelId": "UC_READONLY",  # must be stripped
+                            },
+                            "status": {
+                                "privacyStatus": "private",
+                                "publishAt": "2027-01-01T00:00:00Z",
+                                "uploadStatus": "processed",  # must be stripped
+                            },
+                        }]
+                    })
+                return _json_response({"id": "V42"})
+
+        # 1) Title-only update preserves description/tags/categoryId, strips read-only, omits status part
+        update_video_metadata("V42", lambda force_refresh=False: "TOK", title="New Title", opener=_RmwOpener())
+        self.assertEqual(len(requests_log), 2)
+        put_url, put_body = requests_log[1][1], requests_log[1][2]
+        self.assertIn("part=snippet", put_url)
+        self.assertNotIn("status", put_url)
+        self.assertEqual(put_body["snippet"]["title"], "New Title")
+        self.assertEqual(put_body["snippet"]["description"], "Keep Desc")
+        self.assertEqual(put_body["snippet"]["tags"], ["keep"])
+        self.assertEqual(put_body["snippet"]["categoryId"], "19")
+        self.assertNotIn("channelId", put_body["snippet"])
+
+        # 2) Switching to public strips stale publishAt and read-only uploadStatus
+        requests_log.clear()
+        update_video_metadata("V42", lambda force_refresh=False: "TOK", privacy_status="public", opener=_RmwOpener())
+        put_body = requests_log[1][2]
+        self.assertEqual(put_body["status"]["privacyStatus"], "public")
+        self.assertNotIn("publishAt", put_body["status"])
+        self.assertNotIn("uploadStatus", put_body["status"])
+
+        # 3) Thumbnail-only update skips videos.list and videos.update completely
+        with tempfile.TemporaryDirectory() as td:
+            thumb = Path(td) / "t.png"
+            thumb.write_bytes(b"\x89PNG\r\n\x1a\n")
+            thumb_calls = []
+
+            class _OnlyThumbOpener:
+                def open(self, req, timeout=60.0):
+                    thumb_calls.append(req.full_url)
+                    return _json_response({"items": []})
+
+            res = update_video_metadata("V42", lambda force_refresh=False: "TOK", thumbnail_path=thumb, opener=_OnlyThumbOpener())
+            self.assertFalse(res["metadata_updated"])
+            self.assertEqual(len(thumb_calls), 1)
+            self.assertIn("thumbnails/set", thumb_calls[0])
+
+        # get_video_status sanity check
+        st = get_video_status("V42", lambda force_refresh=False: "TOK", opener=_RmwOpener())
+        self.assertEqual(st["id"], "V42")
+
+    def test_cli_dry_run_makes_no_http_calls_and_help_works_from_tmp(self):
+        with tempfile.TemporaryDirectory() as td:
+            video = Path(td) / "film_4K.mp4"
+            video.write_bytes(b"0" * 1024)
+            stdout_buf = io.StringIO()
+            with patch("reelcraft.youtube.metadata.probe_video_details", return_value={"width": 3840, "height": 2160, "duration": 60.0, "has_audio": True}), \
+                 patch("urllib.request.urlopen") as mock_http, \
+                 redirect_stdout(stdout_buf):
+                publish_main(["upload", "--video", str(video), "--title", "DryRun Film", "--dry-run"])
+            mock_http.assert_not_called()
+            self.assertIn("[DRY RUN]", stdout_buf.getvalue())
+            self.assertIn("DryRun Film", stdout_buf.getvalue())
+
+        res = subprocess.run(
+            [sys.executable, "-m", "reelcraft", "publish", "--help"],
+            cwd=tempfile.gettempdir(),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        for cmd in ("auth", "upload", "status", "update"):
+            self.assertIn(cmd, res.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -118,7 +118,7 @@ def _load_theme_project(theme_id: str) -> ThemeProject:
 def main(argv: Optional[List[str]] = None):
     parser = argparse.ArgumentParser(
         prog="reelcraft",
-        description="ReelCraft 統一命令列工具（挑片掃描 / 配樂體檢 / 預檢 / 算圖 / 審片 / GPX 地圖 / 2.5D 視差）",
+        description="ReelCraft 統一命令列工具（挑片掃描 / 配樂體檢 / 預檢 / 算圖 / 審片 / GPX 地圖 / 2.5D 視差 / YouTube 發布）",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -129,6 +129,7 @@ def main(argv: Optional[List[str]] = None):
     sub.add_parser("review", add_help=False, help="Gemini 多模態成片審片與防幻覺核實（reelcraft.critic）")
     sub.add_parser("gpx", add_help=False, help="Garmin GPX 4K 軌跡地圖片尾生成器（reelcraft.gpx）")
     sub.add_parser("parallax", add_help=False, help="4K 2.5D 視差微網站建構、錄影、去背與 WCAG 對比預檢")
+    sub.add_parser("publish", add_help=False, help="YouTube Data API v3 發布工具（授權 / 串流續傳 / 狀態查詢 / 更新）")
 
     args, rest = parser.parse_known_args(argv)
 
@@ -174,3 +175,6 @@ def main(argv: Optional[List[str]] = None):
     elif args.command == "parallax":
         from reelcraft import parallax
         parallax.main(rest)
+    elif args.command == "publish":
+        from reelcraft import youtube
+        youtube.main(rest)

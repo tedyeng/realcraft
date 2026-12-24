@@ -1,8 +1,11 @@
 """Pure timeline planning, YouTube chapter formatting, and markdown doc sync."""
 
-from typing import List, Tuple
+import re
+from typing import List, Optional, Tuple
 
 from reelcraft.models import REPO_ROOT, ThemeProject
+
+_CHAPTER_LINE_RE = re.compile(r"^\s*((?:\d+:)?\d{1,2}:\d{2})\s+(.+?)\s*$")
 
 
 def compute_timeline_plan(
@@ -106,6 +109,77 @@ def format_youtube_chapters(project: ThemeProject, caption_events: List[Tuple[st
             lines.append(f"{ts_str} {clean_title}")
             seen_ts.add(ts_str)
     return lines
+
+
+def _parse_chapter_timestamp_sec(ts_str: str) -> Optional[int]:
+    """解析 `0:00` / `00:00` / `0:00:00` / `00:00:00` 章節時間戳為總秒數，格式無效則回傳 None。"""
+    parts = ts_str.strip().split(":")
+    try:
+        nums = [int(p) for p in parts]
+    except ValueError:
+        return None
+    if len(nums) == 2:
+        mm, ss = nums
+        if mm < 0 or not (0 <= ss < 60):
+            return None
+        return mm * 60 + ss
+    if len(nums) == 3:
+        hh, mm, ss = nums
+        if hh < 0 or not (0 <= mm < 60) or not (0 <= ss < 60):
+            return None
+        return hh * 3600 + mm * 60 + ss
+    return None
+
+
+def extract_chapters_from_description(description: str) -> List[str]:
+    """從影片說明欄文字擷取符合 `<時間戳> <章節名稱>` 格式的章節行清單。"""
+    chapters: List[str] = []
+    for line in (description or "").splitlines():
+        m = _CHAPTER_LINE_RE.match(line)
+        if m and _parse_chapter_timestamp_sec(m.group(1)) is not None:
+            chapters.append(f"{m.group(1)} {m.group(2)}")
+    return chapters
+
+
+def validate_youtube_chapters(chapters: List[str], total_dur: Optional[float] = None) -> List[str]:
+    """驗證 YouTube 自動章節 3 大條件（00:00 起頭、>=3 段嚴格遞增、每段 >=10 秒）及可選總片長檢查。"""
+    issues: List[str] = []
+    parsed: List[Tuple[int, str, str]] = []
+    for raw in chapters:
+        m = _CHAPTER_LINE_RE.match(raw)
+        if not m:
+            issues.append(f"章節格式無法解析：{raw!r}")
+            continue
+        sec = _parse_chapter_timestamp_sec(m.group(1))
+        if sec is None:
+            issues.append(f"章節時間戳無效：{m.group(1)!r}（{raw!r}）")
+            continue
+        parsed.append((sec, m.group(1), m.group(2)))
+
+    if len(parsed) < 3:
+        issues.append(f"YouTube 自動章節至少需要 3 個章節（目前僅 {len(parsed)} 個）")
+    if parsed and parsed[0][0] != 0:
+        issues.append(f"第一個章節必須從 00:00 開始（目前為 {parsed[0][1]}）")
+
+    for i in range(1, len(parsed)):
+        prev_sec, prev_ts, _ = parsed[i - 1]
+        cur_sec, cur_ts, cur_title = parsed[i]
+        if cur_sec == prev_sec:
+            issues.append(f"章節時間戳重複：{cur_ts} {cur_title}")
+        elif cur_sec < prev_sec:
+            issues.append(f"章節時間戳未遞增：{prev_ts} -> {cur_ts} ({cur_title})")
+        elif cur_sec - prev_sec < 10:
+            issues.append(f"章節長度不足 10 秒：{prev_ts} -> {cur_ts}（僅 {cur_sec - prev_sec} 秒）")
+
+    if total_dur is not None and parsed:
+        for sec, ts_str, title in parsed:
+            if sec > total_dur + 0.5:
+                issues.append(f"章節時間戳超過影片總長度 ({total_dur:.1f}s)：{ts_str} {title}")
+        last_sec, last_ts, _ = parsed[-1]
+        if last_sec <= total_dur + 0.5 and (total_dur - last_sec) < 10.0:
+            issues.append(f"最後一個章節 ({last_ts}) 長度不足 10 秒（僅 {max(0.0, total_dur - last_sec):.1f} 秒）")
+
+    return issues
 
 
 def sync_theme_timeline_doc(
