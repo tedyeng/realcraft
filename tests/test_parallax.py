@@ -188,6 +188,42 @@ class ParallaxAssetsAndSiteTests(unittest.TestCase):
             out_cli = resolve_default_parallax_output(site, output_dir=Path("/tmp/cli_movies"))
             self.assertEqual(out_cli, Path("/tmp/cli_movies/hakuba-happo-parallax_4k.mp4"))
 
+    def test_parallax_cli_key_supports_green_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src_png = Path(tmp) / "sakura_green.png"
+            out_png = Path(tmp) / "sakura_keyed.png"
+            rgb = np.full((64, 64, 3), (0, 255, 0), dtype=np.uint8)
+            rgb[16:48, 16:48] = (242, 188, 206)
+            Image.fromarray(rgb, mode="RGB").save(src_png)
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                parallax_main([
+                    "key",
+                    "--src", str(src_png),
+                    "--out", str(out_png),
+                    "--mode", "green",
+                    "--width", "64",
+                    "--height", "64",
+                ])
+            self.assertTrue(out_png.is_file())
+            with Image.open(out_png) as keyed:
+                arr = np.asarray(keyed.convert("RGBA"))
+            self.assertEqual(int(arr[2, 2, 3]), 0)
+            self.assertEqual(int(arr[32, 32, 3]), 255)
+
+    def test_showcase_app_js_matches_parallax_template(self):
+        tmpl_js = (REPO_ROOT / "reelcraft" / "parallax_template" / "app.js").read_text(encoding="utf-8")
+        showcase_root = REPO_ROOT / "showcase"
+        found = sorted(showcase_root.glob("*-parallax/app.js"))
+        self.assertGreaterEqual(len(found), 3)
+        for app_path in found:
+            self.assertEqual(
+                app_path.read_text(encoding="utf-8"),
+                tmpl_js,
+                f"{app_path.relative_to(REPO_ROOT)} drifted from reelcraft/parallax_template/app.js",
+            )
+
 
 class CustomIntroIntegrationTests(unittest.TestCase):
     def _make_synth_clip(self, out_path: Path, dur: float, with_audio: bool, size: str = "1280x720") -> None:

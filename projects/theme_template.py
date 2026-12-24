@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from cinematic_render_engine import EditionSpec, ThemeProject, ThumbnailSpec, beats, clip, run_theme_cli
+from reelcraft import EditionSpec, ThemeProject, ThumbnailSpec, beats, clip, run_theme_cli
 
 PROJECT = ThemeProject(
     theme_id="new_trip_template",

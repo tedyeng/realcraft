@@ -31,7 +31,7 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
     args = parser.parse_args(argv)
 
     if args.review:
-        from theme_slot_curator import resolve_gemini_api_key
+        from reelcraft.curator import resolve_gemini_api_key
         if not resolve_gemini_api_key():
             raise SystemExit("[錯誤] 啟用 `--review` 需要在專案 `.env` 或環境變數設定有效的 `GEMINI_API_KEY`。")
 
@@ -47,7 +47,7 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
     keys = list(project.editions.keys()) if args.edition == "all" else [args.edition]
 
     if args.preflight:
-        from music_catalog import preflight_check_edition
+        from reelcraft.music import preflight_check_edition
         for k in keys:
             preflight_check_edition(project, k)
         return
@@ -66,7 +66,7 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
         eff_sync_doc = bool(args.sync_doc or args.review)
         rendered_path = render_edition(project, k, keep_cache=keep, preview=args.preview, sync_doc=eff_sync_doc)
         if args.review and rendered_path is not None:
-            from video_critic import review_rendered_video
+            from reelcraft.critic import review_rendered_video
             timeline_md = REPO_ROOT / "docs" / "themes" / f"{project.theme_id}_timeline.md"
             review_rendered_video(
                 video_path=rendered_path,
@@ -122,23 +122,22 @@ def main(argv: Optional[List[str]] = None):
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("scan", add_help=False, help="階段一多路高召回挑片與 --theme 策展（轉導至 auto_highlight_edit）")
-    sub.add_parser("music", add_help=False, help="配樂曲庫聲學體檢與氛圍查詢（轉導至 music_catalog）")
+    sub.add_parser("scan", add_help=False, help="階段一多路高召回挑片與 --theme 策展（reelcraft.scanner）")
+    sub.add_parser("music", add_help=False, help="配樂曲庫聲學體檢與氛圍查詢（reelcraft.music）")
     sub.add_parser("preflight", add_help=False, help="算圖前品質預檢（動態載入 projects/<theme_id>.py）")
     sub.add_parser("render", add_help=False, help="執行主題算圖、縮圖或鼓點分析（動態載入 projects/<theme_id>.py）")
-    sub.add_parser("review", add_help=False, help="Gemini 多模態成片審片與防幻覺核實（轉導至 video_critic）")
-    sub.add_parser("gpx", add_help=False, help="Garmin GPX 4K 軌跡地圖片尾生成器（轉導至 gpx_map_outro）")
+    sub.add_parser("review", add_help=False, help="Gemini 多模態成片審片與防幻覺核實（reelcraft.critic）")
+    sub.add_parser("gpx", add_help=False, help="Garmin GPX 4K 軌跡地圖片尾生成器（reelcraft.gpx）")
     sub.add_parser("parallax", add_help=False, help="4K 2.5D 視差微網站建構、錄影、去背與 WCAG 對比預檢")
 
     args, rest = parser.parse_known_args(argv)
-    _ensure_repo_on_sys_path()
 
     if args.command == "scan":
-        import auto_highlight_edit
-        auto_highlight_edit.main(rest)
+        from reelcraft import scanner
+        scanner.main(rest)
     elif args.command == "music":
-        import music_catalog
-        music_catalog.main(rest)
+        from reelcraft import music
+        music.main(rest)
     elif args.command == "preflight":
         if not rest or rest[0] in ("-h", "--help"):
             print(
@@ -167,11 +166,11 @@ def main(argv: Optional[List[str]] = None):
         project = _load_theme_project(rest[0])
         run_theme_cli(project, rest[1:])
     elif args.command == "review":
-        import video_critic
-        video_critic.main(rest)
+        from reelcraft import critic
+        critic.main(rest)
     elif args.command == "gpx":
-        import gpx_map_outro
-        gpx_map_outro.main(rest)
+        from reelcraft import gpx
+        gpx.main(rest)
     elif args.command == "parallax":
         from reelcraft import parallax
         parallax.main(rest)
