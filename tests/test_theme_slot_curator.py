@@ -351,6 +351,19 @@ class TestGeminiClientAndBatching(unittest.TestCase):
                 ])
                 self.assertEqual(mock_curate.call_args.kwargs["vlm_model"], "gemini-2.5-pro")
 
+    def test_call_gemini_json_rejects_non_dict_payload(self):
+        def fake_urlopen(req, timeout=90):
+            payload = {"candidates": [{"content": {"parts": [{"text": json.dumps([1, 2, 3])}]}}]}
+            resp = io.BytesIO(json.dumps(payload).encode("utf-8"))
+            resp.__enter__ = lambda s: s
+            resp.__exit__ = lambda s, *a: None
+            return resp
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with self.assertRaises(RuntimeError) as ctx:
+                curator.call_gemini_json([{"text": "ping"}], api_key="KEY", sleep_fn=lambda _: None)
+        self.assertIn("非 JSON 物件", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

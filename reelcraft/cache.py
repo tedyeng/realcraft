@@ -12,6 +12,7 @@ from typing import Dict, Optional, Tuple
 import numpy as np
 from PIL import Image, ImageOps
 
+from reelcraft.media import IMAGE_SUFFIXES
 from reelcraft.models import (
     CACHE_SCHEMA_VERSION,
     FFMPEG_BIN,
@@ -22,8 +23,6 @@ from reelcraft.models import (
     TARGET_WIDTH,
     video_encoder_args,
 )
-
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 
 _CACHE_LOCKS_GUARD = threading.Lock()
 _CACHE_KEY_LOCKS: Dict[str, threading.Lock] = {}

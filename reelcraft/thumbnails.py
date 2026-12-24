@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from reelcraft.contrast import audit_region_contrast
+from reelcraft.media import IMAGE_SUFFIXES
 from reelcraft.models import (
     FFMPEG_BIN,
     FONT_HELV,
@@ -18,9 +19,6 @@ from reelcraft.models import (
     ThemeProject,
 )
 from reelcraft.overlays import draw_tracked_text, fit_font_size, load_truetype_font, measure_tracked_text
-
-
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 
 
 def build_thumbnail_gradient_overlay(width: int, height: int, is_vertical: bool) -> Image.Image:

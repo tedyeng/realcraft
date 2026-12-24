@@ -156,7 +156,7 @@ def build_music_bed(
         inputs = []
         norm_lines = []
         try:
-            from music_catalog import analyze_bgm_track
+            from reelcraft.music import analyze_bgm_track
         except Exception:
             analyze_bgm_track = None
 

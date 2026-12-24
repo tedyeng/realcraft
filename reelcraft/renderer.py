@@ -379,7 +379,21 @@ def render_edition(
             filter_lines.append(f"{prev_ov}format=yuv420p[vout]")
             filter_lines.append(f"{a_merged}{af_chain}[aout]")
 
-        raw_out = work_dir / f"raw_{ed_key}.mp4"
+        use_bgm = (
+            project.music_dir is not None
+            and project.music_dir.exists()
+            and len(ed.bgm_tracks) > 0
+            and all((project.music_dir / rel).exists() for rel in ed.bgm_tracks)
+        )
+
+        def _audio_output_args(is_intermediate: bool) -> List[str]:
+            if is_intermediate:
+                return ["-c:a", "pcm_s16le"]
+            return ["-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart"]
+
+        raw_is_intermediate = has_custom_intro or has_custom_outro or use_bgm
+        raw_ext = "mov" if raw_is_intermediate else "mp4"
+        raw_out = work_dir / f"raw_{ed_key}.{raw_ext}"
         v_codec_args = video_encoder_args(bitrate="5M" if preview else "45M", preview=preview)
         subprocess.run([
             FFMPEG_BIN, "-y", "-v", "error", "-stats",
@@ -388,7 +402,7 @@ def render_edition(
             "-map", "[vout]", "-map", "[aout]",
             *v_codec_args,
             "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-            "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(raw_out),
+            *_audio_output_args(raw_is_intermediate), str(raw_out),
         ], check=True)
 
         def _xfade_join_videos(
@@ -401,6 +415,7 @@ def render_edition(
             scale_first: bool = False,
             scale_second: bool = False,
             bars_on_first: bool = False,
+            is_intermediate: bool = False,
             log_tag: str = "",
             custom_name: str = "",
         ) -> Tuple[float, float, float]:
@@ -454,14 +469,16 @@ def render_edition(
                 "-map", "[vout]", "-map", "[aout]",
                 *v_codec_args,
                 "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
-                "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(out_path),
+                *_audio_output_args(is_intermediate), str(out_path),
             ], check=True)
             merged_dur, _ = probe_stream_info(out_path)
             return merged_dur, dur0, xf_dur
 
         if has_custom_intro:
             intro_v_path = Path(ed.custom_intro_video)
-            merged_intro_raw = work_dir / f"raw_with_intro_{ed_key}.mp4"
+            intro_is_intermediate = has_custom_outro or use_bgm
+            intro_ext = "mov" if intro_is_intermediate else "mp4"
+            merged_intro_raw = work_dir / f"raw_with_intro_{ed_key}.{intro_ext}"
             total_dur, intro_v_dur, intro_xf_dur = _xfade_join_videos(
                 intro_v_path,
                 raw_out,
@@ -470,6 +487,7 @@ def render_edition(
                 ed.custom_intro_trans_dur,
                 scale_first=True,
                 bars_on_first=True,
+                is_intermediate=intro_is_intermediate,
                 log_tag="片頭銜接",
                 custom_name=intro_v_path.name,
             )
@@ -487,7 +505,9 @@ def render_edition(
 
         if has_custom_outro:
             outro_v_path = Path(ed.custom_outro_video)
-            merged_raw = work_dir / f"raw_with_outro_{ed_key}.mp4"
+            outro_is_intermediate = use_bgm
+            outro_ext = "mov" if outro_is_intermediate else "mp4"
+            merged_raw = work_dir / f"raw_with_outro_{ed_key}.{outro_ext}"
             total_dur, _, _ = _xfade_join_videos(
                 raw_out,
                 outro_v_path,
@@ -495,6 +515,7 @@ def render_edition(
                 ed.custom_outro_trans,
                 ed.custom_outro_trans_dur,
                 scale_second=True,
+                is_intermediate=outro_is_intermediate,
                 log_tag="片尾銜接",
                 custom_name=outro_v_path.name,
             )
@@ -502,13 +523,6 @@ def render_edition(
 
         if use_black_outro_hold and not has_custom_intro and not has_custom_outro:
             total_dur = final_dur
-
-        use_bgm = (
-            project.music_dir is not None
-            and project.music_dir.exists()
-            and len(ed.bgm_tracks) > 0
-            and all((project.music_dir / rel).exists() for rel in ed.bgm_tracks)
-        )
 
         if use_bgm:
             music_bed = work_dir / f"music_bed_{ed_key}.wav"

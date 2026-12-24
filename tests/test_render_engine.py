@@ -972,6 +972,97 @@ class TestRenderEngineCore(unittest.TestCase):
                     self.assertIsInstance(ed, EditionSpec)
                     self.assertGreater(len(ed.clips), 0, f"{pf.name} edition '{ed_key}' has no clips")
 
+    def test_legacy_root_shims_alias_package_modules_and_cli_works_from_tmp(self):
+        import auto_highlight_edit
+        import gpx_map_outro
+        import music_catalog
+        import theme_slot_curator
+        import video_critic
+        from reelcraft import critic, curator, gpx, music, scanner
+
+        self.assertIs(auto_highlight_edit, scanner)
+        self.assertIs(theme_slot_curator, curator)
+        self.assertIs(music_catalog, music)
+        self.assertIs(video_critic, critic)
+        self.assertIs(gpx_map_outro, gpx)
+
+        res = subprocess.run(
+            [sys.executable, "-m", "reelcraft", "--help"],
+            cwd=tempfile.gettempdir(),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("parallax", res.stdout)
+
+    def test_intermediate_render_passes_use_lossless_pcm_audio(self):
+        import reelcraft.renderer as renderer_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            src_dir = root / "src"
+            music_dir = root / "music"
+            out_dir = root / "out"
+            src_dir.mkdir()
+            music_dir.mkdir()
+            out_dir.mkdir()
+            (src_dir / "a.mov").write_bytes(b"fake")
+            (music_dir / "bgm.wav").write_bytes(b"fake")
+
+            def _make_project(with_bgm: bool) -> ThemeProject:
+                return ThemeProject(
+                    theme_id="pcm_test",
+                    source_dir=src_dir,
+                    music_dir=music_dir if with_bgm else None,
+                    output_dir=out_dir,
+                    title_main="",
+                    title_sub="",
+                    outro_text="",
+                    auto_contrast=False,
+                    editions={
+                        "short": EditionSpec(
+                            name="Short",
+                            output_stem="pcm_test",
+                            bgm_tracks=["bgm.wav"] if with_bgm else [],
+                            clips=[clip("a.mov", 0.0, 2.0)],
+                        )
+                    },
+                )
+
+            def _run_mocked(with_bgm: bool):
+                cmds = []
+                fake_clip = root / "cached_a.mov"
+                fake_clip.write_bytes(b"fake")
+
+                def fake_subproc(cmd, **kw):
+                    cmds.append([str(x) for x in cmd])
+                    out_file = Path(cmd[-1])
+                    out_file.parent.mkdir(parents=True, exist_ok=True)
+                    out_file.write_bytes(b"ok")
+
+                with patch.object(renderer_mod, "get_cached_clip", return_value=(fake_clip, 2.0)), \
+                     patch.object(renderer_mod, "build_music_bed", side_effect=lambda *a, **kw: Path(a[3]).write_bytes(b"wav")), \
+                     patch.object(renderer_mod.subprocess, "run", side_effect=fake_subproc):
+                    renderer_mod.render_edition(_make_project(with_bgm), "short", preview=True)
+                return cmds
+
+            bgm_cmds = _run_mocked(with_bgm=True)
+            self.assertEqual(len(bgm_cmds), 2)
+            # First pass (raw intermediate) must use lossless pcm_s16le in .mov
+            self.assertTrue(bgm_cmds[0][-1].endswith(".mov"))
+            self.assertIn("pcm_s16le", bgm_cmds[0])
+            self.assertNotIn("aac", bgm_cmds[0])
+            # Final BGM mix pass encodes AAC once at 320k
+            self.assertIn("aac", bgm_cmds[1])
+            self.assertIn("320k", bgm_cmds[1])
+
+            nobgm_cmds = _run_mocked(with_bgm=False)
+            self.assertEqual(len(nobgm_cmds), 1)
+            # Single pass without BGM or custom intro/outro encodes final AAC directly into .mp4
+            self.assertTrue(nobgm_cmds[0][-1].endswith(".mp4"))
+            self.assertIn("aac", nobgm_cmds[0])
+            self.assertNotIn("pcm_s16le", nobgm_cmds[0])
+
 
 if __name__ == "__main__":
     unittest.main()

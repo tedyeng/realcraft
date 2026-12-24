@@ -447,7 +447,7 @@ def resolve_parallax_bgm(
 
     eff_music_dir = (music_dir or (Path.home() / "Music" / "audiojungle")).expanduser()
     if bgm_norm.lower() == "auto":
-        from music_catalog import rank_bgm_candidates, scan_music_directory
+        from reelcraft.music import rank_bgm_candidates, scan_music_directory
 
         catalog = scan_music_directory(eff_music_dir)
         ranked = rank_bgm_candidates(
@@ -470,7 +470,7 @@ def resolve_parallax_bgm(
         raise FileNotFoundError(f"找不到指定的配樂檔案：{bgm}")
 
     try:
-        from music_catalog import analyze_bgm_track
+        from reelcraft.music import analyze_bgm_track
 
         info = analyze_bgm_track(candidate)
         rec_dur = round(float(info["natural_end_sec"]) + 1.0, 2) if info.get("has_natural_tail") else None
