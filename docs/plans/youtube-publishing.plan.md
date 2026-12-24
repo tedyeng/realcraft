@@ -47,19 +47,20 @@ Date: 2026-12-24
 - `urllib.request` 標準庫關鍵處理：
   - 自訂 `NoRedirectHandler`（繼承 `urllib.request.HTTPRedirectHandler`）停用自動轉址，避免 3xx 導致 16 MB body 或 Bearer token 被意外轉導。
   - 明確捕捉 `urllib.error.HTTPError` 且 `code == 308` 作為正常分塊回應：讀取 `Range: bytes=0-<end>` 取得下一偏移量 `end + 1`（若 `Range` header 缺省則視為 offset `0`），並確實關閉回應物件避免 socket 洩漏。
-  - 長時間上傳或跨天續傳遇到 `401` 時，自動刷新 `access_token` 並重試當前分塊；遇到 `404` / `410 Gone` 時，清除過期 session checkpoint 並自動重建上傳 session。
+  - 長時間上傳或跨天續傳遇到 `401` 時，單一分塊最多刷新 `access_token` 並重試 1 次，刷新後先送 `Content-Range: bytes */<total_size>` 同步實際 offset 再續傳（避免 token 被撤銷時陷入無窮迴圈）；遇到 `404` / `410 Gone` 時，清除過期 session checkpoint 並自動重建上傳 session。
   - 遇到暫時性 5xx 或網路中斷時，送出 `Content-Range: bytes */<total_size>` 查詢 `308 Resume Incomplete` 回傳的實際已接收偏移量，並以指數退避重試續傳；若回傳 `403 quotaExceeded` 立即 fail-fast 停止。
-- 進行中的上傳狀態 `(upload_uri, file_fingerprint, video_path, metadata_hash)` 持久化寫入 repo 外部的 `~/.cache/reelcraft/youtube/sessions/<hash>.json`（目錄 `chmod 700`、檔案 `chmod 600`），避免具上傳權限的 `upload_uri` 落入 repo 內的 `tmp/`；即使終端機關閉或休眠中斷，重跑同一指令仍可從斷點無縫續傳。
+- 進行中的上傳狀態 `(upload_uri, file_fingerprint, video_path, metadata_hash)` 持久化寫入 repo 外部的 `~/.cache/reelcraft/youtube/sessions/<hash>.json`（目錄 `chmod 700`、檔案 `chmod 600`），避免具上傳權限的 `upload_uri` 落入 repo 內的 `tmp/`；重跑續傳時若偵測到 `metadata_hash` 已變更（使用者修改過標題／說明等），必須廢棄並刪除舊 checkpoint 重建上傳 session（因舊 `upload_uri` 已綁定舊 metadata）。
 
 ### 4. 四層中繼資料解析、Read-Modify-Write 更新與章節合規驗證
 - Metadata 解析優先順序（高 → 低）：
   1. CLI 參數覆寫（`--title`、`--description-file`、`--thumbnail`、`--privacy`、`--publish-at`、`--playlist`）
   2. 經人工微調的發布草稿檔 `tmp/publish_<theme_id>_<edition>.json`
   3. 專案檔內的 `EditionSpec.youtube`（`YouTubePublishSpec`，建議專責存放 `category_id`、`playlist`、`thumbnail_filename` 等結構化固定欄位）
-  4. 自動解析既有 `docs/themes/<theme_id>.md`（【標題】／【說明】區塊）＋ `docs/themes/<theme_id>_timeline.md` 最新章節（或搭配 `--ai` 由 Gemini 依 `docs/04-youtube-publishing-and-thumbnails.md` 範本生成 SEO 草稿）
-- **`videos.update` 強制採用 Read-Modify-Write**：
-  - YouTube Data API v3 的 `videos.update(part="snippet,status")` 屬全量覆蓋，遺漏 `categoryId` 會報 `400`，遺漏 `description` / `tags` 會清空既有內容。
-  - `update_video_metadata()` 必須先呼叫 `videos.list(part="snippet,status", id=video_id)` 讀回現值，僅合併使用者明確提供的欄位並保留未修改欄位，且只送出有異動的 `part`；若本次僅更新 `--thumbnail`，則完全跳過 `videos.update` 直接呼叫 `thumbnails.set`。
+  4. 自動解析既有 `docs/themes/<theme_id>.md`（【標題】／【說明】區塊）＋ `docs/themes/<theme_id>_timeline.md` 最新章節（Phase 2；Phase 1 在未傳 `--title` / `--draft` / `EditionSpec.youtube.title` 時，預設以 `f"{project.title_main} — {ed.name}"` 作為標題 fallback，並支援免 `<theme_id>` 的獨立 `--video <path>` 上傳）。
+- **`videos.update` 強制採用 Read-Modify-Write 與可寫白名單**：
+  - YouTube Data API v3 的 `videos.update(part="snippet,status")` 屬全量覆蓋，遺漏 `categoryId` 會報 `400`，遺漏 `description` / `tags` 會清空既有內容，且回傳結果含唯讀欄位。
+  - `update_video_metadata()` 必須先呼叫 `videos.list(part="snippet,status", id=video_id)` 讀回現值，僅保留可寫白名單欄位（`snippet`: `title`, `description`, `tags`, `categoryId`, `defaultLanguage`, `defaultAudioLanguage`；`status`: `privacyStatus`, `publishAt`, `selfDeclaredMadeForKids`, `embeddable`, `license`, `publicStatsViewable`），僅合併使用者明確提供的欄位並只送出有異動的 `part`。
+  - 當明確將 `privacyStatus` 改為 `"public"` 或 `"unlisted"` 時，主動移除既有 `status.publishAt` 避免 API 回傳 `400`；若本次僅更新 `--thumbnail`，則完全跳過 `videos.list` 與 `videos.update` 直接呼叫 `thumbnails.set`。
 - 擴充 `reelcraft/timeline.py` 新增 `validate_youtube_chapters()`，嚴格驗證 YouTube 自動章節條件：
   - 接受 `0:00` / `00:00` / `0:00:00` / `00:00:00` 格式，第一個章節必須為 `0` 秒起頭
   - 至少包含 3 個嚴格時間遞增且無重複的章節
@@ -82,10 +83,10 @@ Date: 2026-12-24
 - 防誤傳預覽版：預檢階段檢查檔名與 `ffprobe` 解析度／音軌，若偵測到 `_PREVIEW.mp4` 或 720p 分享版則預設阻擋，需明確指定 `--allow-preview` 才放行。
 
 ### 6. 防重複上傳、部分成功紀錄與免重傳更新機制
-- 於 `~/.config/reelcraft/youtube/publish_history.json`（原子寫入暫存檔後 `os.replace`）記錄上傳結果，以 `(theme_id, edition, file_fingerprint)` 對應 `video_id`、觀看網址、上傳時間與各步驟狀態（`video_uploaded`、`thumbnail_set`、`playlist_added`）。
-- **立即寫入防重傳**：在 `upload_video_resumable()` 取得 `video_id` 後即刻寫入 `publish_history.json`（早於縮圖輪詢／上傳與加入播放清單）；即使後續縮圖或播放清單步驟失敗，也不會導致下次重跑時重複上傳整支數 GB 影片，並明確引導改用 `reelcraft publish update <video_id>` 補做。
-- 重複對同一檔案執行 `upload` 時主動攔截提醒，建議改用 `reelcraft publish update <video_id>`（除非明確指定 `--force`）。
-- 上傳完成後輸出觀看連結 `https://youtu.be/<video_id>` 與後台編輯連結 `https://studio.youtube.com/video/<video_id>/edit`。
+- **Phase 1 即時防遺失輸出**：`upload_video_resumable()` 取得 `video_id` 後，在開始 Shorts 轉檔輪詢或上傳縮圖之前，立即輸出 `video_id`、`https://youtu.be/<video_id>` 與 `https://studio.youtube.com/video/<video_id>/edit`，確保即使後置步驟失敗也不會遺失已上傳影片的識別碼。
+- **Phase 2 本地發布紀錄**：於 `~/.config/reelcraft/youtube/publish_history.json`（原子寫入暫存檔後 `os.replace`）記錄上傳結果，以 `(theme_id, edition, file_fingerprint)` 對應 `video_id`、觀看網址、上傳時間與各步驟狀態（`video_uploaded`、`thumbnail_set`、`playlist_added`）。
+  - 在 `upload_video_resumable()` 取得 `video_id` 後即刻寫入 `publish_history.json`（早於縮圖輪詢／上傳與加入播放清單）；即使後續縮圖或播放清單步驟失敗，也不會導致下次重跑時重複上傳整支數 GB 影片，並明確引導改用 `reelcraft publish update <video_id>` 補做。
+  - 重複對同一檔案執行 `upload` 時主動攔截提醒，建議改用 `reelcraft publish update <video_id>`（除非明確指定 `--force`）。
 
 ## CLI Interface Specification
 
@@ -93,16 +94,16 @@ Date: 2026-12-24
 
 ```bash
 # 1. 一次性 OAuth 2.0 PKCE 授權與頻道身分驗證
-reelcraft publish auth [--client-secret PATH] [--token-path PATH]
+reelcraft publish auth [--client-secret PATH] [--token-path PATH] [--timeout SEC]
 
-# 2. 彙整既有文案與時間軸（或呼叫 Gemini AI）產出可編輯發布草稿 JSON
+# 2. 彙整既有文案與時間軸（或呼叫 Gemini AI）產出可編輯發布草稿 JSON（Phase 2）
 reelcraft publish draft <theme_id> --edition <ed> [--ai] [--out PATH]
 
-# 3. 執行預檢並串流上傳影片、自訂縮圖與播放清單
-reelcraft publish upload <theme_id> --edition <ed> \
+# 3. 執行預檢並串流上傳影片、自訂縮圖與播放清單（支援免 <theme_id> 之獨立 --video）
+reelcraft publish upload [theme_id] [--edition <ed>] \
   [--video PATH] [--draft PATH] \
-  [--title TEXT] [--description-file PATH] [--thumbnail PATH] \
-  [--privacy {private,unlisted,public}] \
+  [--title TEXT] [--description-file PATH] [--tags TAGS] [--thumbnail PATH] \
+  [--category-id ID] [--privacy {private,unlisted,public}] \
   [--publish-at RFC3339] [--playlist NAME] \
   [--allow-preview] [--dry-run] [--yes] [--force] \
   [--wait-processing-timeout SEC] [--poll-interval SEC]
@@ -110,10 +111,10 @@ reelcraft publish upload <theme_id> --edition <ed> \
 # 4. 查詢已上傳影片的轉檔進度（processingDetails）與發布狀態
 reelcraft publish status <video_id>
 
-# 5. 不重傳影片，採 Read-Modify-Write 更新標題、說明、章節、縮圖或隱私狀態
+# 5. 不重傳影片，採 Read-Modify-Write 更新標題、說明、章節、縮圖、隱私或排程時間
 reelcraft publish update <video_id> \
-  [--from-draft PATH] [--title TEXT] [--description-file PATH] \
-  [--thumbnail PATH] [--privacy {private,unlisted,public}] [--yes]
+  [--from-draft PATH] [--title TEXT] [--description-file PATH] [--tags TAGS] \
+  [--thumbnail PATH] [--privacy {private,unlisted,public}] [--publish-at RFC3339] [--yes]
 ```
 
 ## Dependency Graph & Parallelization
@@ -196,7 +197,8 @@ File: `reelcraft/youtube/auth.py`
 
 Changes:
 - 實作憑證路徑解析（優先序：CLI 參數 → 環境變數 `REELCRAFT_YT_CLIENT_SECRET` / `REELCRAFT_YT_TOKEN_PATH` → `~/.config/reelcraft/youtube/{client_secret,token}.json`）。
-- 實作 RFC 8252 PKCE（`code_verifier` + S256 `code_challenge`）＋隨機 `state` 參數的本機 `127.0.0.1:0` loopback 授權流程：
+- 明確檢查 `client_secret.json` 含 `"installed"` 鍵（若偵測到 `"web"` 立即報錯提醒須建立 Desktop App OAuth 憑證）。
+- 實作 RFC 8252 PKCE（`code_verifier` + S256 `code_challenge`）＋隨機 `state` 參數的本機 `127.0.0.1:0` loopback 授權流程（授權 URL 必帶 `access_type=offline&prompt=consent`，單一 scope `https://www.googleapis.com/auth/youtube`）：
   - 迴圈處理請求直到匹配 callback 路徑（略過 `/favicon.ico` 等無關請求）或逾時（預設 180 秒）。
   - 驗證回傳 `state` 一致後，於 token 交換與刷新 POST body 一併帶入 `installed.client_secret` 換取 `access_token` / `refresh_token`。
 - 目錄與憑證寫入強制設定 `chmod 700` / `chmod 600`（原子寫入暫存檔後 `os.replace`）。
@@ -205,16 +207,17 @@ Changes:
 Acceptance Criteria:
 - 憑證不會寫入 repo 目錄，且 POSIX 環境下檔案權限符合 `0600`。
 - Token 過期時會自動使用 `refresh_token` 更新並回存；若遭遇 `invalid_grant` 則輸出清楚的重新授權提示（含 Consent Screen Testing 7 天過期說明）。
-- 回呼遇到 `/favicon.ico` 不會中斷流程；`state` 不符時直接拒絕。
+- 回呼遇到 `/favicon.ico` 不會中斷流程；`state` 不符或誤用 Web Client JSON 時直接拒絕。
 
 Verification:
-離線 mock `urllib.request.urlopen` 測試授權碼交換、PKCE + `state` 驗證、`client_secret` 傳遞與 Token 自動刷新流程。
+離線 mock `urllib.request.urlopen` 測試授權碼交換、PKCE + `state` 驗證、`access_type=offline&prompt=consent`、`client_secret` 傳遞與 Token 自動刷新流程。
 
 ### Task 3: 發布預檢、16 MB 串流分塊續傳、縮圖上傳與狀態／Read-Modify-Write 更新
 Files: `reelcraft/youtube/metadata.py`, `reelcraft/youtube/uploader.py`
 
 Changes:
 - 發布前預檢 `validate_upload_request()`（`metadata.py`）：
+  - 支援 `<theme_id>` 模式（預設標題 fallback 為 `f"{project.title_main} — {ed.name}"`）及免 `<theme_id>` 的獨立 `--video <path>` 模式。
   - 檢查影片存在性與 `ffprobe` 串流資訊（阻擋 `_PREVIEW.mp4` 與 720p 檔，除非 `--allow-preview`）。
   - 檢查 `title`（≤100、無 `</>`）、`description`（≤5,000）、`tags`（以 `len(",".join(f'"{t}"' if " " in t else t for t in tags)) <= 500` 保守計算）、`publishAt`（未來 RFC 3339 且 `privacyStatus == "private"`）、縮圖大小（≤ 2 MB，且為 JPEG/PNG）。
   - 呼叫 `validate_youtube_chapters()` 驗證說明欄章節並輸出警告。
@@ -223,20 +226,21 @@ Changes:
   - 使用自訂 `NoRedirectHandler` 建立 `OpenerDirector`，停用 3xx 自動轉址。
   - 以 `16 * 1024 * 1024` bytes 分塊串流讀取並送出 `PUT` ＋ `Content-Range`（記憶體佔用固定 O(1)），即時輸出已上傳 MB、%、平均速率與 ETA。
   - 捕捉 `HTTPError(code=308)` 作為正常續傳回應，解析 `Range: bytes=0-<end>` 取得下一 offset（無 `Range` 視為 `0`）並關閉回應物件。
-  - 遇 `401` 自動刷新 token 並重試分塊；遇 `404` / `410 Gone` 清除過期 checkpoint 並重建上傳 session；遇 5xx 或連線中斷查詢 `Content-Range: bytes */<size>` 以指數退避續傳；遇 `403 quotaExceeded` 立即 fail-fast 停止。
-  - 斷點狀態原子寫入 `~/.cache/reelcraft/youtube/sessions/<hash>.json`（`chmod 700` / `600`），重跑可自動續傳，完成後自動清除 session 檔。
+  - 遇 `401` 單一分塊最多刷新 token 並重試 1 次（刷新後先查 `Content-Range: bytes */<size>` 同步 offset）；遇 `404` / `410 Gone` 清除過期 checkpoint 並重建上傳 session；遇 5xx 或連線中斷查詢 `Content-Range: bytes */<size>` 以指數退避續傳；遇 `403 quotaExceeded` 立即 fail-fast 停止。
+  - 斷點狀態原子寫入 `~/.cache/reelcraft/youtube/sessions/<hash>.json`（`chmod 700` / `600`）；重跑若 `metadata_hash` 變更則刪除舊 checkpoint 並重建上傳 session，完成後自動清除 session 檔。
 - 縮圖上傳 `upload_thumbnail()` 與 Shorts 輪詢（`uploader.py`）：
+  - 取得 `video_id` 後即刻輸出 `video_id`、觀看連結與 Studio 編輯連結（早於縮圖輪詢／上傳）。
   - 呼叫 `/upload/youtube/v3/thumbnails/set` 上傳二進位縮圖。
   - 若為 Shorts，依 `--poll-interval`（預設 5–10 秒）與 `--wait-processing-timeout`（預設 300 秒）輪詢 `videos.list(part="processingDetails")` 至 `processingStatus == "succeeded"` 再呼叫 `thumbnails.set`；若回傳 `failed` / `terminated` 立即 fail-fast 報錯。
 - `get_video_status()` 與 `update_video_metadata()`（`uploader.py`）：
   - `get_video_status()` 查詢轉檔狀態、畫質處理結果與隱私設定。
-  - `update_video_metadata()` 採 Read-Modify-Write（先 `videos.list(part="snippet,status")`，僅覆寫顯式傳入欄位並保留其餘欄位與 `categoryId`）；若僅傳入 `--thumbnail` 則跳過 `videos.update`。
+  - `update_video_metadata()` 採 Read-Modify-Write（先 `videos.list(part="snippet,status")`，僅保留可寫白名單欄位並覆寫顯式傳入欄位，支援 `--publish-at`；切換為 `public`/`unlisted` 時主動移除既有 `status.publishAt`）；若僅傳入 `--thumbnail` 則跳過 `videos.list` 與 `videos.update`。
 
 Acceptance Criteria:
 - 上傳 4K 大檔過程不呼叫 `read_bytes()`，單次緩衝上限 16 MB。
-- 模擬第 2 塊 503 中斷、401 token 過期、410 session 失效與跨程序斷點復原皆可正確處理至完成。
+- 模擬第 2 塊 503 中斷、401 單次刷新重試（連續 401 立即中止）、410 session 失效、`metadata_hash` 變更重建與跨程序斷點復原皆可正確處理至完成。
 - Shorts 必先觀察到 `processingStatus == "succeeded"` 才送出 `thumbnails.set`，且遇 `failed`/`terminated` 立即中止。
-- `update_video_metadata()` 只改 `--title` 時不會清空既有 `description`/`tags` 或遺失 `categoryId`。
+- `update_video_metadata()` 只改 `--title` 時不會清空既有 `description`/`tags` 或遺失 `categoryId`，且過濾唯讀欄位與過期 `publishAt`。
 
 Verification:
 `tests/test_youtube_publish.py` 全數通過。
