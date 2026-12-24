@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reelcraft"
-version = "2.5.0"
+version = "2.6.0"
 description = "Apple Silicon travel film & 9:16 Reels automated curation, acoustic matching, and 4K rendering engine"
 readme = "README.md"
 requires-python = ">=3.11"

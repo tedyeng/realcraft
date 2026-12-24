@@ -1,6 +1,6 @@
 """ReelCraft modular video curation and 4K rendering engine."""
 
-__version__ = "2.5.0"
+__version__ = "2.6.0"
 
 from reelcraft.audio import (
     build_dynamic_audio_filters,

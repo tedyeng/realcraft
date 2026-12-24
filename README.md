@@ -1,18 +1,13 @@
-# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.5.0）
+# ReelCraft — Apple Silicon 旅遊微電影與短影音自動剪輯引擎（v2.6.0）
 
-**ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、配樂聲學體檢、Gemini 多模態成片審片、4K 2.5D 視差微網站與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**。
+**ReelCraft** 為 macOS Apple Silicon 專用的**主題驅動高召回挑片、縮圖聯絡表視覺排雷、配樂聲學體檢、Gemini 多模態成片審片、4K 2.5D 視差微網站與多格式版本（16:9 橫式電影／敘事／雙樂章／Slow TV 版 ＋ 9:16 直式 IG Reels / YouTube Shorts 短影音）自動生成框架**（並支援 Linux / CI 軟體編碼與字型回退）。
 
-> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.5.0`）。
+> 版本變更紀錄請見 **[CHANGELOG.md](./CHANGELOG.md)**（目前版本：`v2.6.0`）。
 
 核心引擎與具體影片主題完全解耦：
-- **通用核心引擎（`reelcraft/` 套件 ＋ 相容入口）**：
-  - `reelcraft/`（模組化算圖核心套件：`models`、`overlays`、`audio`、`cache`、`timeline`、`contrast`、`parallax_assets`、`parallax`、`parallax_template`、`thumbnails`、`renderer`、`cli`，並提供統一 `reelcraft` CLI 命令）
-  - `cinematic_render_engine.py`（向下相容匯出層，確保所有 `projects/*.py` 零修改運作）
-  - `auto_highlight_edit.py`（階段一多路高召回分析 `--recall-pool`、橫／直向 HDR 三聯格聯絡表與一鍵 `--theme` 策展入口）
-  - `theme_slot_curator.py`（階段 1B Gemini Vision 看菜開槽位策展與安全護欄 `_draft.py` 生成器）
-  - `music_catalog.py`（配樂曲庫聲學體檢、後半段 EDM 暴衝排雷、自然尾音和弦匹配與 `--preflight` 算圖前預檢）
-  - `video_critic.py`（階段三 `--review` Gemini Files API 多模態看片聽音審片與本地抽幀／音訊防幻覺核實）
-  - `gpx_map_outro.py`（`GpxOutroConfig` 資料驅動之 GPX 軌跡動態地圖片尾生成器）
+- **通用核心引擎（`reelcraft/` 套件 ＋ 向下相容薄入口）**：
+  - `reelcraft/`（完整模組化核心套件：`models`、`media`、`overlays`、`audio`、`cache`、`timeline`、`contrast`、`parallax_assets`、`parallax`、`parallax_template`、`thumbnails`、`renderer`、`scanner`、`curator`、`music`、`critic`、`gpx`、`cli`，並提供統一 `reelcraft` CLI 命令）
+  - `cinematic_render_engine.py` 與 5 支根目錄相容薄層（`auto_highlight_edit.py`、`theme_slot_curator.py`、`music_catalog.py`、`video_critic.py`、`gpx_map_outro.py`）：透過 `sys.modules` 別名指向 `reelcraft.*`，確保所有既有 `projects/*.py` 與直接呼叫腳本的方式 100% 向下相容。
 - **獨立主題檔案**：每一趟旅程或影片主題各自擁有獨立的 `projects/<theme_id>.py` 設定檔與 `docs/themes/<theme_id>_timeline.md`（或 `<theme_id>.md`）時間軸與文案紀錄檔。
 
 ---
@@ -45,34 +40,41 @@
 reelcraft/
 ├── README.md                          # 專案總覽與快速導覽（本檔案）
 ├── CHANGELOG.md                       # 版本變更紀錄 (Semantic Versioning)
-├── pyproject.toml                     # Python 套件與依賴設定（相容 uv / pip，註冊 `reelcraft` CLI）
+├── pyproject.toml                     # Python 套件、ruff lint 與依賴設定（相容 uv / pip，註冊 `reelcraft` CLI）
 ├── .env.example                       # 金鑰設定檔範本（複製為 .env 填入 GEMINI_API_KEY，.env 已設 gitignore）
 ├── reelcraft/                         # 模組化算圖引擎與統一 CLI 核心套件
-│   ├── models.py                      # EditionSpec, ThemeProject, ThumbnailSpec, clip(), beats(), 快取版號
-│   ├── overlays.py                    # 5 種片頭風格樣板、小標與片尾 Pillow RGBA 圖卡生成
+│   ├── models.py                      # EditionSpec, ThemeProject, ThumbnailSpec, clip(), beats(), 跨平台編碼參數
+│   ├── media.py                       # 共用媒體副檔名常數、清晰度評分與影格抽樣工具
+│   ├── overlays.py                    # 5 種片頭風格樣板、小標與片尾 Pillow RGBA 圖卡（含跨平台字型回退）
 │   ├── audio.py                       # 鼓點分析、配樂串接與動態環境音/閃避濾鏡
-│   ├── cache.py                       # 片段快取鍵、.cube LUT、OpenCV 次像素靜態照片 Ken Burns 與 2-pass 光流防手震 (`stabilize=True`)
+│   ├── cache.py                       # 引用計數鎖、原子快取、.cube LUT、次像素靜態照片 Ken Burns 與 2-pass 防手震
 │   ├── timeline.py                    # 純函式時間軸規劃、YouTube 章節與 Markdown 時間軸同步
 │   ├── contrast.py                    # WCAG 2.1 像素對比度與背景標準差自動預檢（縮圖／UI）
 │   ├── parallax_assets.py             # RAW 顯影、#FF00FF/純綠/藍天色鍵去背溢色修邊與無縫過場遮罩
 │   ├── parallax.py                    # 資料驅動 2.5D 視差微網站建構與配樂對齊錄影管線
 │   ├── parallax_template/             # 響應式 2.5D 視差網頁模板 (index.html.tmpl / styles.css / app.js)
 │   ├── thumbnails.py                  # NumPy 向量化縮圖漸層遮罩與橫/直式封面輸出（含對比預檢）
-│   ├── renderer.py                    # 4K/預覽/分享版多版本算圖管線（支援 custom_intro / outro 串接）
+│   ├── renderer.py                    # 4K/預覽/分享版多版本算圖管線（中繼無損 PCM、custom_intro / outro 串接）
+│   ├── scanner.py                     # 階段一多路高召回挑片、記憶體管線三聯格聯絡表與 --theme 策展入口
+│   ├── curator.py                     # 階段 1B：Gemini Vision 看菜開槽位策展與 _draft.py 生成器
+│   ├── music.py                       # 配樂曲庫聲學體檢、自然尾音推薦與平行化 --preflight 算圖前預檢
+│   ├── critic.py                      # 階段三：Gemini 成片多模態自動審片與本地抽幀防幻覺核實 (--review)
+│   ├── gpx.py                         # 資料驅動 GPX 運動軌跡動態地圖片尾生成器（GpxOutroConfig）
 │   └── cli.py                         # 統一 `reelcraft` CLI 與主題執行入口
 ├── .github/
 │   └── workflows/
+│       ├── ci.yml                     # Ubuntu 自動化 CI（ruff check / node --check / 89 項 unittest）
 │       └── pages.yml                  # GitHub Pages 自動部署 workflow（僅發布 showcase/）
 ├── tools/
 │   └── record_parallax.mjs            # Playwright + VideoToolbox 4K60/1080p/720p 自動捲動錄影器
 ├── showcase/                          # 獨立 2.5D 視差微網站成品展示區（hakuba-sanzan-parallax / hakuba-happo-parallax / tohoku-tokyo-sakura-parallax）
 ├── cinematic_render_engine.py         # 向下相容匯出層（re-export reelcraft.* 供既有 projects/*.py 使用）
-├── auto_highlight_edit.py             # 通用階段一多路高召回挑片、縮圖聯絡表生成與策展入口
-├── theme_slot_curator.py              # 階段 1B：Gemini Vision 看菜開槽位策展與 _draft.py 生成器
-├── music_catalog.py                   # 配樂曲庫聲學體檢、自然尾音推薦與 --preflight 算圖前分鏡預檢
-├── video_critic.py                    # 階段三：Gemini 成片多模態自動審片與本地抽幀防幻覺核實 (--review)
-├── gpx_map_outro.py                   # 資料驅動 GPX 運動軌跡動態地圖片尾生成器（GpxOutroConfig）
-├── tests/                             # Python unittest 自動化測試套件
+├── auto_highlight_edit.py             # 向下相容薄層 -> reelcraft.scanner
+├── theme_slot_curator.py              # 向下相容薄層 -> reelcraft.curator
+├── music_catalog.py                   # 向下相容薄層 -> reelcraft.music
+├── video_critic.py                    # 向下相容薄層 -> reelcraft.critic
+├── gpx_map_outro.py                   # 向下相容薄層 -> reelcraft.gpx
+├── tests/                             # Python unittest 自動化測試套件（89 項測試）
 ├── tmp/                               # 中繼分析 JSON 與聯絡表輸出目錄（已加入 .gitignore）
 ├── .venv/                             # Python 虛擬環境 (opencv-python-headless, numpy, pillow)
 ├── projects/                          # 各影片主題獨立設定檔與專案總覽（見 projects/README.md）
@@ -95,11 +97,11 @@ reelcraft/
 
 將 `GEMINI_API_KEY` 填入專案根目錄 `.env`（可複製自 `.env.example`，已被 `.gitignore` 保護不會進入版控）後，所有問題皆在輕量預覽階段攔截修正，**4K 旗艦版只需算圖一次**：
 
-1. **階段 1 — 多路高召回挑片 ＋ 三聯格視覺排雷**：`auto_highlight_edit.py --recall-pool` 掃描穩定度、局部動作與聲響；檢視聯絡表剔除舉手機／單眼鏡筒穿幫、工程車與售票亭雜景。
-2. **階段 2 — 聲學曲庫配樂匹配 ＋ 分鏡編排**：`music_catalog.py` 分析 BPM、低頻鼓點、後半段有無 EDM 暴衝與自然收尾和弦秒數（`natural_end_sec`），讓成片總長精準收在柔和尾音和弦。
-3. **階段 3 — `--preflight` 秒級預檢（約 2 秒）**：自動抽檢每鏡頭尾拉焦失焦、說話電平不足與句尾斷句風險、跨場人臉疊影、同檔硬剪 (`same_file_jump_cut`) 與高相似構圖跳剪 (`similar_framing_jump_cut`)。
+1. **階段 1 — 多路高召回挑片 ＋ 三聯格視覺排雷**：`reelcraft scan --recall-pool` 掃描穩定度、局部動作與聲響；檢視聯絡表剔除舉手機／單眼鏡筒穿幫、工程車與售票亭雜景。
+2. **階段 2 — 聲學曲庫配樂匹配 ＋ 分鏡編排**：`reelcraft music` 分析 BPM、低頻鼓點、後半段有無 EDM 暴衝與自然收尾和弦秒數（`natural_end_sec`），讓成片總長精準收在柔和尾音和弦。
+3. **階段 3 — `--preflight` 秒級預檢（約 2 秒）**：平行抽檢每鏡頭尾拉焦失焦、說話電平不足與句尾斷句風險、跨場人臉疊影、同檔硬剪 (`same_file_jump_cut`) 與高相似構圖跳剪 (`similar_framing_jump_cut`)。
 4. **階段 4 — `--preview --review` 雙重自我審查（約 20～60 秒）**：
-   - **雲端 Gemini API 連續影音審片（`video_critic.py`）**：將 `5Mbps` 輕量預覽片暫存上傳（審畢於 `finally` 自動刪除雲端檔），完整聆聽配樂情緒、語意斷句並捕捉中間秒數的動態穿幫；
+   - **雲端 Gemini API 連續影音審片（`reelcraft.critic`）**：將 `5Mbps` 輕量預覽片暫存上傳（審畢於 `finally` 自動刪除雲端檔），完整聆聽配樂情緒、語意斷句並捕捉中間秒數的動態穿幫；
    - **本地防幻覺核實 ＋ Agent 全鏡首/中/尾（IN/MID/OUT）複核**：自動驗證固定字卡安全區座標（過濾模型空間幻覺）、量測失焦與尾音分貝曲線，並檢視全片每鏡首中尾畫面微調切點。
 5. **階段 5 — 一次定稿輸出 4K 旗艦版 ＋ 分享版 ＋ 封面縮圖**：產出 4K 60fps 母帶、720p/1080p 分享版、YouTube/Reels 縮圖與精準章節時間軸。
 
@@ -108,8 +110,8 @@ reelcraft/
 ## 🚀 系統前置需求、安裝與 CLI 指令參考
 
 ### 系統前置需求
-- **macOS Apple Silicon** ＋ **Python `>= 3.11`**
-- **Homebrew `ffmpeg` 9.0+**：提供 VideoToolbox 硬體編解碼（`hevc_videotoolbox` / `h264_videotoolbox`）與核心濾鏡
+- **macOS Apple Silicon**（推薦，支援 VideoToolbox 硬體加速）或 **Linux**（自動回退至 `libx264` 軟體編碼與 Noto/DejaVu 字型），搭配 **Python `>= 3.11`**
+- **Homebrew `ffmpeg` 9.0+**（macOS）或系統 **`ffmpeg`**（Linux / CI）
 - **Node.js ＋ Playwright Chromium**（選用）：僅 `reelcraft parallax record` 錄製 2.5D 視差網站時需要
 - **`GEMINI_API_KEY`**（選用）：填入專案 `.env` 後，可啟用 `--theme` AI 槽位策展與 `--review` Gemini 多模態審片
 
@@ -117,10 +119,10 @@ reelcraft/
 ```bash
 # 建議使用 uv 建立虛擬環境並以可編輯模式安裝 reelcraft（含統一 `reelcraft` CLI）
 uv sync
-# 或使用既有的 .venv 安裝可編輯套件：
-uv pip install --python .venv/bin/python -e . --no-deps
+# 或使用既有的 .venv 安裝可編輯套件（含 dev 工具 ruff）：
+uv pip install --python .venv/bin/python -e ".[dev]"
 # 或標準 pip：
-pip install -e .
+pip install -e ".[dev]"
 
 # 複製環境變數範本並填入 GEMINI_API_KEY（之後所有指令自動讀取）
 cp .env.example .env && chmod 600 .env
@@ -182,10 +184,16 @@ cp .env.example .env && chmod 600 .env
 ```
 *(各主題檔亦可直接以 `.venv/bin/python projects/<theme_id>.py ...` 執行；雙機位混剪可在 `ThemeProject` 或 `clip(..., lut="sony_slog3.cube")` 指定 `luts/` 或絕對路徑之 `.cube` LUT。)*
 
-### 執行自動化測試
+### 執行 Lint 與自動化測試
 ```bash
-# 離線 unittest 測試套件（共 67 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比與 2.5D 視差）
+# 靜態檢查（Python ruff + Node.js 語法驗證）
+.venv/bin/ruff check .
+node --check tools/record_parallax.mjs && node --check reelcraft/parallax_template/app.js
+
+# 離線 unittest 測試套件（共 89 項測試，涵蓋時間軸、算圖引擎、GPX、配樂／審片、WCAG 對比、2.5D 視差與全部專案檔驗證）
 .venv/bin/python -m unittest discover -s tests -v
+# Linux / CI 軟體編碼模式：
+REELCRAFT_SOFTWARE_ENCODE=1 .venv/bin/python -m unittest discover -s tests -v
 ```
 
 下次開始剪輯新旅程時，請直接開啟 **[docs/05-prompt-templates.md](./docs/05-prompt-templates.md)** 複製萬用提示詞即可！
