@@ -127,6 +127,20 @@ def clip(
 
 
 @dataclass
+class YouTubePublishSpec:
+    title: Optional[str] = None
+    description: Optional[str] = None
+    tags: List[str] = field(default_factory=list)
+    category_id: str = "19"  # Travel & Events
+    default_language: str = "zh-Hant"
+    privacy_status: str = "private"
+    made_for_kids: bool = False
+    playlist: Optional[str] = None
+    thumbnail_filename: Optional[str] = None
+    recording_date: Optional[str] = None
+
+
+@dataclass
 class EditionSpec:
     name: str
     output_stem: str
@@ -149,6 +163,7 @@ class EditionSpec:
     custom_intro_trans: str = "fadeblack"
     custom_intro_trans_dur: float = 0.60
     custom_intro_skip_title: bool = True
+    youtube: Optional[YouTubePublishSpec] = None
 
 
 @dataclass
@@ -167,6 +182,7 @@ class ThumbnailSpec:
     inpaint_spots: List[Tuple[int, int, int]] = field(default_factory=list)
     width: Optional[int] = None
     height: Optional[int] = None
+    edition: Optional[str] = None
 
 
 @dataclass

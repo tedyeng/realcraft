@@ -362,7 +362,7 @@ class TestRenderEngineCore(unittest.TestCase):
             capture_output=True, text=True,
         )
         self.assertEqual(res.returncode, 0)
-        for subcmd in ("scan", "music", "preflight", "render", "review", "gpx"):
+        for subcmd in ("scan", "music", "preflight", "render", "review", "gpx", "parallax", "publish"):
             self.assertIn(subcmd, res.stdout)
 
         with patch("music_catalog.main") as mock_music:
