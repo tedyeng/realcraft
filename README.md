@@ -27,10 +27,10 @@
 6. **[docs/06-v2-workflow-upgrade-plan.md](./docs/06-v2-workflow-upgrade-plan.md) — ReelCraft v2.0 六大工作流與引擎全面升級計劃書**
    - 詳述「首/中/尾三聯格膠卷排雷」、「鼓點錨點 `beat_anchor` 自動對拍與 `--detect-beats`」、「緊密字卡裁切 (Tight Bounding-Box Overlay) 與 `--preview` 秒級預覽」、「首尾文字區背景亮度自動感知壓暗」、「分鏡 ASMR 原音權重與 BGM 自動閃避 (Auto Ducking)」及「`pan_x`/`pan_y` 連續構圖與 `--sync-doc` 章節自動同步」。
 7. **[docs/07-youtube-api-setup.md](./docs/07-youtube-api-setup.md) — YouTube Data API v3 授權與發布設定指南**
-   - Desktop App OAuth 2.0 憑證建立步驟、Consent Screen 切換 In production 避免 7 天過期、`reelcraft publish` 指令範例與 2026 年 API 配額說明。
+   - Desktop App OAuth 2.0 憑證建立步驟、新版 Google Auth Platform UI（`測試使用者` / `403: access_denied` 排解與 `In production` 切換說明）、實機驗證 `reelcraft publish` 發布流程與 2026 年 API 配額說明。
 
 ### 🗺 已完成之影片主題個案（`projects/` & `docs/themes/`）
-- **完整主題專案總覽（31 支完成影片 ＋ 5 份 GPX 軌跡設定 ＋ 3 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／宮城／福島／埼玉／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
+- **完整主題專案總覽（35 支完成影片 ＋ 5 份 GPX 軌跡設定 ＋ 3 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／宮城／福島／埼玉／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
 - **2.5D 視差微網站線上展覽（GitHub Pages）**：<https://tedyeng.github.io/realcraft/>（白馬三山：<https://tedyeng.github.io/realcraft/hakuba-sanzan-parallax/>｜白馬八方池：<https://tedyeng.github.io/realcraft/hakuba-happo-parallax/>｜東北追櫻紀：<https://tedyeng.github.io/realcraft/tohoku-tokyo-sakura-parallax/>）
 - **新主題起始範本**：[projects/theme_template.py](./projects/theme_template.py)
 

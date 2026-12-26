@@ -98,8 +98,9 @@ def clip(
     duck_bgm: Optional[Union[bool, float]] = None,
     lut: Optional[str] = None,
     stabilize: bool = False,
+    speed: float = 1.0,
 ) -> dict:
-    """定義單一分鏡片段的通用輔助函式（支援 beat_anchor 自動對拍、ambient/mute 分鏡原音、pan_x/pan_y 連續構圖與 .cube lut 調色）。"""
+    """定義單一分鏡片段的通用輔助函式（支援 beat_anchor 自動對拍、ambient/mute 分鏡原音、pan_x/pan_y 連續構圖、speed 變速與 .cube lut 調色）。"""
     return {
         "file": file,
         "start": start,
@@ -123,6 +124,7 @@ def clip(
         "duck_bgm": duck_bgm,
         "lut": lut,
         "stabilize": stabilize,
+        "speed": speed,
     }
 
 
@@ -222,6 +224,7 @@ class ThemeProject:
     caption_x_ratio: float = 0.05  # 1080p 寬度對應 x=54px
     caption_y_ratio: float = 0.655
     caption_font_scale: float = 1.0
+    caption_bg_alpha: int = 178
     grain_strength: int = 3
     auto_contrast: bool = True
     title_style: str = "classic_center"  # classic_center | outdoor_hud | kinetic_watermark | magazine_editorial | vertical_stamp

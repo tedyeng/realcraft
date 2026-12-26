@@ -225,6 +225,7 @@ def render_edition(
                 cp, cap_text, bar_h=bar_h, width=target_w, height=target_h,
                 x_ratio=project.caption_x_ratio, y_ratio=project.caption_y_ratio,
                 font_scale=project.caption_font_scale, tight_crop=True,
+                bg_alpha=project.caption_bg_alpha,
             )
             cap_pngs.append((cp, cap_st, cap_dur, cap_ox, cap_oy))
 

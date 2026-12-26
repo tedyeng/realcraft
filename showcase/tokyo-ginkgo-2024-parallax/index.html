@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>東京銀杏紀</title>
+  <meta name="description" content="二〇二四年十一月底至十二月初，從立川昭和記念公園的百年大銀杏出發，走過別所沼水杉鏡湖、明治神宮外苑黃金大道與小石川後樂園紅楓池影，最後登上麻布台之丘凝望藍調東京鐵塔，以立體視差展開九日金秋紀行。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>:root { --stage-bg: #15120e; --surface-slate: #211b15; --surface-card: #29221a; --accent-amber: #eab543; --dawn-copper: #7a3b14; --dawn-copper-hover: #964a1a; }</style>
+</head>
+<body>
+  <div id="stage-loader" class="stage-loader" aria-live="polite">
+    <div class="stage-loader__inner">
+      <p class="stage-loader__title">東京銀杏紀</p>
+      <p class="stage-loader__note">正在載入 4K 層次影像</p>
+    </div>
+  </div>
+
+  <header id="corner-header" class="corner-header" inert>
+    <button type="button" id="brand-home" class="corner-wordmark" aria-label="回到昭和記念公園起點">東京銀杏紀</button>
+    <div class="corner-actions">
+      <button type="button" class="action-btn action-btn--nav-primary" data-dialog="dialog-exif">拍攝紀實</button>
+      <button type="button" class="action-btn action-btn--nav-secondary" data-dialog="dialog-notes">金秋筆記</button>
+    </div>
+  </header>
+
+  <nav id="chapter-rail" class="chapter-rail" aria-label="章節進度" inert>
+    <button type="button" class="chapter-dot" data-target-p="0.080" aria-label="前往昭和記念公園" title="昭和記念公園"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.270" aria-label="前往別所沼公園" title="別所沼公園"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.520" aria-label="前往明治神宮外苑" title="明治神宮外苑"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.730" aria-label="前往小石川後樂園" title="小石川後樂園"></button>
+    <button type="button" class="chapter-dot" data-target-p="0.960" aria-label="前往麻布台之丘" title="麻布台之丘"></button>
+  </nav>
+
+  <main class="stage-viewport" aria-label="東京金秋銀杏紀視差攝影故事">
+    <div id="stage-frame" class="stage-frame">
+      <section id="scene-1" class="scene is-active" aria-label="立川昭和記念公園百年大銀杏">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-scene-1600.webp" type="image/webp" />
+          <img id="s1-scene" class="layer layer--scene" src="assets/layers/s1-scene-3840.webp" alt="晴朗藍天下耀眼盛開的昭和記念公園金黃大銀杏樹冠" width="3840" height="2160" fetchpriority="high" decoding="async" />
+        </picture>
+        <div id="cover-title-wrap" class="cover-title-wrap" aria-hidden="false">
+          <h1 id="cover-title" class="cover-title">東京銀杏紀</h1>
+        </div>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-mid-1600.webp" type="image/webp" />
+          <img id="s1-mid" class="layer layer--mid" src="assets/layers/s1-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" fetchpriority="high" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s1-near-1600.webp" type="image/webp" />
+          <img id="s1-near" class="layer layer--near" src="assets/layers/s1-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" fetchpriority="high" decoding="async" />
+        </picture>
+      </section>
+      <section id="scene-2" class="scene" aria-label="埼玉別所沼公園晴空水杉鏡湖">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-scene-1600.webp" type="image/webp" />
+          <img id="s2-scene" class="layer layer--scene" src="assets/layers/s2-scene-3840.webp" alt="埼玉別所沼公園平靜湖面倒映整排橘紅水杉與藍色晴空" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-mid-1600.webp" type="image/webp" />
+          <img id="s2-mid" class="layer layer--mid" src="assets/layers/s2-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s2-near-1600.webp" type="image/webp" />
+          <img id="s2-near" class="layer layer--near" src="assets/layers/s2-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+      </section>
+      <section id="scene-3" class="scene" aria-label="明治神宮外苑聖德紀念繪畫館銀杏大道">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-scene-1600.webp" type="image/webp" />
+          <img id="s3-scene" class="layer layer--scene" src="assets/layers/s3-scene-3840.webp" alt="明治神宮外苑兩側黃金銀杏大道夾道迎接聖德紀念繪畫館圓頂" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-mid-1600.webp" type="image/webp" />
+          <img id="s3-mid" class="layer layer--mid" src="assets/layers/s3-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s3-near-1600.webp" type="image/webp" />
+          <img id="s3-near" class="layer layer--near" src="assets/layers/s3-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+      </section>
+      <section id="scene-4" class="scene" aria-label="小石川後樂園江戶庭園紅楓池影">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-scene-1600.webp" type="image/webp" />
+          <img id="s4-scene" class="layer layer--scene" src="assets/layers/s4-scene-3840.webp" alt="小石川後樂園火紅與金黃交織的楓枝垂向碧綠庭園池水" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-mid-1600.webp" type="image/webp" />
+          <img id="s4-mid" class="layer layer--mid" src="assets/layers/s4-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s4-near-1600.webp" type="image/webp" />
+          <img id="s4-near" class="layer layer--near" src="assets/layers/s4-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+      </section>
+      <section id="scene-5" class="scene" aria-label="麻布台之丘藍調東京鐵塔暮色">
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-scene-1600.webp" type="image/webp" />
+          <img id="s5-scene" class="layer layer--scene" src="assets/layers/s5-scene-3840.webp" alt="從麻布台之丘高空俯瞰藍調暮色中點燈的朱紅東京鐵塔與東京灣天際線" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-mid-1600.webp" type="image/webp" />
+          <img id="s5-mid" class="layer layer--mid" src="assets/layers/s5-mid-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+        <picture class="layer-picture">
+          <source media="(max-width: 900px), (max-height: 540px)" srcset="assets/layers/s5-near-1600.webp" type="image/webp" />
+          <img id="s5-near" class="layer layer--near" src="assets/layers/s5-near-3840.webp" alt="" aria-hidden="true" width="3840" height="2160" decoding="async" />
+        </picture>
+      </section>
+
+    </div>
+
+    <canvas id="stage-canvas" class="stage-canvas" aria-hidden="true"></canvas>
+
+    <div class="copy-stage">
+      <div id="wash-dark" class="stage-wash stage-wash--dark" aria-hidden="true"></div>
+      <div id="wash-sky" class="stage-wash stage-wash--sky" aria-hidden="true"></div>
+
+      <article id="copy-1" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>晴空下，走進九日金秋序章</h2>
+        <p>十一月底抵達立川昭和記念公園，陽光穿透整排金黃銀杏樹冠，把東京郊外的秋日早晨點亮成最純粹的暖色調。</p>
+      </article>
+      <article id="copy-2" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>橘紅水杉映成整片秋日鏡湖</h2>
+        <p>清早走進埼玉別所沼公園，無風水面把整排焦糖色水杉林與細緻噴泉水霧完整複製，像是走進油畫中央。</p>
+      </article>
+      <article id="copy-3" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>金黃並木盡頭的繪畫館圓頂</h2>
+        <p>午後斜陽灑落明治神宮外苑，百株銀杏化作金色迴廊，將視線引向遠端繪畫館圓頂。</p>
+      </article>
+      <article id="copy-4" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>江戶庭園裡層疊的朱紅楓影</h2>
+        <p>轉入都心百年名園小石川後樂園，層層遞進的紅黃楓葉越過青苔草坡垂向池面，收下最濃郁的深秋層次。</p>
+      </article>
+      <article id="copy-5" class="beat-copy beat-copy--top-left beat-copy--light" aria-hidden="true">
+        <h2>藍調時刻，向東京鐵塔道晚安</h2>
+        <p>登上麻布台之丘高空觀景台，整座城市漸次亮起暖燈，橘紅東京鐵塔在暮藍天幕下為九日旅程畫下餘韻悠長的句點。</p>
+        <div class="finale-actions">
+          <button type="button" class="action-btn action-btn--dawn" data-dialog="dialog-exif">探索五景索引</button>
+          <button type="button" id="back-to-start" class="action-btn action-btn--ghost-light">回到昭和記念公園起點</button>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <div id="scroll-spacer" class="scroll-spacer" aria-hidden="true" style="--scroll-height-vh: 1100;"></div>
+
+  <dialog id="dialog-exif" class="story-dialog" aria-labelledby="dialog-exif-title">
+    <div class="story-dialog__card">
+      <div class="story-dialog__head">
+        <h2 id="dialog-exif-title">二〇二四年冬初・東京金秋銀杏拍攝紀實</h2>
+        <button type="button" class="dialog-close" data-close-dialog aria-label="關閉視窗">關閉</button>
+      </div>
+      <p class="story-dialog__lead">十一月二十八日至十二月五日，橫跨立川、埼玉、東京市區與所澤的金秋巡禮，點選任一場景可直接跳轉畫面。</p>
+      <div class="exif-index">
+        <button type="button" class="exif-item" data-jump-p="0.080">
+          <img class="exif-thumb" src="assets/layers/s1-scene-1600.webp" alt="昭和記念公園金黃大銀杏縮圖" width="160" height="90" loading="lazy" decoding="async" />
+          <span class="exif-meta">
+            <span class="exif-time">11/28 ・ 東京立川 ・ 昭和記念公園</span>
+            <span class="exif-desc">陽光穿透滿開金黃銀杏樹冠與藍天</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+        <button type="button" class="exif-item" data-jump-p="0.270">
+          <img class="exif-thumb" src="assets/layers/s2-scene-1600.webp" alt="埼玉別所沼公園水杉倒影縮圖" width="160" height="90" loading="lazy" decoding="async" />
+          <span class="exif-meta">
+            <span class="exif-time">12/01 ・ 埼玉 ・ 別所沼公園</span>
+            <span class="exif-desc">橘紅水杉林與湖面噴泉鏡像倒影</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+        <button type="button" class="exif-item" data-jump-p="0.520">
+          <img class="exif-thumb" src="assets/layers/s3-scene-1600.webp" alt="明治神宮外苑銀杏大道縮圖" width="160" height="90" loading="lazy" decoding="async" />
+          <span class="exif-meta">
+            <span class="exif-time">12/01 ・ 東京青山 ・ 明治神宮外苑</span>
+            <span class="exif-desc">雙排黃金銀杏大道框起聖德紀念繪畫館</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+        <button type="button" class="exif-item" data-jump-p="0.730">
+          <img class="exif-thumb" src="assets/layers/s4-scene-1600.webp" alt="小石川後樂園紅楓池影縮圖" width="160" height="90" loading="lazy" decoding="async" />
+          <span class="exif-meta">
+            <span class="exif-time">12/03 ・ 東京文京 ・ 小石川後樂園</span>
+            <span class="exif-desc">江戶名園火紅楓葉垂映碧池</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+        <button type="button" class="exif-item" data-jump-p="0.960">
+          <img class="exif-thumb" src="assets/layers/s5-scene-1600.webp" alt="麻布台之丘東京鐵塔藍調縮圖" width="160" height="90" loading="lazy" decoding="async" />
+          <span class="exif-meta">
+            <span class="exif-time">12/04 ・ 東京港區 ・ 麻布台之丘</span>
+            <span class="exif-desc">高空俯瞰藍調暮色與點燈東京鐵塔</span>
+          </span>
+          <span class="exif-jump">前往此景</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dialog-notes" class="story-dialog" aria-labelledby="dialog-notes-title">
+    <div class="story-dialog__card">
+      <div class="story-dialog__head">
+        <h2 id="dialog-notes-title">東京金秋銀杏九日筆記</h2>
+        <button type="button" class="dialog-close" data-close-dialog aria-label="關閉視窗">關閉</button>
+      </div>
+      <p class="story-dialog__lead">十一月底至十二月初正好迎接關東銀杏與紅葉最飽和的黃金見頃期。</p>
+      <ul class="notes-list">
+        <li><strong>由郊區到都心的色彩光譜</strong>: 行程串聯立川、別所沼、高尾山與所澤，再回到皇居、明治神宮外苑、東京大學與麻布台之丘，完整收入金黃銀杏、橘紅水杉與火紅楓葉。</li>
+        <li><strong>日夜雙景對照</strong>: 白日以晴空通透感襯托金黃葉片，入夜則轉向昭和記念公園夜楓倒影、外苑點燈與麻布台藍調東京鐵塔。</li>
+        <li><strong>多機位色調統一</strong>: 整合 Sony A7C II 33MP 全片幅照片與 iPhone HDR 4K 實拍，維持自然暖金層次與深邃暗部細節。</li>
+      </ul>
+    </div>
+  </dialog>
+
+  <script>window.PARALLAX_CONFIG = {"headerShowThreshold": 0.035, "lightNavThreshold": 0.0, "coverFadeRange": [0.02, 0.068], "railThresholds": [0.18, 0.41, 0.63, 0.84], "keyboardStops": [0.0, 0.08, 0.27, 0.52, 0.73, 0.96], "scenes": [{"id": "scene-1", "aria": "立川昭和記念公園百年大銀杏", "rail_label": "昭和記念公園", "target_p": 0.08, "startP": 0.0, "endP": 0.21, "layers": [{"id": "s1-scene", "role": "scene", "src": "assets/layers/s1-scene-3840.webp", "alt": "晴朗藍天下耀眼盛開的昭和記念公園金黃大銀杏樹冠", "tx": [0.5, -1.0], "ty": [0.0, 0.0], "scale": [1.01, 1.06], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s1-mid", "role": "mid", "src": "assets/layers/s1-mid-3840.webp", "tx": [0.0, 4.2], "ty": [0.0, 3.8], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.65, 0.5, "pos", "pos"]}, {"id": "s1-near", "role": "near", "src": "assets/layers/s1-near-3840.webp", "hideAtP": 0.149, "useSceneT": false, "ease": "smoothstep", "tx": [0.0, 0.0], "ty": [0.0, 0.0], "scale": [1.02, 1.22], "rmScale": 1.03, "ptr": [0.9, 0.7]}], "copy": {"id": "copy-1", "title": "晴空下，走進九日金秋序章", "body": "十一月底抵達立川昭和記念公園，陽光穿透整排金黃銀杏樹冠，把東京郊外的秋日早晨點亮成最純粹的暖色調。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.055, 0.075], "fadeOut": [0.132, 0.15]}}, {"id": "scene-2", "aria": "埼玉別所沼公園晴空水杉鏡湖", "rail_label": "別所沼公園", "target_p": 0.27, "startP": 0.16, "endP": 0.43, "layers": [{"id": "s2-scene", "role": "scene", "src": "assets/layers/s2-scene-3840.webp", "alt": "埼玉別所沼公園平靜湖面倒映整排橘紅水杉與藍色晴空", "tx": [-0.9, 0.9], "ty": [0.0, 0.0], "scale": [1.01, 1.055], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s2-mid", "role": "mid", "src": "assets/layers/s2-mid-3840.webp", "tx": [0.0, -4.6], "ty": [0.0, 3.6], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.7, 0.5, "neg", "pos"]}, {"id": "s2-near", "role": "near", "src": "assets/layers/s2-near-3840.webp", "tx": [0.0, -4.8], "ty": [0.0, 2.8], "scale": [1.02, 1.13], "rmScale": 1.03, "ptr": [0.85, 0.65, "neg", "pos"]}], "copy": {"id": "copy-2", "title": "橘紅水杉映成整片秋日鏡湖", "body": "清早走進埼玉別所沼公園，無風水面把整排焦糖色水杉林與細緻噴泉水霧完整複製，像是走進油畫中央。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.215, 0.24], "fadeOut": [0.355, 0.38]}}, {"id": "scene-3", "aria": "明治神宮外苑聖德紀念繪畫館銀杏大道", "rail_label": "明治神宮外苑", "target_p": 0.52, "startP": 0.38, "endP": 0.65, "inclusiveEnd": true, "layers": [{"id": "s3-scene", "role": "scene", "src": "assets/layers/s3-scene-3840.webp", "alt": "明治神宮外苑兩側黃金銀杏大道夾道迎接聖德紀念繪畫館圓頂", "tx": [0.8, -0.8], "ty": [0.3, -0.4], "scale": [1.01, 1.055], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s3-mid", "role": "mid", "src": "assets/layers/s3-mid-3840.webp", "tx": [0.0, 4.4], "ty": [0.0, 3.2], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.7, 0.5, "pos", "pos"]}, {"id": "s3-near", "role": "near", "src": "assets/layers/s3-near-3840.webp", "tx": [0.0, -4.5], "ty": [0.0, 3.2], "scale": [1.01, 1.12], "rmScale": 1.02, "ptr": [0.9, 0.7, "neg", "pos"]}], "copy": {"id": "copy-3", "title": "金黃並木盡頭的繪畫館圓頂", "body": "午後斜陽灑落明治神宮外苑，百株銀杏化作金色迴廊，將視線引向遠端繪畫館圓頂。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.45, 0.475], "fadeOut": [0.575, 0.6]}}, {"id": "scene-4", "aria": "小石川後樂園江戶庭園紅楓池影", "rail_label": "小石川後樂園", "target_p": 0.73, "startP": 0.6, "endP": 0.86, "inclusiveEnd": true, "layers": [{"id": "s4-scene", "role": "scene", "src": "assets/layers/s4-scene-3840.webp", "alt": "小石川後樂園火紅與金黃交織的楓枝垂向碧綠庭園池水", "tx": [-0.8, 0.8], "ty": [0.2, -0.3], "scale": [1.01, 1.055], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s4-mid", "role": "mid", "src": "assets/layers/s4-mid-3840.webp", "tx": [0.0, -4.6], "ty": [0.0, 2.8], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.7, 0.5, "neg", "pos"]}, {"id": "s4-near", "role": "near", "src": "assets/layers/s4-near-3840.webp", "hideAtP": 0.809, "useSceneT": false, "tx": [0.0, 5.2], "ty": [0.0, -3.2], "scale": [1.0, 1.11], "rmScale": 1.01, "ptr": [0.9, 0.7, "pos", "neg"]}], "copy": {"id": "copy-4", "title": "江戶庭園裡層疊的朱紅楓影", "body": "轉入都心百年名園小石川後樂園，層層遞進的紅黃楓葉越過青苔草坡垂向池面，收下最濃郁的深秋層次。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.665, 0.69], "fadeOut": [0.785, 0.81]}}, {"id": "scene-5", "aria": "麻布台之丘藍調東京鐵塔暮色", "rail_label": "麻布台之丘", "target_p": 0.96, "startP": 0.81, "endP": 1.0, "layers": [{"id": "s5-scene", "role": "scene", "src": "assets/layers/s5-scene-3840.webp", "alt": "從麻布台之丘高空俯瞰藍調暮色中點燈的朱紅東京鐵塔與東京灣天際線", "tx": [0.7, -0.7], "ty": [0.0, 0.0], "scale": [1.01, 1.05], "rmScale": 1.02, "ptr": [-0.45, -0.35]}, {"id": "s5-mid", "role": "mid", "src": "assets/layers/s5-mid-3840.webp", "tx": [0.0, 4.4], "ty": [0.0, 3.6], "scale": [1.0, 1.06], "rmScale": 1.0, "ptr": [0.7, 0.5, "pos", "pos"]}, {"id": "s5-near", "role": "near", "src": "assets/layers/s5-near-3840.webp", "tx": [0.0, 4.8], "ty": [0.0, 2.8], "scale": [1.0, 1.11], "rmScale": 1.01, "ptr": [0.9, 0.7, "pos", "pos"]}], "copy": {"id": "copy-5", "title": "藍調時刻，向東京鐵塔道晚安", "body": "登上麻布台之丘高空觀景台，整座城市漸次亮起暖燈，橘紅東京鐵塔在暮藍天幕下為九日旅程畫下餘韻悠長的句點。", "position": "top-left", "theme": "light", "wash": "sky", "fadeIn": [0.87, 0.9], "fadeOut": null}}], "wipes": []};</script>
+  <script src="app.js"></script>
+</body>
+</html>

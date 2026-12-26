@@ -379,6 +379,7 @@ def create_lower_left_caption_png(
     y_ratio: float = 0.655,
     font_scale: float = 1.0,
     tight_crop: bool = False,
+    bg_alpha: int = 178,
 ) -> Tuple[int, int]:
     is_vertical = height > width
 
@@ -440,29 +441,43 @@ def create_lower_left_caption_png(
         bar_y1 = y_pos + max(1, int(round(4 * s)))
         bar_y2 = int(round(y_pos + font.size * 1.02))
 
+    eff_alpha = int(max(0, min(255, bg_alpha)))
+    high_contrast = eff_alpha >= 200
     base = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(base)
-    tw = measure_tracked_text(bd, text, font, tracking)
+    _measure_d = ImageDraw.Draw(base)
+    tw = measure_tracked_text(_measure_d, text, font, tracking)
     text_x = x_box + pad_x + bar_w + int(round(pad_x * 0.55))
     box_x1 = x_box
     box_x2 = int(round(text_x + tw + pad_x))
-
+    if high_contrast:
+        pill_shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        psd = ImageDraw.Draw(pill_shadow)
+        pill_off = max(2, int(round(4 * s)))
+        psd.rounded_rectangle(
+            [box_x1, box_y1 + pill_off, box_x2, box_y2 + pill_off],
+            radius=radius,
+            fill=(0, 0, 0, 128),
+        )
+        pill_shadow = pill_shadow.filter(ImageFilter.GaussianBlur(radius=max(3, int(round(8 * s)))))
+        base = Image.alpha_composite(base, pill_shadow)
+    bd = ImageDraw.Draw(base)
     bd.rounded_rectangle(
         [box_x1, box_y1, box_x2, box_y2],
         radius=radius,
-        fill=(10, 12, 16, 178),
-        outline=(255, 255, 255, 52),
+        fill=(10, 12, 16, eff_alpha),
+        outline=(255, 255, 255, 76 if high_contrast else 52),
         width=max(1, int(round(2 * s))),
     )
     bd.rectangle(
         [x_box + pad_x, bar_y1, x_box + pad_x + bar_w, bar_y2],
-        fill=(255, 224, 170, 240),
+        fill=(255, 224, 170, 248 if high_contrast else 240),
     )
 
     shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     sd = ImageDraw.Draw(shadow)
-    sh_off = max(1, int(round(2 * s)))
-    draw_tracked_text(sd, text, font, tracking, text_x + sh_off, y_pos + sh_off, (0, 0, 0, 210), align="left")
+    sh_off = max(2, int(round(3 * s))) if high_contrast else max(1, int(round(2 * s)))
+    sh_alpha = 242 if high_contrast else 210
+    draw_tracked_text(sd, text, font, tracking, text_x + sh_off, y_pos + sh_off, (0, 0, 0, sh_alpha), align="left")
     shadow = shadow.filter(ImageFilter.GaussianBlur(radius=max(1, int(round(3 * s)))))
 
     fg = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -537,6 +552,7 @@ def create_outro_png(
     height: int = TARGET_HEIGHT,
     font_scale: float = 1.0,
     tight_crop: bool = False,
+    bg_alpha: int = 178,
 ) -> Tuple[int, int]:
     is_vertical = height > width
     if is_vertical:

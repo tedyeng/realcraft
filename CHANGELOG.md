@@ -22,6 +22,17 @@ This project follows [Semantic Versioning](https://semver.org/).
     - Integrated opt-in `--publish` (plus `--dry-run`, `--privacy`, `--publish-at`, `--schedule-interval`, `--playlist`, `--cross-link`, `--allow-preview`, `--yes`) into `run_theme_cli` (`reelcraft/cli.py`), blocking `--preview --publish` unless `--allow-preview`, failing fast on invalid `--schedule-interval`, running `--thumbnails` before publishing, and passing the 4K master `_4K.mp4` path instead of `_720p.mp4`/`_1080p.mp4` share files.
     - Added multi-edition batch support (`--edition short,A` or `all`) and `publish_rendered_editions()` in `reelcraft/youtube/cli.py` with upfront preflight & duplicate checks, `compute_staggered_publish_times()`, and idempotent Read-Modify-Write sibling cross-linking (`append_cross_links_to_description()`).
     - Added comprehensive offline unit tests in `tests/test_youtube_publish.py`.
+  - **Live Verification & Setup Docs Update (2026-12-25)**:
+    - Verified end-to-end YouTube publishing on macOS Apple Silicon (`publish auth` PKCE loopback → 16 MiB chunked resumable upload of a 273.2 MB 4K60 9:16 Short → `processingDetails` polling → automatic custom thumbnail upload).
+    - Updated `docs/07-youtube-api-setup.md` for the new Google Auth Platform UI (`測試使用者` / `403: access_denied` troubleshooting, `品牌` page requirements for `In production`, Desktop App checkbox note, and YouTube ≥ 10s chapter check).
+- **Clip Speed Control & High-Contrast Caption Pill (`reelcraft/models.py`, `reelcraft/cache.py`, `reelcraft/overlays.py`, `reelcraft/renderer.py`)**:
+  - Added optional `speed: float = 1.0` to `clip(...)` with cache key (`spd`), `setpts`, and `atempo` support.
+  - Added optional `caption_bg_alpha: int = 178` to `ThemeProject` and `create_lower_left_caption_png(..., bg_alpha=...)` with soft outer pill drop shadow and strengthened text shadow when `bg_alpha >= 200` for backlit legibility.
+- **2024 Tokyo Ginkgo Reels (`projects/*_2024_reel.py`)**:
+  - Added 4 native 9:16 4K60 HDR Reels (`jingu_gaien_2024_reel.py`, `teamlab_planets_2024_reel.py`, `mt_takao_2024_reel.py`, `imperial_inui_2024_reel.py`) with synced timeline docs under `docs/themes/` and updated `projects/README.md` (35 completed themes total).
+
+### Fixed
+- **`tests/test_youtube_publish.py`**: Joined the loopback helper thread before asserting OAuth callback status codes in `test_auth_dir_permissions_https_uris_and_loopback_rejects_bad_state_without_aborting`, eliminating a race condition.
 
 ---
 

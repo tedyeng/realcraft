@@ -408,6 +408,20 @@ body.is-mobile-canvas .stage-canvas {
   padding-top: 9%;
 }
 
+.cover-title-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 64% 38% at 50% 54%,
+    rgba(14, 14, 12, 0.56) 0%,
+    rgba(14, 14, 12, 0.24) 56%,
+    rgba(14, 14, 12, 0) 100%
+  );
+}
+
 @keyframes coverSettle {
   from {
     opacity: 0;
@@ -429,6 +443,7 @@ body.is-mobile-canvas .stage-canvas {
   line-height: 1.04;
   letter-spacing: 0.14em;
   color: var(--ink-light);
+  text-shadow: 0 4px 26px rgba(10, 12, 14, 0.62), 0 1px 4px rgba(10, 12, 14, 0.72);
   text-align: center;
   user-select: none;
   animation: coverSettle 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;

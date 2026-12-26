@@ -171,6 +171,8 @@ def build_clip_cache_key(
         key_dict["still_mode"] = "subpixel_v2"
     if bool(item.get("stabilize", False)):
         key_dict["stab"] = True
+    if abs(float(item.get("speed", 1.0)) - 1.0) > 1e-4:
+        key_dict["spd"] = round(float(item["speed"]), 4)
     key_str = json.dumps(key_dict, sort_keys=True)
     h_key = hashlib.md5(key_str.encode("utf-8")).hexdigest()[:16]
     return key_dict, h_key
@@ -198,6 +200,10 @@ def build_clip_vf(
 
     if item.get("exposure"):
         vf_parts.append(item["exposure"])
+
+    speed = float(item.get("speed", 1.0))
+    if abs(speed - 1.0) > 1e-4:
+        vf_parts.append(f"setpts=PTS/{speed:.4f}")
 
     vf_parts.append(
         f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
@@ -552,9 +558,13 @@ def get_cached_clip(
         dur = item["dur"]
         is_image = src_path.suffix.lower() in IMAGE_SUFFIXES
 
+        speed = float(item.get("speed", 1.0))
+        src_dur = (dur * speed) if abs(speed - 1.0) > 1e-4 else dur
+        atempo_prefix = f"atempo={max(0.5, min(2.0, speed)):.4f}," if abs(speed - 1.0) > 1e-4 else ""
+
         vf_str = build_clip_vf(item, target_w=target_w, target_h=target_h, target_fps=target_fps, lut_path=lut_path)
         af_str = (
-            f"aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{dur:.3f},"
+            f"{atempo_prefix}aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=0:{dur:.3f},"
             f"afade=t=in:st=0:d=0.025,afade=t=out:st={max(0.0, dur - 0.025):.3f}:d=0.025"
         )
 
@@ -575,7 +585,7 @@ def get_cached_clip(
                 )
             else:
                 _, src_has_audio = probe_stream_info(src_path)
-                cmd = [FFMPEG_BIN, "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(src_path)]
+                cmd = [FFMPEG_BIN, "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{src_dur:.3f}", "-i", str(src_path)]
                 if src_has_audio:
                     cmd += ["-map", "0:v:0", "-map", "0:a:0", "-vf", vf_str, "-af", af_str]
                 else:
