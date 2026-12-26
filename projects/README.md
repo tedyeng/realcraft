@@ -2,8 +2,8 @@
 
 本目錄收錄所有 ReelCraft 獨立影片主題設定檔、GPX 軌跡片尾設定檔、2.5D 視差微網站專案設定與新主題起始範本，與核心算圖引擎完全解耦。
 
-目前共收錄 **40 個檔案**：
-- **31 支完成影片主題（`*.py`）**：20 支 **16:9 橫式** 4K 紀錄片／微電影 ＋ 11 支 **9:16 直式** Reels / YouTube Shorts
+目前共收錄 **44 個檔案**：
+- **35 支完成影片主題（`*.py`）**：20 支 **16:9 橫式** 4K 紀錄片／微電影 ＋ 15 支 **9:16 直式** Reels / YouTube Shorts
 - **5 份 GPX 軌跡片尾設定檔（`*_gpx.json`）**：供 `gpx_map_outro.py` / `reelcraft gpx` 生成 4K 動態地圖片尾
 - **3 份 2.5D 視差微網站設定檔（`*_parallax.json`）**：供 `reelcraft parallax` 建構 4K 視差互動展覽網站與錄製序章影片
 - **1 份新主題起始範本（`theme_template.py`）**：複製即可建立新旅程專案
@@ -34,6 +34,10 @@
 | [showa_kinen_2026_reel.py](./showa_kinen_2026_reel.py) | **昭和記念公園 · 金秋銀杏**（直式短影音）<br>原生直拍銀杏隧道、運河噴水池紅蜻蜓點水與復古遊園小火車 | 9:16 直式滿版<br>`classic_center` | `reel`：12 鏡，約 `35.8s` | 3 款 1080×1920 IG 封面；[個案文件](../docs/themes/showa_kinen_2026_reel.md) |
 | [jindaiji_2026_reel.py](./jindaiji_2026_reel.py) | **深大寺 · 東京秘境**<br>古剎山門、不動の滝、表參道古茶屋紅燈籠與玫瑰花手水餘韻收尾 | 9:16 直式滿版<br>`classic_center` | `reel`：11 鏡，約 `35.4s` | 112 BPM 木吉他踩點硬切；4 款 IG 封面；[個案文件](../docs/themes/jindaiji_2026_reel.md) |
 | [jindai_botanical_2026_reel.py](./jindai_botanical_2026_reel.py) | **神代植物公園 · 秋日花海**<br>深大寺門入園→歐風噴水池與秋日玫瑰園→熱帶植物大溫室 | 9:16 直式滿版<br>`classic_center` | `reel`：14 鏡，約 `36.8s` | 與深大寺順遊動線一氣呵成；4 款 IG 封面；[個案文件](../docs/themes/jindai_botanical_2026_reel.md) |
+| [jingu_gaien_2024_reel.py](./jingu_gaien_2024_reel.py) | **明治神宮外苑 · 金秋銀杏（日與夜）**<br>午後晴空銀杏大道、黃昏逆光剪影到藍調夜間點燈 | 9:16 直式滿版<br>`classic_center` | `short`：12 鏡，約 `42.5s` | 穿插 Sony 33MP 全幅照、`speed=0.72`＋防手震藍調夜景；2 款 IG 封面；[時間軸](../docs/themes/jingu_gaien_2024_reel_timeline.md) |
+| [teamlab_planets_2024_reel.py](./teamlab_planets_2024_reel.py) | **豐洲 teamLab Planets · 光影花海**<br>水晶宇宙、變色光球、漂浮花之穹頂與蘭花鏡面空間 | 9:16 直式滿版<br>`classic_center` | `short`：14 鏡，約 `41.0s` | 沉浸光影與暗場曝光精修；2 款 IG 封面；[時間軸](../docs/themes/teamlab_planets_2024_reel_timeline.md) |
+| [mt_takao_2024_reel.py](./mt_takao_2024_reel.py) | **高尾山 · 紅葉登山一日旅**<br>高尾山超陡纜車、吊椅賞楓互動到藥王院紅楓古剎 | 9:16 直式滿版<br>`classic_center` | `short`：14 鏡，約 `44.0s` | 吊椅人聲強化與 2 條繁中對話字幕；2 款 IG 封面；[時間軸](../docs/themes/mt_takao_2024_reel_timeline.md) |
+| [imperial_inui_2024_reel.py](./imperial_inui_2024_reel.py) | **皇居乾通り · 金秋紅葉 × 日比谷公園**<br>富士見櫓紅楓開場、乾門銀杏與護城河倒影、日比谷百年大銀杏與大噴水池收尾 | 9:16 直式滿版<br>`classic_center` | `short`：14 鏡，約 `50.6s` | 實機驗證 `reelcraft publish` 4K Shorts 上傳＋自動封面；2 款 IG 封面；[時間軸](../docs/themes/imperial_inui_2024_reel_timeline.md) |
 
 ---
 
