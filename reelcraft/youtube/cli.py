@@ -8,7 +8,10 @@ from typing import Dict, List, Optional, Tuple
 
 from reelcraft.curator import DEFAULT_VLM_MODEL
 from reelcraft.models import ThemeProject
-from reelcraft.publish_common import confirm_action as _confirm_action
+from reelcraft.publish_common import (
+    confirm_action as _confirm_action,
+    redact_secret,
+)
 from reelcraft.youtube.auth import (
     DEFAULT_YOUTUBE_SCOPES,
     fetch_authenticated_channel,
@@ -372,18 +375,14 @@ def publish_rendered_editions(
         if schedule_interval is not None:
             raise ValueError("Instagram Graph API 不支援錯開排程（`--schedule-interval`）。")
         from reelcraft.instagram.cli import publish_rendered_editions_ig
-        from reelcraft.instagram.metadata import resolve_ig_video_path
 
         ig_targets: List[Tuple[Optional[str], Path]] = []
         warn_map: Dict[str, str] = {}
         for ed_k, v_path in rendered_targets:
-            if project is not None and ed_k in project.editions:
-                ig_path, warn = resolve_ig_video_path(project, ed_k, prefer_4k=prefer_4k)
-                ig_targets.append((ed_k, ig_path))
-                if warn:
-                    warn_map[ed_k] = warn
-            else:
-                ig_targets.append((ed_k, v_path))
+            ig_path, warn = _resolve_ig_target_path(project, ed_k, v_path, prefer_4k=prefer_4k)
+            ig_targets.append((ed_k, ig_path))
+            if warn and ed_k is not None:
+                warn_map[ed_k] = warn
         return publish_rendered_editions_ig(
             project,
             ig_targets,
@@ -432,6 +431,7 @@ def publish_rendered_editions(
             thumb_offset=thumb_offset,
             preview_thumbs=preview_thumbs,
             no_preview_thumbs=no_preview_thumbs,
+            auto_optimize=auto_optimize,
         )
 
     yt_poll_interval = 8.0 if poll_interval is None else float(poll_interval)
@@ -564,6 +564,24 @@ def publish_rendered_editions(
     return uploaded_batch
 
 
+def _resolve_ig_target_path(
+    project: Optional[ThemeProject],
+    ed_k: Optional[str],
+    v_path: Path,
+    *,
+    prefer_4k: bool = False,
+) -> Tuple[Path, Optional[str]]:
+    """Use `resolve_ig_video_path()` only for default `<stem>_4K.mp4` paths; preserve explicit/preview paths."""
+    from reelcraft.instagram.metadata import resolve_ig_video_path
+
+    candidate = Path(v_path).expanduser()
+    if project is not None and ed_k is not None and ed_k in project.editions:
+        default_4k = (project.output_dir / f"{project.editions[ed_k].output_stem}_4K.mp4").expanduser()
+        if candidate.resolve() == default_4k.resolve():
+            return resolve_ig_video_path(project, ed_k, prefer_4k=prefer_4k)
+    return candidate, None
+
+
 def _filter_vertical_ig_targets(
     project: Optional[ThemeProject],
     rendered_targets: List[Tuple[str, Path]],
@@ -571,16 +589,12 @@ def _filter_vertical_ig_targets(
     prefer_4k: bool = False,
 ) -> Tuple[List[Tuple[Optional[str], Path]], Dict[str, str]]:
     """Select only vertical (`height > width`) targets for Instagram under `--platform all`."""
-    from reelcraft.instagram.metadata import resolve_ig_video_path
     from reelcraft.publish_common import probe_video_details
 
     ig_targets: List[Tuple[Optional[str], Path]] = []
     warn_map: Dict[str, str] = {}
     for ed_k, yt_path in rendered_targets:
-        if project is not None and ed_k in project.editions:
-            ig_path, warn = resolve_ig_video_path(project, ed_k, prefer_4k=prefer_4k)
-        else:
-            ig_path, warn = yt_path, None
+        ig_path, warn = _resolve_ig_target_path(project, ed_k, yt_path, prefer_4k=prefer_4k)
 
         probe_target = ig_path if ig_path.is_file() else yt_path
         if not probe_target.is_file():
@@ -1011,17 +1025,18 @@ def main(argv: Optional[List[str]] = None) -> None:
     )
     sub = parser.add_subparsers(dest="subcommand", required=True)
 
+    from reelcraft.instagram.cli import (
+        add_ig_auth_arguments,
+        add_ig_resolution_arguments,
+        add_ig_upload_arguments,
+    )
+
     p_auth = sub.add_parser("auth", help="執行授權或匯入 Token 並驗證帳號（yt / ig）")
     p_auth.add_argument("--platform", choices=("yt", "ig", "all"), default="yt", help="目標平台（預設 yt；auth 不支援 all）")
     p_auth.add_argument("--client-secret", type=Path, default=None, help="YouTube Desktop App client_secret.json 路徑")
     p_auth.add_argument("--token-path", type=Path, default=None, help="token.json 儲存路徑")
     p_auth.add_argument("--timeout", type=float, default=180.0, help="等待 YouTube 瀏覽器授權回呼逾時秒數（預設 180）")
-    p_auth.add_argument("--token", type=str, default=None, help="[IG] Access Token（未提供時採隱藏互動輸入）")
-    p_auth.add_argument("--user-id", type=str, default=None, help="[IG] Instagram User ID（facebook_login 模式必填）")
-    p_auth.add_argument("--auth-mode", choices=("facebook_login", "instagram_login"), default=None, help="[IG] 授權模式（依前綴自動推斷）")
-    p_auth.add_argument("--graph-base-url", type=str, default=None, help="[IG] 覆寫 Graph API Host（須為 https://）")
-    p_auth.add_argument("--verify-only", action="store_true", help="[IG] 僅驗證既有 token.json")
-    p_auth.add_argument("--refresh", action="store_true", help="[IG] 手動觸發 instagram_login Token 續期")
+    add_ig_auth_arguments(p_auth, prefix="[IG] ")
 
     p_draft = sub.add_parser("draft", help="解析主題文件／時間軸（或搭配 --ai）產出可編輯發布草稿 JSON")
     p_draft.add_argument("--platform", choices=("yt", "ig", "all"), default="yt", help="目標平台（預設 yt；draft 不支援 all）")
@@ -1029,7 +1044,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_draft.add_argument("--edition", type=str, default=None, help="主題版本鍵名（例如 short, A, B, C）")
     p_draft.add_argument("--ai", action="store_true", help="使用 Gemini 生成平台專屬文案草稿")
     p_draft.add_argument("--vlm-model", type=str, default=DEFAULT_VLM_MODEL, help=f"Gemini 模型名稱（預設 {DEFAULT_VLM_MODEL}）")
-    p_draft.add_argument("--prefer-4k", action="store_true", help="[IG] 草稿指向 _4K.mp4")
+    add_ig_resolution_arguments(p_draft, prefix="[IG] ")
     p_draft.add_argument("--out", type=Path, default=None, help="草稿 JSON 輸出路徑")
 
     p_up = sub.add_parser("upload", help="執行預檢並上傳至 YouTube / Instagram Reels（支援 --platform all）")
@@ -1049,12 +1064,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_up.add_argument("--playlist", type=str, default=None, help="[YT] 上傳後加入指定名稱或 ID 之播放清單")
     p_up.add_argument("--create-playlist", action="store_true", help="[YT] 找不到指定播放清單時自動建立")
     p_up.add_argument("--cross-link", action="store_true", help="[YT] 多版本批次上傳完畢後，以 Read-Modify-Write 在說明欄自動互連其他版本連結")
-    p_up.add_argument("--thumb-offset", type=str, default=None, help="[IG] 封面時間（如 4.5s、4500ms 或 4500；預設 3000ms）")
-    p_up.add_argument("--preview-thumbs", action="store_true", help="[IG] 非 dry-run 時亦產出候選封面條 JPG")
-    p_up.add_argument("--no-preview-thumbs", action="store_true", help="[IG] dry-run 時略過自動產出候選封面條 JPG")
-    p_up.add_argument("--prefer-4k", action="store_true", help="[IG] 強制選用 _4K.mp4（預設選用實測相容的 _1080p.mp4）")
-    p_up.add_argument("--prefer-1080p", action="store_true", help="[IG] 顯式選用 _1080p.mp4（預設行為）")
-    p_up.add_argument("--no-auto-optimize", action="store_true", help="[IG] 停用 >28MB / >12Mbps 自動壓製輕量暫存檔")
+    add_ig_upload_arguments(p_up, prefix="[IG] ")
     p_up.add_argument("--allow-preview", action="store_true", help="允許上傳 _PREVIEW 或 720p 檔案")
     p_up.add_argument("--dry-run", action="store_true", help="僅執行預檢並印出 API Payload（IG 預設自動產出候選封面條 JPG），不上傳")
     p_up.add_argument("--yes", "-y", action="store_true", help="跳過上傳前互動確認")
@@ -1124,5 +1134,6 @@ def main(argv: Optional[List[str]] = None) -> None:
                 raise ValueError("`publish update` 僅支援 `--platform yt`（Instagram API 不支援事後編輯）。")
             _cmd_update(args)
     except (FileNotFoundError, LookupError, RuntimeError, TimeoutError, ValueError) as exc:
-        print(f"[錯誤] {exc}", file=sys.stderr)
+        safe_msg = redact_secret(str(exc), getattr(args, "token", None))
+        print(f"[錯誤] {safe_msg}", file=sys.stderr)
         sys.exit(1)

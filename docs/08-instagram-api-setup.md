@@ -51,8 +51,8 @@
 
 ```bash
 # 1. 產出 IG 專屬發布草稿 JSON（優先擷取 docs/themes/<id>.md 的 ### Instagram Reels 區塊；可選 --ai）
-.venv/bin/reelcraft publish draft jindaiji_2026_reel --platform ig --edition short
-.venv/bin/reelcraft publish draft jindaiji_2026_reel --platform ig --edition short --ai
+.venv/bin/reelcraft publish draft jindaiji_2026_reel --platform ig --edition reel
+.venv/bin/reelcraft publish draft jindaiji_2026_reel --platform ig --edition reel --ai
 
 # 2. 預檢 IG 上傳 Payload（--platform ig --dry-run 預設自動產出 6 幀候選封面條 JPG；加 --no-preview-thumbs 可略過）
 .venv/bin/reelcraft publish upload inokashira_park_2024_reel --platform ig --edition short --dry-run
@@ -64,7 +64,7 @@
 .venv/bin/reelcraft publish upload hakuba_happo_2026 --platform all --edition short,A --dry-run
 
 # 5. 算圖＋縮圖＋跨平台發布一條龍
-.venv/bin/reelcraft render jindaiji_2026_reel --edition short --thumbnails --sync-doc --publish --platform all --dry-run
+.venv/bin/reelcraft render jindaiji_2026_reel --edition reel --thumbnails --sync-doc --publish --platform all --dry-run
 
 # 6. 查詢容器轉檔狀態或已發布貼文 permalink
 .venv/bin/reelcraft publish status <CONTAINER_OR_MEDIA_ID> --platform ig

@@ -178,7 +178,7 @@ cp .env.example .env && chmod 600 .env
 # 8. publish：統一多平台發布（YouTube / Instagram Reels；--platform {yt,ig,all}，預設 yt；詳見 docs/07 & docs/08）
 .venv/bin/reelcraft publish auth [--platform yt|ig]
 .venv/bin/reelcraft publish draft hakuba_happo_2026 --edition short [--ai]
-.venv/bin/reelcraft publish draft jindaiji_2026_reel --platform ig --edition short [--ai]
+.venv/bin/reelcraft publish draft jindaiji_2026_reel --platform ig --edition reel [--ai]
 .venv/bin/reelcraft publish upload hakuba_happo_2026 --edition short,A --publish-at "2027-01-01T18:00:00+08:00" --schedule-interval 24 --cross-link --dry-run
 .venv/bin/reelcraft publish upload inokashira_park_2024_reel --platform ig --edition short --dry-run
 .venv/bin/reelcraft publish upload hakuba_happo_2026 --platform all --edition short,A --dry-run

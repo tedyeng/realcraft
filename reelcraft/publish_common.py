@@ -8,8 +8,9 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
+import urllib.request
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Sequence
 
 from reelcraft.curator import parse_dotenv_file
 from reelcraft.models import FFPROBE_BIN, REPO_ROOT
@@ -35,13 +36,62 @@ def resolve_config_path(
     return default_path.expanduser()
 
 
-def validate_https_url(url: str, label: str) -> str:
-    """Validate that a URL uses HTTPS with a non-empty host."""
+def validate_https_url(
+    url: str,
+    label: str,
+    *,
+    allowed_host_suffixes: Optional[Sequence[str]] = None,
+) -> str:
+    """Validate that a URL uses HTTPS with a non-empty host (and optional host allowlist)."""
     cleaned = str(url or "").strip()
     parsed = urllib.parse.urlparse(cleaned)
-    if parsed.scheme.lower() != "https" or not parsed.netloc:
+    host = (parsed.hostname or "").strip().lower()
+    if parsed.scheme.lower() != "https" or not parsed.netloc or not host:
         raise ValueError(f"{label} 必須使用 https:// URL（收到：{url!r}）。")
+    if allowed_host_suffixes is not None:
+        allowed = False
+        for raw_entry in allowed_host_suffixes:
+            entry = str(raw_entry or "").strip().lower()
+            if not entry:
+                continue
+            if entry.startswith("."):
+                if host.endswith(entry) and len(host) > len(entry):
+                    allowed = True
+                    break
+            elif host == entry:
+                allowed = True
+                break
+        if not allowed:
+            allow_text = ", ".join(allowed_host_suffixes)
+            raise ValueError(f"{label} 主機不在允許清單中（host={host!r}，允許：{allow_text}）。")
     return cleaned
+
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Disable automatic HTTP redirects so 3xx responses never forward body or Authorization headers off-origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+    def http_error_301(self, req, fp, code, msg, headers):
+        return None
+
+    def http_error_302(self, req, fp, code, msg, headers):
+        return None
+
+    def http_error_303(self, req, fp, code, msg, headers):
+        return None
+
+    def http_error_307(self, req, fp, code, msg, headers):
+        return None
+
+    def http_error_308(self, req, fp, code, msg, headers):
+        return None
+
+
+def build_no_redirect_opener() -> urllib.request.OpenerDirector:
+    """Create a urllib opener that surfaces 3xx responses (including 308) as HTTPError."""
+    return urllib.request.build_opener(NoRedirectHandler())
 
 
 def redact_secret(text: str, *secrets: Optional[str]) -> str:

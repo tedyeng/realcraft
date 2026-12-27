@@ -33,6 +33,7 @@ from reelcraft.instagram.draft import (
     default_ig_draft_path,
     generate_ig_ai_copy,
     parse_ig_reels_section,
+    resolve_ig_caption_from_project,
 )
 from reelcraft.instagram.history import (
     DEFAULT_HISTORY_PATH,
@@ -42,10 +43,10 @@ from reelcraft.instagram.history import (
     resolve_ig_history_path,
 )
 from reelcraft.instagram.metadata import (
+    DEFAULT_OPTIMIZED_CACHE_DIR,
     DEFAULT_THUMB_OFFSET_MS,
     IG_AUTO_OPTIMIZE_MAX_BITRATE,
     IG_AUTO_OPTIMIZE_MAX_BYTES,
-    IG_TARGET_UPLOAD_BYTES,
     IG_WARN_MAX_BITRATE,
     IG_WARN_MAX_BYTES,
     IG_WARN_MAX_WIDTH,
@@ -58,6 +59,7 @@ from reelcraft.instagram.metadata import (
     count_hashtags,
     generate_cover_strip,
     needs_ig_upload_optimization,
+    optimized_upload_cache_path,
     parse_thumb_offset_ms,
     resolve_ig_video_path,
     select_ig_transcode_profile,
@@ -65,6 +67,7 @@ from reelcraft.instagram.metadata import (
     validate_ig_upload_request,
 )
 from reelcraft.instagram.uploader import (
+    ALLOWED_IG_UPLOAD_HOSTS,
     CONTAINER_TTL_SEC,
     DEFAULT_SESSION_CACHE_DIR,
     DEFAULT_UPLOAD_CHUNK_SIZE,
@@ -83,12 +86,14 @@ from reelcraft.instagram.uploader import (
 )
 
 __all__ = [
+    "ALLOWED_IG_UPLOAD_HOSTS",
     "AUTO_REFRESH_THRESHOLD_SEC",
     "CONTAINER_TTL_SEC",
     "DEFAULT_AUTH_MODE",
     "DEFAULT_CONFIG_DIR",
     "DEFAULT_GRAPH_BASE_URLS",
     "DEFAULT_HISTORY_PATH",
+    "DEFAULT_OPTIMIZED_CACHE_DIR",
     "DEFAULT_SESSION_CACHE_DIR",
     "DEFAULT_THUMB_OFFSET_MS",
     "DEFAULT_TOKEN_PATH",
@@ -97,7 +102,6 @@ __all__ = [
     "IG_AUTO_OPTIMIZE_MAX_BYTES",
     "IG_GRAPH_API_VERSION",
     "IG_REFRESH_TOKEN_URL",
-    "IG_TARGET_UPLOAD_BYTES",
     "IG_WARN_MAX_BITRATE",
     "IG_WARN_MAX_BYTES",
     "IG_WARN_MAX_WIDTH",
@@ -132,6 +136,7 @@ __all__ = [
     "load_session_checkpoint",
     "main",
     "needs_ig_upload_optimization",
+    "optimized_upload_cache_path",
     "parse_ig_reels_section",
     "parse_thumb_offset_ms",
     "publish_reels_container",
@@ -139,6 +144,7 @@ __all__ = [
     "query_rupload_offset",
     "record_ig_upload_step",
     "refresh_ig_token",
+    "resolve_ig_caption_from_project",
     "resolve_ig_history_path",
     "resolve_ig_token_path",
     "resolve_ig_video_path",

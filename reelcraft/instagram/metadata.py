@@ -1,6 +1,8 @@
 """Instagram Reels metadata validation, companion video resolution, `thumb_offset`, and cover strip generator."""
 
+import hashlib
 import math
+import os
 import re
 import subprocess
 import tempfile
@@ -30,9 +32,10 @@ IG_WARN_MAX_WIDTH = 1920
 IG_WARN_MAX_BITRATE = 25_000_000
 IG_WARN_MAX_BYTES = 300 * 1024 * 1024
 
+DEFAULT_OPTIMIZED_CACHE_DIR = Path.home() / ".cache" / "reelcraft" / "instagram" / "optimized"
+
 IG_AUTO_OPTIMIZE_MAX_BYTES = 28 * 1024 * 1024
 IG_AUTO_OPTIMIZE_MAX_BITRATE = 12_000_000
-IG_TARGET_UPLOAD_BYTES = 24 * 1024 * 1024
 
 IG_1080P60_MAX_DURATION_SEC = 42.0
 IG_1080P30_MAX_DURATION_SEC = 48.0
@@ -443,10 +446,29 @@ def build_ig_transcode_command(src_path: Path, probe: dict, out_path: Path) -> L
     return cmd
 
 
+def optimized_upload_cache_path(
+    src_path: Path,
+    file_fingerprint: str,
+    profile_label: str,
+    cache_dir: Path = DEFAULT_OPTIMIZED_CACHE_DIR,
+) -> Path:
+    """Return a deterministic cache path for an auto-optimized IG upload MP4."""
+    safe_label = re.sub(r"[^a-zA-Z0-9_-]+", "", str(profile_label or "opt")) or "opt"
+    raw_key = f"{Path(src_path).resolve()}::{file_fingerprint}::{safe_label}"
+    digest = hashlib.sha256(raw_key.encode("utf-8")).hexdigest()[:24]
+    return Path(cache_dir).expanduser() / f"opt_{digest}_{safe_label}.mp4"
+
+
 def transcode_for_ig_upload(src_path: Path, probe: dict, out_path: Path) -> Path:
-    """Transcode a Reel into a lightweight `<= ~38 MB` H.264 High@L4.2 `+faststart` MP4 for IG `rupload`."""
+    """Atomically transcode a Reel into a lightweight H.264 `+faststart` MP4 for IG `rupload`."""
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    cmd = build_ig_transcode_command(Path(src_path), probe, out)
-    subprocess.run(cmd, check=True)
+    tmp_out = out.with_name(f".{out.stem}.tmp{out.suffix}")
+    try:
+        cmd = build_ig_transcode_command(Path(src_path), probe, tmp_out)
+        subprocess.run(cmd, check=True)
+        os.replace(tmp_out, out)
+    except Exception:
+        tmp_out.unlink(missing_ok=True)
+        raise
     return out

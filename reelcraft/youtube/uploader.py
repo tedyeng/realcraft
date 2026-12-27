@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from reelcraft.publish_common import (
+    NoRedirectHandler,
+    build_no_redirect_opener,
     compute_file_fingerprint,
     compute_metadata_hash,
 )
@@ -52,33 +54,6 @@ WRITABLE_STATUS_FIELDS = (
 )
 
 _RANGE_END_RE = re.compile(r"bytes=\s*0-(\d+)")
-
-
-class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Disable automatic HTTP redirects so 308 Resume Incomplete never forwards body or Bearer token."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-    def http_error_301(self, req, fp, code, msg, headers):
-        return None
-
-    def http_error_302(self, req, fp, code, msg, headers):
-        return None
-
-    def http_error_303(self, req, fp, code, msg, headers):
-        return None
-
-    def http_error_307(self, req, fp, code, msg, headers):
-        return None
-
-    def http_error_308(self, req, fp, code, msg, headers):
-        return None
-
-
-def build_no_redirect_opener() -> urllib.request.OpenerDirector:
-    """Create a urllib opener that surfaces 3xx responses (including 308) as HTTPError."""
-    return urllib.request.build_opener(NoRedirectHandler())
 
 
 def session_checkpoint_path(video_path: Path, session_dir: Path = DEFAULT_SESSION_CACHE_DIR) -> Path:

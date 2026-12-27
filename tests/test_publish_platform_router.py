@@ -234,6 +234,99 @@ class TestPublishPlatformRouter(unittest.TestCase):
             self.assertEqual(captured["thumb_offset"], "4.5s")
             self.assertTrue(captured["no_preview_thumbs"])
 
+    def test_render_preview_allow_preview_ig_preserves_preview_path(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            proj = _make_mixed_project(root)
+            preview_mp4 = root / "mixed_short_PREVIEW.mp4"
+            stale_1080 = root / "mixed_short_1080p.mp4"
+            preview_mp4.write_bytes(b"preview")
+            stale_1080.write_bytes(b"stale")
+            seen_targets = []
+
+            def fake_ig(project, targets, **kwargs):
+                seen_targets.extend(targets)
+                return []
+
+            with patch("reelcraft.instagram.cli.publish_rendered_editions_ig", side_effect=fake_ig):
+                publish_rendered_editions(
+                    proj,
+                    [("short", preview_mp4)],
+                    platform="ig",
+                    allow_preview=True,
+                    dry_run=True,
+                )
+            self.assertEqual(seen_targets, [("short", preview_mp4)])
+
+    def test_upload_all_explicit_video_preserved_for_ig(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            proj = _make_mixed_project(root)
+            custom_mp4 = root / "custom_clip.mp4"
+            default_1080 = root / "mixed_short_1080p.mp4"
+            custom_mp4.write_bytes(b"custom")
+            default_1080.write_bytes(b"default")
+            ig_seen = []
+
+            with patch("reelcraft.cli._load_theme_project", return_value=proj), \
+                 patch("reelcraft.publish_common.probe_video_details", return_value={"width": 1080, "height": 1920, "duration": 20.0, "has_audio": True}), \
+                 patch("reelcraft.youtube.cli.publish_rendered_editions", side_effect=lambda p, t, **kw: (
+                     [{"id": "YT1"}] if kw.get("platform") == "yt" else publish_rendered_editions(p, t, **kw)
+                 )), \
+                 patch("reelcraft.instagram.cli.publish_rendered_editions_ig", side_effect=lambda p, t, **kw: (ig_seen.extend(t) or [{"media_id": "IG1"}])), \
+                 redirect_stdout(io.StringIO()):
+                publish_main(["upload", "mixed_demo", "--platform", "all", "--edition", "short", "--video", str(custom_mp4), "--dry-run"])
+            self.assertEqual(ig_seen, [("short", custom_mp4)])
+
+    def test_upload_all_and_render_forward_no_auto_optimize(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            proj = _make_mixed_project(root)
+            short_4k = root / "mixed_short_4K.mp4"
+            short_1080 = root / "mixed_short_1080p.mp4"
+            short_4k.write_bytes(b"4k")
+            short_1080.write_bytes(b"1080")
+            ig_kwargs = {}
+
+            def fake_ig(p, t, **kw):
+                ig_kwargs.update(kw)
+                return [{"media_id": "IG1"}]
+
+            with patch("reelcraft.publish_common.probe_video_details", return_value={"width": 1080, "height": 1920, "duration": 20.0, "has_audio": True}), \
+                 patch("reelcraft.youtube.cli.publish_rendered_editions", side_effect=lambda p, t, **kw: (
+                     [{"id": "YT1"}] if kw.get("platform") == "yt" else publish_rendered_editions(p, t, **kw)
+                 )), \
+                 patch("reelcraft.instagram.cli.publish_rendered_editions_ig", side_effect=fake_ig), \
+                 redirect_stdout(io.StringIO()):
+                publish_rendered_editions(
+                    proj, [("short", short_4k)], platform="all", auto_optimize=False, dry_run=True,
+                )
+            self.assertFalse(ig_kwargs["auto_optimize"])
+
+            captured = {}
+            with patch("reelcraft.cli.render_edition", return_value=short_4k), \
+                 patch("reelcraft.youtube.cli.publish_rendered_editions", side_effect=lambda p, t, **kw: captured.update(kw) or []):
+                run_theme_cli(
+                    proj,
+                    ["--edition", "short", "--publish", "--platform", "ig", "--no-auto-optimize", "--dry-run"],
+                )
+            self.assertFalse(captured["auto_optimize"])
+
+    def test_main_redacts_token_on_error_and_rejects_conflicting_prefer_flags(self):
+        secret = "IGAA_TOP_SECRET_12345"
+        err = io.StringIO()
+        with patch("reelcraft.instagram.cli.cmd_ig_auth", side_effect=RuntimeError(f"boom {secret}")), \
+             redirect_stderr(err), \
+             self.assertRaises(SystemExit) as ctx:
+            publish_main(["auth", "--platform", "ig", "--token", secret])
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertNotIn(secret, err.getvalue())
+        self.assertIn("***REDACTED***", err.getvalue())
+
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ctx2:
+            publish_main(["upload", "demo", "--platform", "ig", "--prefer-4k", "--prefer-1080p", "--dry-run"])
+        self.assertEqual(ctx2.exception.code, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

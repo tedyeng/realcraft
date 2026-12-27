@@ -13,6 +13,7 @@ from typing import Callable, Optional
 
 from reelcraft.instagram.auth import IG_GRAPH_API_VERSION
 from reelcraft.publish_common import (
+    build_no_redirect_opener,
     compute_file_fingerprint,
     compute_metadata_hash,
     redact_secret,
@@ -20,9 +21,14 @@ from reelcraft.publish_common import (
     write_secure_json,
 )
 
+ALLOWED_IG_UPLOAD_HOSTS = ("rupload.facebook.com", ".facebook.com", ".instagram.com")
 DEFAULT_UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024  # 8 MiB
 DEFAULT_SESSION_CACHE_DIR = Path.home() / ".cache" / "reelcraft" / "instagram" / "sessions"
 CONTAINER_TTL_SEC = 20 * 3600  # Meta containers expire after 24h; refresh proactively at 20h
+
+
+def _validate_upload_uri(upload_uri: str, label: str = "rupload uri") -> str:
+    return validate_https_url(upload_uri, label, allowed_host_suffixes=ALLOWED_IG_UPLOAD_HOSTS)
 
 
 def session_checkpoint_path(video_path: Path, session_dir: Path = DEFAULT_SESSION_CACHE_DIR) -> Path:
@@ -59,7 +65,7 @@ def save_session_checkpoint(
     now = (created_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     payload = {
         "container_id": str(container_id),
-        "upload_uri": validate_https_url(upload_uri, "upload_uri"),
+        "upload_uri": _validate_upload_uri(upload_uri, "upload_uri"),
         "file_fingerprint": str(file_fingerprint),
         "metadata_hash": str(metadata_hash),
         "video_path": str(Path(video_path).resolve()),
@@ -110,7 +116,7 @@ def load_session_checkpoint(
         clear_session_checkpoint(path)
         return None
     try:
-        validate_https_url(upload_uri, "upload_uri")
+        _validate_upload_uri(upload_uri, "upload_uri")
     except ValueError:
         clear_session_checkpoint(path)
         return None
@@ -177,7 +183,7 @@ def _graph_request_json(
 
     req = urllib.request.Request(validated_url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with build_no_redirect_opener().open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         try:
@@ -244,20 +250,20 @@ def init_reels_container(
     if not container_id or not upload_uri:
         safe = redact_secret(json.dumps(res, ensure_ascii=False), token)
         raise RuntimeError(f"建立 Reels 容器缺少 `id` 或 `uri`：{safe}")
-    validate_https_url(upload_uri, "rupload uri")
+    _validate_upload_uri(upload_uri, "rupload uri")
     return {"id": container_id, "uri": upload_uri}
 
 
 def query_rupload_offset(upload_uri: str, access_token: str, *, timeout: float = 30.0) -> int:
     """Query the byte offset already received by `rupload.facebook.com` for an upload URI."""
-    validated_uri = validate_https_url(upload_uri, "rupload uri")
+    validated_uri = _validate_upload_uri(upload_uri, "rupload uri")
     req = urllib.request.Request(
         validated_uri,
         method="GET",
         headers={"Authorization": f"OAuth {access_token}"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with build_no_redirect_opener().open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
         data = json.loads(raw)
         if isinstance(data, dict) and data.get("offset") is not None:
@@ -278,7 +284,7 @@ def upload_video_to_rupload(
 ) -> dict:
     """Step 2: Stream local MP4 bytes from `offset` to `rupload.facebook.com` with explicit `Content-Length`."""
     path = Path(video_path)
-    validated_uri = validate_https_url(upload_uri, "rupload uri")
+    validated_uri = _validate_upload_uri(upload_uri, "rupload uri")
     file_size = path.stat().st_size
     eff_offset = max(0, min(int(offset), file_size))
     content_length = file_size - eff_offset
@@ -316,7 +322,7 @@ def upload_video_to_rupload(
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with build_no_redirect_opener().open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         try:

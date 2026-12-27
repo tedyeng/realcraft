@@ -4,8 +4,7 @@ import argparse
 import getpass
 import json
 import sys
-import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -23,7 +22,7 @@ from reelcraft.instagram.draft import (
     build_ig_publish_draft,
     clean_caption_for_ig,
     default_ig_draft_path,
-    parse_ig_reels_section,
+    resolve_ig_caption_from_project,
 )
 from reelcraft.instagram.history import (
     find_duplicate_ig_upload,
@@ -31,25 +30,27 @@ from reelcraft.instagram.history import (
     resolve_ig_history_path,
 )
 from reelcraft.instagram.metadata import (
+    DEFAULT_OPTIMIZED_CACHE_DIR,
     generate_cover_strip,
     needs_ig_upload_optimization,
+    optimized_upload_cache_path,
     resolve_ig_video_path,
     select_ig_transcode_profile,
     transcode_for_ig_upload,
     validate_ig_upload_request,
 )
 from reelcraft.instagram.uploader import (
+    DEFAULT_SESSION_CACHE_DIR,
     fetch_media_permalink,
     get_container_status,
     upload_and_publish_reel,
 )
-from reelcraft.models import REPO_ROOT, ThemeProject
+from reelcraft.models import ThemeProject
 from reelcraft.publish_common import (
     compute_file_fingerprint,
     confirm_action,
     redact_secret,
 )
-from reelcraft.youtube.draft import parse_theme_publish_doc
 
 MANDATORY_IG_PUBLIC_WARNING = (
     "⚠️  Instagram 無 private 草稿或排程狀態；確認後將立即公開且無法透過 API 事後編輯！"
@@ -94,20 +95,12 @@ def _resolve_caption_for_upload(
         cleaned, _ = clean_caption_for_ig(str(draft["description"]))
         return cleaned
     if project is not None and ed_key is not None:
-        doc_path = REPO_ROOT / "docs" / "themes" / f"{project.theme_id}.md"
-        native_ig = parse_ig_reels_section(doc_path)
-        if native_ig:
-            cleaned, _ = clean_caption_for_ig(native_ig)
-            return cleaned
-        parsed_yt = parse_theme_publish_doc(doc_path, ed_key)
-        parts = []
-        if parsed_yt.get("title"):
-            parts.append(str(parsed_yt["title"]))
-        if parsed_yt.get("description"):
-            parts.append(str(parsed_yt["description"]))
-        if parts:
-            cleaned, _ = clean_caption_for_ig("\n\n".join(parts), extra_hashtags=list(parsed_yt.get("tags") or []))
-            return cleaned
+        caption, _, source = resolve_ig_caption_from_project(project, ed_key)
+        if source != "project_title_fallback":
+            return caption
+        if title is not None:
+            return str(title)
+        return caption
     if title is not None:
         return str(title)
     if project is not None:
@@ -187,7 +180,14 @@ def cmd_ig_auth(args: argparse.Namespace) -> None:
         graph_base_url=graph_base_url,
         user_id=user_id,
     )
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    expires_at: Optional[str] = None
+    if auth_mode == "instagram_login":
+        raw_days = getattr(args, "expires_in_days", None)
+        days = 60.0 if raw_days is None else float(raw_days)
+        if days <= 0:
+            raise ValueError(f"`--expires-in-days` 必須大於 0（收到：{raw_days!r}）。")
+        expires_at = (now_dt + timedelta(days=days)).isoformat()
     payload = {
         "access_token": raw_token,
         "token_type": "suat" if auth_mode == "facebook_login" and raw_token.startswith("EAA") else "bearer",
@@ -195,8 +195,8 @@ def cmd_ig_auth(args: argparse.Namespace) -> None:
         "graph_base_url": graph_base_url,
         "user_id": str(info["user_id"]),
         "username": str(info.get("username") or "") or None,
-        "obtained_at": now_iso,
-        "expires_at": None if auth_mode == "facebook_login" else None,
+        "obtained_at": now_dt.isoformat(),
+        "expires_at": expires_at,
     }
     saved = save_ig_token(token_path, payload)
     print(f"[授權成功] Token 已安全儲存至：{token_path}（權限 0600，prefix={raw_token[:4]}...）")
@@ -251,6 +251,8 @@ def publish_rendered_editions_ig(
     history_path: Optional[Path] = None,
     fallback_warnings: Optional[Dict[str, str]] = None,
     auto_optimize: bool = True,
+    optimized_cache_dir: Optional[Path] = None,
+    session_dir: Optional[Path] = None,
 ) -> List[dict]:
     """Validate, optionally generate cover strips, confirm, and publish one or more Reels to Instagram."""
     if not rendered_targets:
@@ -362,6 +364,9 @@ def publish_rendered_editions_ig(
         print("已取消 Instagram 發布。")
         return []
 
+    eff_opt_dir = Path(optimized_cache_dir).expanduser() if optimized_cache_dir is not None else DEFAULT_OPTIMIZED_CACHE_DIR
+    eff_session_dir = Path(session_dir).expanduser() if session_dir is not None else DEFAULT_SESSION_CACHE_DIR
+
     results: List[dict] = []
     for (meta, report), fp in zip(prepared, fingerprints):
         thumb_ms = int(report["thumb_offset_ms"])
@@ -385,25 +390,38 @@ def publish_rendered_editions_ig(
         should_opt, reasons = needs_ig_upload_optimization(probe) if (auto_optimize and probe) else (False, [])
         if should_opt:
             prof = select_ig_transcode_profile(float(probe.get("duration") or 0.0))
-            with tempfile.TemporaryDirectory(prefix="ig_opt_") as opt_dir:
-                opt_path = Path(opt_dir) / f"{Path(meta['video_path']).stem}_ig_opt.mp4"
+            opt_path = optimized_upload_cache_path(
+                meta["video_path"],
+                fp,
+                str(prof["label"]),
+                cache_dir=eff_opt_dir,
+            )
+            if opt_path.is_file() and opt_path.stat().st_size > 0:
+                opt_mb = opt_path.stat().st_size / (1024.0 * 1024.0)
                 print(
-                    f"  ⚡ 自動輕量優化中（{', '.join(reasons)}）→ 壓製暫存 {prof['label']} H.264 High@L{prof['level']} +faststart...",
+                    f"  ♻️  重用既有的自動優化快取檔：{opt_path.name} ({opt_mb:.1f} MB)，支援斷點續傳",
+                    flush=True,
+                )
+            else:
+                print(
+                    f"  ⚡ 自動輕量優化中（{', '.join(reasons)}）→ 壓製快取 {prof['label']} H.264 High@L{prof['level']} +faststart...",
                     flush=True,
                 )
                 transcode_for_ig_upload(meta["video_path"], probe, opt_path)
                 opt_mb = opt_path.stat().st_size / (1024.0 * 1024.0)
-                print(f"  ✅ 暫存上傳檔就緒：{opt_mb:.1f} MB（不更動原始檔案）", flush=True)
-                res = upload_and_publish_reel(
-                    opt_path,
-                    caption=caption,
-                    thumb_offset_ms=thumb_ms,
-                    session=session,
-                    share_to_feed=bool(meta["share_to_feed"]),
-                    wait_processing_timeout=wait_processing_timeout,
-                    poll_interval=poll_interval,
-                    on_published=_on_published,
-                )
+                print(f"  ✅ 快取上傳檔就緒：{opt_mb:.1f} MB（不更動原始檔案）", flush=True)
+            res = upload_and_publish_reel(
+                opt_path,
+                caption=caption,
+                thumb_offset_ms=thumb_ms,
+                session=session,
+                share_to_feed=bool(meta["share_to_feed"]),
+                session_dir=eff_session_dir,
+                wait_processing_timeout=wait_processing_timeout,
+                poll_interval=poll_interval,
+                on_published=_on_published,
+            )
+            opt_path.unlink(missing_ok=True)
         else:
             res = upload_and_publish_reel(
                 meta["video_path"],
@@ -411,6 +429,7 @@ def publish_rendered_editions_ig(
                 thumb_offset_ms=thumb_ms,
                 session=session,
                 share_to_feed=bool(meta["share_to_feed"]),
+                session_dir=eff_session_dir,
                 wait_processing_timeout=wait_processing_timeout,
                 poll_interval=poll_interval,
                 on_published=_on_published,
@@ -534,6 +553,51 @@ def cmd_ig_status(args: argparse.Namespace) -> None:
         print(f"發布時間：{media['timestamp']}")
 
 
+def add_ig_auth_arguments(parser: argparse.ArgumentParser, *, prefix: str = "") -> None:
+    """Register shared Instagram auth flags on `publish auth` parsers."""
+    parser.add_argument("--token", type=str, default=None, help=f"{prefix}Access Token（未提供時採隱藏互動輸入）")
+    parser.add_argument("--user-id", type=str, default=None, help=f"{prefix}Instagram User ID（facebook_login 模式必填）")
+    parser.add_argument("--auth-mode", choices=VALID_AUTH_MODES, default=None, help=f"{prefix}授權模式（依前綴自動推斷）")
+    parser.add_argument("--graph-base-url", type=str, default=None, help=f"{prefix}覆寫 Graph API Host（須為 https://）")
+    parser.add_argument("--expires-in-days", type=float, default=None, help=f"{prefix}instagram_login Token 效期天數（預設 60）")
+    parser.add_argument("--verify-only", action="store_true", help=f"{prefix}僅驗證既有 token.json")
+    parser.add_argument("--refresh", action="store_true", help=f"{prefix}手動觸發 instagram_login Token 續期")
+
+
+def add_ig_resolution_arguments(
+    parser: argparse.ArgumentParser,
+    *,
+    prefix: str = "",
+    help_suffix: str = "",
+) -> None:
+    """Register mutually exclusive `--prefer-4k` / `--prefer-1080p` flags."""
+    grp = parser.add_mutually_exclusive_group()
+    grp.add_argument(
+        "--prefer-4k",
+        action="store_true",
+        help=f"{prefix}{help_suffix}強制選用 _4K.mp4（預設選用實測相容的 _1080p.mp4）",
+    )
+    grp.add_argument(
+        "--prefer-1080p",
+        action="store_true",
+        help=f"{prefix}{help_suffix}顯式選用 _1080p.mp4（預設行為）",
+    )
+
+
+def add_ig_upload_arguments(
+    parser: argparse.ArgumentParser,
+    *,
+    prefix: str = "",
+    help_suffix: str = "",
+) -> None:
+    """Register shared Instagram upload flags on CLI parsers."""
+    parser.add_argument("--thumb-offset", type=str, default=None, help=f"{prefix}{help_suffix}封面時間（如 4.5s、4500ms 或 4500；預設 3000ms）")
+    parser.add_argument("--preview-thumbs", action="store_true", help=f"{prefix}{help_suffix}非 dry-run 時亦產出候選封面條 JPG")
+    parser.add_argument("--no-preview-thumbs", action="store_true", help=f"{prefix}{help_suffix}dry-run 時略過自動產出候選封面條 JPG")
+    add_ig_resolution_arguments(parser, prefix=prefix, help_suffix=help_suffix)
+    parser.add_argument("--no-auto-optimize", action="store_true", help=f"{prefix}{help_suffix}停用 >28MB / >12Mbps 自動壓製輕量快取檔")
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(
         prog="python -m reelcraft.instagram.cli",
@@ -542,20 +606,15 @@ def main(argv: Optional[List[str]] = None) -> None:
     sub = parser.add_subparsers(dest="subcommand", required=True)
 
     p_auth = sub.add_parser("auth", help="匯入、驗證或續期 Instagram / Meta Token")
-    p_auth.add_argument("--token", type=str, default=None, help="Access Token（未提供時採隱藏互動輸入）")
-    p_auth.add_argument("--user-id", type=str, default=None, help="Instagram User ID（facebook_login 模式必填）")
-    p_auth.add_argument("--auth-mode", choices=VALID_AUTH_MODES, default=None, help="授權模式（依 Token 前綴自動推斷）")
-    p_auth.add_argument("--graph-base-url", type=str, default=None, help="覆寫 Graph API Host（須為 https://）")
+    add_ig_auth_arguments(p_auth)
     p_auth.add_argument("--token-path", type=Path, default=None, help="token.json 儲存路徑")
-    p_auth.add_argument("--verify-only", action="store_true", help="僅驗證既有 token.json")
-    p_auth.add_argument("--refresh", action="store_true", help="手動觸發 instagram_login Token 續期")
 
     p_draft = sub.add_parser("draft", help="產出 Instagram Reels 專屬文案草稿 JSON")
     p_draft.add_argument("theme_id", type=str, help="主題專案 ID")
     p_draft.add_argument("--edition", type=str, default=None, help="版本鍵名")
     p_draft.add_argument("--ai", action="store_true", help="使用專屬 IG Reels Gemini Prompt 生成文案")
     p_draft.add_argument("--vlm-model", type=str, default=DEFAULT_VLM_MODEL, help=f"Gemini 模型名稱（預設 {DEFAULT_VLM_MODEL}）")
-    p_draft.add_argument("--prefer-4k", action="store_true", help="草稿指向 _4K.mp4")
+    add_ig_resolution_arguments(p_draft)
     p_draft.add_argument("--out", type=Path, default=None, help="輸出 JSON 路徑")
 
     p_up = sub.add_parser("upload", help="預檢並以 4 步驟 resumable upload 發布 Instagram Reels")
@@ -565,12 +624,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_up.add_argument("--draft", type=Path, default=None, help="IG 草稿 JSON 路徑")
     p_up.add_argument("--title", type=str, default=None, help="備用標題/短文案")
     p_up.add_argument("--description-file", type=Path, default=None, help="從文字檔讀取 caption")
-    p_up.add_argument("--thumb-offset", type=str, default=None, help="封面時間（如 4.5s、4500ms 或 4500；預設 3000ms）")
-    p_up.add_argument("--preview-thumbs", action="store_true", help="非 dry-run 時亦產出候選封面條 JPG")
-    p_up.add_argument("--no-preview-thumbs", action="store_true", help="dry-run 時略過自動產出候選封面條 JPG")
-    p_up.add_argument("--prefer-4k", action="store_true", help="強制選用 _4K.mp4（預設選用實測相容的 _1080p.mp4）")
-    p_up.add_argument("--prefer-1080p", action="store_true", help="顯式選用 _1080p.mp4（預設行為）")
-    p_up.add_argument("--no-auto-optimize", action="store_true", help="停用 >28MB / >12Mbps 自動壓製輕量暫存檔")
+    add_ig_upload_arguments(p_up)
     p_up.add_argument("--privacy", type=str, default=None, help="僅供阻擋誤傳 private/unlisted（IG 無草稿模式）")
     p_up.add_argument("--publish-at", type=str, default=None, help="僅供阻擋誤傳（IG 無排程模式）")
     p_up.add_argument("--schedule-interval", type=float, default=None, help="僅供阻擋誤傳（IG 無排程模式）")

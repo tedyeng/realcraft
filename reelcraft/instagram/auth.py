@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from reelcraft.publish_common import (
+    build_no_redirect_opener,
     redact_secret,
     resolve_config_path,
     validate_https_url,
@@ -126,7 +127,7 @@ def _http_get_json(url: str, *, access_token: str, use_bearer_header: bool = Tru
         headers["Authorization"] = f"Bearer {access_token}"
     req = urllib.request.Request(validated_url, method="GET", headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with build_no_redirect_opener().open(req, timeout=timeout) as resp:
             body = resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         try:
@@ -250,7 +251,7 @@ def get_valid_ig_session(
     token_data = load_ig_token(token_path)
     now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
 
-    if token_data["auth_mode"] == "facebook_login" or token_data["expires_at"] is None:
+    if token_data["auth_mode"] == "facebook_login":
         if force_refresh:
             print(
                 "ℹ️  目前憑證為 `facebook_login` / 永不過期權杖（`expires_at: null`），無需呼叫 Instagram `refresh_access_token`。",
@@ -260,14 +261,17 @@ def get_valid_ig_session(
 
     expires_dt = _parse_iso_utc(token_data["expires_at"], "expires_at")
     if expires_dt is None:
-        return token_data
-    remaining_sec = (expires_dt - now).total_seconds()
-    if remaining_sec <= 0:
-        raise RuntimeError(
-            f"Instagram 長效權杖已於 {token_data['expires_at']} 過期；請至 Meta 後台重新產生 Token 並執行 `reelcraft publish auth --platform ig`。"
-        )
+        if not force_refresh:
+            return token_data
+        needs_refresh = True
+    else:
+        remaining_sec = (expires_dt - now).total_seconds()
+        if remaining_sec <= 0:
+            raise RuntimeError(
+                f"Instagram 長效權杖已於 {token_data['expires_at']} 過期；請至 Meta 後台重新產生 Token 並執行 `reelcraft publish auth --platform ig`。"
+            )
+        needs_refresh = force_refresh or (remaining_sec < AUTO_REFRESH_THRESHOLD_SEC)
 
-    needs_refresh = force_refresh or (remaining_sec < AUTO_REFRESH_THRESHOLD_SEC)
     if not needs_refresh:
         return token_data
 

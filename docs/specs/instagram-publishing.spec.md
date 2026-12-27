@@ -14,11 +14,12 @@
 2. **既有 YouTube CLI 100% 向下相容**：`reelcraft publish` 各子指令新增 `--platform {yt,ig,all}` 並預設為 `yt`；未帶 `--platform` 時行為與既有文件、`tests/test_youtube_publish.py` 完全一致，`reelcraft.youtube.__all__` 公開介面全數保留。
 3. **授權模式與 `graph_base_url`（Phase 0 已實測確認 `facebook_login` SUAT）**：實測確認 Meta 新版統一登入預設核發 **`EAA...` 系統用戶永久權杖（SUAT）**，走 `auth_mode = "facebook_login"`、`graph_base_url = "https://graph.facebook.com"`、`expires_at = null`（永不過期），且已實測通過 `POST /v22.0/{user_id}/media`（`upload_type=resumable`）＋ `rupload.facebook.com` 完整上傳與轉檔。`token.json` 同時保留 `auth_mode`（`facebook_login` / `instagram_login`）與 `graph_base_url` 支援雙模式；僅在 `auth_mode == "instagram_login"`、`expires_at` 非 `null`、距離到期 `< 7 天` 且 `obtained_at` 已滿 `24 小時` 時自動呼叫 `refresh_access_token` 續期。另外 `facebook_login` 模式下 `/me` 回傳的是 System User 而非 IG 帳號，因此驗證帳號**必須呼叫 `GET /{user_id}?fields=id,username`**（`instagram_login` 則呼叫 `GET /me?fields=user_id,username`）。
 4. **發布紀錄分檔保存**：維持 `~/.config/reelcraft/youtube/publish_history.json` 不變，新增獨立的 `~/.config/reelcraft/instagram/publish_history.json`（權限 `0600`），避免遷移既有歷史資料與破壞現有防重複測試。
-5. **預設優先選用原生 1080p Reels 直傳版（Phase 0 已實測確認 Meta 拒收 4K HEVC、原生 `_1080p.mp4` 直通 `FINISHED`）**：
-   - 2026-12-27 實測（同帳號、同 Token、同影片 `2024_東京井之頭恩賜公園_湖畔秋色_Reel`、`faststart=True`、不呼叫 `media_publish`）：
+5. **預設優先選用原生 1080p Reels 直傳版 ＋ 三階自適應輕量優化（Phase 0 與實測確認）**：
+   - 2026-12-27 實測（同帳號、同 Token、同影片 `2024_東京井之頭恩賜公園_湖畔秋色_Reel`、`faststart=True`）：
      - `_4K.mp4`（`2160×3840`、`hevc hvc1`、`60fps`、`45.5 Mbps`、`126.8 MB`）→ 上傳 100% 後遭 Meta 回傳 **`HTTP 400 ProcessingFailedError`（`retriable: false`）拒收**。
      - **真實 `renderer.py` 產出之 `_1080p.mp4`**（`1080×1920`、`h264 avc1`、`60fps`、`18.0 Mbps`、`AAC 258k`、`48kHz`、`+faststart`、`50.6 MB`）→ `HTTP 200 Upload Successful.`（32.5s）並直達 **`status_code: FINISHED`**。
-   - 因此主題模式下 **IG 預設優先選用 `{output_stem}_1080p.mp4`**（零 FFmpeg 額外轉檔）；若本機缺少 `_1080p.mp4` 而有 `_4K.mp4`，則回退選用 `_4K.mp4` 並印出警告提示建議重新算圖產出 `_1080p.mp4`。保留 `--prefer-4k` 供未來 Meta 放寬時測試（亦接受 `--prefer-1080p` 作為顯式預設）。
+   - 後續批次發布實測進一步確認 Meta `rupload` 存在 30–35 秒逾時牆，因此正式上傳前預設啟用 **三階片長自適應輕量優化**（`<= 42s`: `1080p60` / `<= 24 MB` / `High@L4.2`；`42–48s`: `1080p30` / `<= 18 MB` / `High@L4.1`；`> 48s`: `720p30` / `<= 15 MB` / `High@L3.1`），輸出至確定性快取 `~/.cache/reelcraft/instagram/optimized/`（支援斷點續傳，發布成功後自動清除，可用 `--no-auto-optimize` 關閉，不更動原始檔）。
+   - 因此主題模式下 **IG 預設優先選用 `{output_stem}_1080p.mp4`**；若本機缺少 `_1080p.mp4` 而有 `_4K.mp4`，則回退選用 `_4K.mp4` 並印出警告提示建議重新算圖產出 `_1080p.mp4`。保留 `--prefer-4k` 供未來 Meta 放寬時測試（與 `--prefer-1080p` 互斥）。
 6. **封面採原生 `thumb_offset`（毫秒）**：捨棄需要公開 HTTPS 圖床的 `cover_url`。預設 `thumb_offset` 為 `3000` ms（自動夾限至 `min(3000, max(0, duration_ms - 500))`），同時避開 ReelCraft 片頭淡入（`FADE_IN_SEC = 1.5s`）與直式開場標題壓暗（約 `2.6s`）。支援 `--thumb-offset` 以秒（如 `4.5s`）或毫秒（如 `4500`）覆寫；執行 `--platform ig --dry-run`（以及 `--platform all --dry-run` 含直式 IG 分支時）**預設自動產出候選封面條 JPG**（尾端避開 `FADE_OUT_SEC = 2.8s`，可用 `--no-preview-thumbs` 關閉；非 dry-run 亦可顯式加 `--preview-thumbs` 產出）。
 7. **部分失敗隔離（`--platform all`）**：YouTube 與 Instagram 兩條發布管線彼此獨立；任一平台成功即立刻寫入自身 `publish_history.json`，若另一平台失敗則回傳非零結束碼並印出該失敗平台的單一重試指令，不影響已成功平台。
 
@@ -37,7 +38,7 @@ ReelCraft 已具備完整的 YouTube Data API v3 發布能力（[reelcraft/youtu
   1. **一次性憑證設定與驗證**：匯入 Meta 後台產生的 Long-Lived Token 至 `~/.config/reelcraft/instagram/token.json`，透過 `auth --platform ig` 驗證帳號資訊，後續由程式自動續期。
   2. **IG 文案草稿準備**：從既有 `docs/themes/<id>.md`（或 `--ai`）產生精簡、符合 2,200 字上限與 Hashtag 規範的 IG 發布草稿 JSON。
   3. **預檢與封面挑幀**：執行 `--dry-run` 時檢視 IG 規格警告、完整 caption 與 `thumb_offset`，並可透過 `--preview-thumbs` 輸出候選封面條 JPG 挑選最佳封面秒數。
-  4. **直傳 4K 與安全確認**：以 `upload_type=resumable` 分塊直傳 4K 原檔；發布前摘要畫面明確警示「Instagram 無 `private` 草稿，確認後將立即公開且無法透過 API 編輯」，人工確認 `y` 後才呼叫 `media_publish`。
+  4. **預設 1080p＋三階自動優化與安全確認**：以 `upload_type=resumable` 分塊直傳（預設啟用三階自適應輕量優化並以確定性快取支援斷點續傳）；發布前摘要畫面明確警示「Instagram 無 `private` 草稿，確認後將立即公開且無法透過 API 編輯」，人工確認 `y` 後才呼叫 `media_publish`。
   5. **跨平台一鍵發布與自動分流**：使用 `--platform all` 批次發布多版本時，自動將 `9:16` 直式版本送往 YT + IG，橫式版本僅送往 YT（明確印出略過 IG 原因）。
   6. **狀態查詢**：透過 `status <id> --platform ig` 查詢容器轉檔狀態或已發布貼文資訊與 `permalink`。
 
@@ -76,7 +77,7 @@ ReelCraft 已具備完整的 YouTube Data API v3 發布能力（[reelcraft/youtu
 # 3. 預檢 IG 上傳 Payload（--platform ig --dry-run 預設自動產出候選封面條 JPG；可加 --no-preview-thumbs 略過）
 .venv/bin/reelcraft publish upload kurashiki_2026_reel --platform ig --edition short --dry-run
 
-# 4. 正式直傳 4K 9:16 Reel（指定第 4.5 秒為封面；若 Meta 拒收 4K 可加 --prefer-1080p 改傳既有 _1080p.mp4）
+# 4. 正式發布 9:16 Reel（預設優先選用 _1080p.mp4 並啟用三階自動優化；可加 --no-auto-optimize 或 --prefer-4k）
 .venv/bin/reelcraft publish upload kurashiki_2026_reel --platform ig --edition short \
   --draft tmp/publish_kurashiki_2026_reel_short_ig.json \
   --thumb-offset 4.5s
@@ -86,7 +87,7 @@ ReelCraft 已具備完整的 YouTube Data API v3 發布能力（[reelcraft/youtu
   --thumb-offset 3000 --dry-run
 .venv/bin/reelcraft publish upload hakuba_happo_2026 --platform all --edition short,A --dry-run
 
-# 6. 算圖＋縮圖＋發布一條龍（透傳 --platform；--preview 預設阻擋；支援 --prefer-1080p）
+# 6. 算圖＋縮圖＋發布一條龍（透傳 --platform；--preview 預設阻擋；支援 --prefer-4k / --prefer-1080p / --no-auto-optimize）
 .venv/bin/reelcraft render kurashiki_2026_reel --edition short \
   --thumbnails --sync-doc --publish --platform all --dry-run
 
@@ -354,7 +355,6 @@ def parse_thumb_offset_ms(raw: Optional[str], duration_sec: float) -> int:
 
 ## Out of Scope (Deferred — V2 Backlog)
 
-- **`--ig-transcode`（針對無 `_1080p.mp4` 伴隨檔之外部 `--video` 執行 VideoToolbox 1080×1920 H.264/AAC faststart 轉檔備案）** — 既有直式專案已自帶 `_1080p.mp4`，V1 以 `--prefer-1080p` 覆蓋即可；外部影片自動轉檔延至 V2。
 - **外部圖床／HTTPS Tunnel 上傳 `cover_url`** — V1 採原生 `thumb_offset` 達成零外部服務。
 - **本機排程發布（`launchd` / `cron`）** — Instagram Graph API 不支援原生排程，V1 僅支援手動發布。
 - **已發布 Reels 事後編輯（`update`）與自動刪文** — Instagram Graph API 不支援此能力。

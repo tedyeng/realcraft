@@ -24,7 +24,12 @@ from reelcraft.instagram.auth import (
     save_ig_token,
     verify_ig_account,
 )
-from reelcraft.instagram.cli import MANDATORY_IG_PUBLIC_WARNING, cmd_ig_upload, publish_rendered_editions_ig
+from reelcraft.instagram.cli import (
+    MANDATORY_IG_PUBLIC_WARNING,
+    cmd_ig_auth,
+    cmd_ig_upload,
+    publish_rendered_editions_ig,
+)
 from reelcraft.instagram.draft import (
     build_ig_publish_draft,
     clean_caption_for_ig,
@@ -43,6 +48,7 @@ from reelcraft.instagram.metadata import (
     count_hashtags,
     generate_cover_strip,
     needs_ig_upload_optimization,
+    optimized_upload_cache_path,
     parse_thumb_offset_ms,
     resolve_ig_video_path,
     select_ig_transcode_profile,
@@ -58,6 +64,9 @@ from reelcraft.instagram.uploader import (
 )
 from reelcraft.models import EditionSpec, FADE_IN_SEC, FADE_OUT_SEC, ThemeProject
 from reelcraft.publish_common import (
+    NoRedirectHandler,
+    build_no_redirect_opener,
+    compute_file_fingerprint,
     probe_mp4_faststart,
     probe_video_details,
     redact_secret,
@@ -77,6 +86,20 @@ class _FakeHTTPResponse:
 
     def __exit__(self, exc_type, exc, tb):
         return False
+
+
+class _FakeOpener:
+    def __init__(self, handler):
+        self._handler = handler
+        self.calls = 0
+
+    def open(self, req, timeout=20):
+        self.calls += 1
+        if callable(self._handler):
+            return self._handler(req, timeout=timeout)
+        if isinstance(self._handler, BaseException):
+            raise self._handler
+        return self._handler
 
 
 def _http_error(url: str, code: int, body: str) -> urllib.error.HTTPError:
@@ -212,7 +235,8 @@ class TestInstagramAuth(unittest.TestCase):
                 return _FakeHTTPResponse(json.dumps({"user_id": "999", "username": "ig_user"}))
             return _FakeHTTPResponse(json.dumps({"id": "17841401892490183", "username": "tedyeng", "media_count": 42}))
 
-        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        fake_opener = _FakeOpener(fake_urlopen)
+        with patch("reelcraft.instagram.auth.build_no_redirect_opener", return_value=fake_opener):
             fb = verify_ig_account("EAA_TOK", auth_mode="facebook_login", user_id="17841401892490183")
             ig = verify_ig_account("IGAA_TOK", auth_mode="instagram_login")
 
@@ -239,7 +263,7 @@ class TestInstagramAuth(unittest.TestCase):
                 "user_id": "178414",
                 "expires_at": None,
             })
-            with patch("urllib.request.urlopen") as mock_http:
+            with patch("reelcraft.instagram.auth.build_no_redirect_opener") as mock_http:
                 sess = get_valid_ig_session(p, force_refresh=True, now_utc=now)
             self.assertEqual(sess["access_token"], "EAA_SUAT")
             mock_http.assert_not_called()
@@ -252,7 +276,7 @@ class TestInstagramAuth(unittest.TestCase):
                 "obtained_at": (now - timedelta(days=10)).isoformat(),
                 "expires_at": (now + timedelta(days=30)).isoformat(),
             })
-            with patch("urllib.request.urlopen") as mock_http:
+            with patch("reelcraft.instagram.auth.build_no_redirect_opener") as mock_http:
                 sess = get_valid_ig_session(p, now_utc=now)
             self.assertEqual(sess["access_token"], "IGAA_OLD")
             mock_http.assert_not_called()
@@ -265,7 +289,7 @@ class TestInstagramAuth(unittest.TestCase):
                 "obtained_at": (now - timedelta(hours=6)).isoformat(),
                 "expires_at": (now + timedelta(days=3)).isoformat(),
             })
-            with patch("urllib.request.urlopen") as mock_http:
+            with patch("reelcraft.instagram.auth.build_no_redirect_opener") as mock_http:
                 sess = get_valid_ig_session(p, now_utc=now)
             self.assertEqual(sess["access_token"], "IGAA_YOUNG")
             mock_http.assert_not_called()
@@ -278,14 +302,12 @@ class TestInstagramAuth(unittest.TestCase):
                 "obtained_at": (now - timedelta(days=55)).isoformat(),
                 "expires_at": (now + timedelta(days=5)).isoformat(),
             })
-            with patch(
-                "urllib.request.urlopen",
-                return_value=_FakeHTTPResponse(json.dumps({"access_token": "IGAA_NEW", "expires_in": 5184000})),
-            ) as mock_http:
+            opener_due = _FakeOpener(_FakeHTTPResponse(json.dumps({"access_token": "IGAA_NEW", "expires_in": 5184000})))
+            with patch("reelcraft.instagram.auth.build_no_redirect_opener", return_value=opener_due):
                 sess = get_valid_ig_session(p, now_utc=now)
             self.assertEqual(sess["access_token"], "IGAA_NEW")
             self.assertEqual(load_ig_token(p)["access_token"], "IGAA_NEW")
-            mock_http.assert_called_once()
+            self.assertEqual(opener_due.calls, 1)
 
             # 5) instagram_login already expired raises
             save_ig_token(p, {
@@ -309,11 +331,72 @@ class TestInstagramAuth(unittest.TestCase):
             "expires_at": (now + timedelta(days=2)).isoformat(),
         }
         err_url = f"https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token={secret}"
-        with patch("urllib.request.urlopen", side_effect=_http_error(err_url, 400, f"bad token {secret}")):
+        with patch(
+            "reelcraft.instagram.auth.build_no_redirect_opener",
+            return_value=_FakeOpener(_http_error(err_url, 400, f"bad token {secret}")),
+        ):
             with self.assertRaises(RuntimeError) as ctx:
                 refresh_ig_token(token_data, now_utc=now)
         self.assertNotIn(secret, str(ctx.exception))
         self.assertIn("***REDACTED***", str(ctx.exception))
+
+    def test_cmd_ig_auth_instagram_login_sets_expiry_and_allows_refresh(self):
+        with tempfile.TemporaryDirectory() as td:
+            tok_path = Path(td) / "token.json"
+            ns = argparse.Namespace(
+                token_path=tok_path,
+                verify_only=False,
+                refresh=False,
+                token="IGAA_IMPORTED_TOKEN",
+                auth_mode=None,
+                graph_base_url=None,
+                user_id=None,
+                expires_in_days=None,
+            )
+            with patch(
+                "reelcraft.instagram.cli.verify_ig_account",
+                return_value={"user_id": "999", "username": "ig_demo"},
+            ), redirect_stdout(io.StringIO()):
+                cmd_ig_auth(ns)
+
+            saved = load_ig_token(tok_path)
+            self.assertEqual(saved["auth_mode"], "instagram_login")
+            self.assertIsNotNone(saved["expires_at"])
+            obt_dt = datetime.fromisoformat(saved["obtained_at"])
+            exp_dt = datetime.fromisoformat(saved["expires_at"])
+            delta_days = (exp_dt - obt_dt).total_seconds() / 86400.0
+            self.assertAlmostEqual(delta_days, 60.0, places=2)
+
+            # After 25h, manual force_refresh must call refresh_ig_token()
+            later = obt_dt + timedelta(hours=25)
+            with patch(
+                "reelcraft.instagram.auth.refresh_ig_token",
+                return_value={**saved, "access_token": "IGAA_REFRESHED", "obtained_at": later.isoformat()},
+            ) as mock_ref:
+                sess = get_valid_ig_session(tok_path, force_refresh=True, now_utc=later)
+            mock_ref.assert_called_once()
+            self.assertEqual(sess["access_token"], "IGAA_REFRESHED")
+
+            # Legacy instagram_login token with expires_at=None still refreshes on force_refresh=True
+            save_ig_token(tok_path, {
+                "access_token": "IGAA_LEGACY",
+                "auth_mode": "instagram_login",
+                "user_id": "999",
+                "obtained_at": obt_dt.isoformat(),
+                "expires_at": None,
+            })
+            with patch(
+                "reelcraft.instagram.auth.refresh_ig_token",
+                return_value={
+                    **saved,
+                    "access_token": "IGAA_LEGACY_NEW",
+                    "obtained_at": later.isoformat(),
+                    "expires_at": (later + timedelta(days=60)).isoformat(),
+                },
+            ) as mock_ref2:
+                sess2 = get_valid_ig_session(tok_path, force_refresh=True, now_utc=later)
+            mock_ref2.assert_called_once()
+            self.assertEqual(sess2["access_token"], "IGAA_LEGACY_NEW")
 
 
 class TestInstagramMetadata(unittest.TestCase):
@@ -584,7 +667,7 @@ class TestInstagramUploader(unittest.TestCase):
                 video_path=vp,
             )
 
-            with patch("urllib.request.urlopen", side_effect=fake_urlopen), \
+            with patch("reelcraft.instagram.uploader.build_no_redirect_opener", return_value=_FakeOpener(fake_urlopen)), \
                  patch("reelcraft.instagram.uploader.time.sleep"):
                 res = upload_and_publish_reel(
                     vp,
@@ -607,20 +690,63 @@ class TestInstagramUploader(unittest.TestCase):
 
     def test_wait_for_container_processing_error_and_timeout(self):
         with patch(
-            "urllib.request.urlopen",
-            return_value=_FakeHTTPResponse(json.dumps({"id": "C_ERR", "status_code": "ERROR", "status": "bad codec"})),
+            "reelcraft.instagram.uploader.build_no_redirect_opener",
+            return_value=_FakeOpener(_FakeHTTPResponse(json.dumps({"id": "C_ERR", "status_code": "ERROR", "status": "bad codec"}))),
         ):
             with self.assertRaises(RuntimeError) as ctx:
                 wait_for_container_processing("C_ERR", self._session(), timeout_sec=10, poll_interval=0.1)
             self.assertIn("ERROR", str(ctx.exception))
 
         with patch(
-            "urllib.request.urlopen",
-            return_value=_FakeHTTPResponse(json.dumps({"id": "C_SLOW", "status_code": "IN_PROGRESS"})),
+            "reelcraft.instagram.uploader.build_no_redirect_opener",
+            return_value=_FakeOpener(_FakeHTTPResponse(json.dumps({"id": "C_SLOW", "status_code": "IN_PROGRESS"}))),
         ), patch("reelcraft.instagram.uploader.time.sleep"):
             with self.assertRaises(TimeoutError) as ctx:
                 wait_for_container_processing("C_SLOW", self._session(), timeout_sec=0.0, poll_interval=0.1)
             self.assertIn("C_SLOW", str(ctx.exception))
+
+    def test_security_no_redirect_and_upload_uri_host_allowlist(self):
+        opener = build_no_redirect_opener()
+        self.assertTrue(any(isinstance(h, NoRedirectHandler) for h in opener.handlers))
+
+        # 302 redirect surfaces as HTTPError -> RuntimeError rather than following off-origin
+        redir_err = _http_error("https://graph.facebook.com/v22.0/178414", 302, "redirect")
+        with patch("reelcraft.instagram.auth.build_no_redirect_opener", return_value=_FakeOpener(redir_err)):
+            with self.assertRaises(RuntimeError) as ctx:
+                verify_ig_account("EAA_SECRET", auth_mode="facebook_login", user_id="178414")
+        self.assertIn("302", str(ctx.exception))
+
+        # Untrusted upload_uri hosts rejected on checkpoint save and invalidated on load
+        with tempfile.TemporaryDirectory() as td:
+            vp = Path(td) / "v.mp4"
+            vp.write_bytes(b"abcdef")
+            ckpt = session_checkpoint_path(vp, session_dir=Path(td))
+            for bad_uri in (
+                "https://evil.com/ig-api-upload/v27.0/C1",
+                "https://evilfacebook.com/ig-api-upload/v27.0/C1",
+                "http://rupload.facebook.com/ig-api-upload/v27.0/C1",
+            ):
+                with self.assertRaises(ValueError):
+                    save_session_checkpoint(
+                        ckpt,
+                        container_id="C1",
+                        upload_uri=bad_uri,
+                        file_fingerprint="fp1",
+                        metadata_hash="mh1",
+                        video_path=vp,
+                    )
+
+            # Tampered checkpoint file on disk with untrusted host is invalidated and deleted
+            ckpt.write_text(json.dumps({
+                "container_id": "C_BAD",
+                "upload_uri": "https://evilfacebook.com/steal",
+                "file_fingerprint": "fp1",
+                "metadata_hash": "mh1",
+                "video_path": str(vp.resolve()),
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }), encoding="utf-8")
+            self.assertIsNone(load_session_checkpoint(ckpt, file_fingerprint="fp1", metadata_hash="mh1"))
+            self.assertFalse(ckpt.exists())
 
 
 class TestInstagramDraft(unittest.TestCase):
@@ -795,6 +921,7 @@ class TestInstagramCLI(unittest.TestCase):
             uploaded_paths = []
 
             def fake_transcode(src, probe, dst):
+                dst.parent.mkdir(parents=True, exist_ok=True)
                 dst.write_bytes(b"opt-bytes")
                 return dst
 
@@ -809,13 +936,111 @@ class TestInstagramCLI(unittest.TestCase):
                  patch("reelcraft.instagram.cli.upload_and_publish_reel", side_effect=fake_upload), \
                  redirect_stdout(io.StringIO()):
                 publish_rendered_editions_ig(
-                    None, [("short", orig)], title="Big Reel", assume_yes=True, token_path=tp, history_path=hp,
+                    None,
+                    [("short", orig)],
+                    title="Big Reel",
+                    assume_yes=True,
+                    token_path=tp,
+                    history_path=hp,
+                    optimized_cache_dir=Path(td) / "opt_cache",
+                    session_dir=Path(td) / "sess",
                 )
             mock_tc.assert_called_once()
             self.assertNotEqual(uploaded_paths[0], orig)
+            self.assertFalse(uploaded_paths[0].exists())
             hist = load_ig_publish_history(hp)
             rec = next(iter(hist["records"].values()))
             self.assertEqual(rec["video_path"], str(orig.resolve()))
+
+    def test_auto_optimize_retry_reuses_cached_file_and_checkpoint(self):
+        probe_big = {
+            "width": 1080, "height": 1920, "duration": 30.0, "fps": 60.0, "has_audio": True,
+            "video_codec": "h264", "audio_codec": "aac", "pix_fmt": "yuv420p",
+            "bit_rate": 18_000_000, "file_size": 50 * 1024 * 1024, "has_faststart": True,
+        }
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            orig = root / "big_1080p.mp4"
+            orig.write_bytes(b"original-video-bytes-for-retry")
+            hp = root / "history.json"
+            tp = root / "token.json"
+            opt_dir = root / "opt_cache"
+            sess_dir = root / "sess"
+            save_ig_token(tp, {"access_token": "EAA_X", "auth_mode": "facebook_login", "user_id": "178414", "expires_at": None})
+
+            expected_opt = optimized_upload_cache_path(
+                orig, compute_file_fingerprint(orig), "1080p60", cache_dir=opt_dir,
+            )
+            transcode_calls = []
+            rupload_events = []
+
+            def fake_transcode(src, probe, dst):
+                transcode_calls.append(Path(dst))
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(b"0123456789" * 10)  # 100 bytes
+                return dst
+
+            attempt = {"n": 0}
+
+            def fake_http(req, timeout=30):
+                url = req.full_url
+                method = req.get_method()
+                if url.endswith("/media") and method == "POST":
+                    return _FakeHTTPResponse(json.dumps({
+                        "id": "C_RETRY",
+                        "uri": "https://rupload.facebook.com/ig-api-upload/v27.0/C_RETRY",
+                    }))
+                if "rupload.facebook.com" in url and method == "GET":
+                    rupload_events.append("get_offset")
+                    return _FakeHTTPResponse(json.dumps({"offset": 40}))
+                if "rupload.facebook.com" in url and method == "POST":
+                    attempt["n"] += 1
+                    rupload_events.append((attempt["n"], req.get_header("Offset"), req.get_header("Content-length")))
+                    if attempt["n"] == 1:
+                        raise _http_error(url, 503, "transient failure")
+                    _ = b"".join(req.data)
+                    return _FakeHTTPResponse(json.dumps({"success": True}))
+                if "fields=status_code,status" in url:
+                    return _FakeHTTPResponse(json.dumps({"id": "C_RETRY", "status_code": "FINISHED"}))
+                if url.endswith("/media_publish") and method == "POST":
+                    return _FakeHTTPResponse(json.dumps({"id": "M_RETRY_OK"}))
+                if "fields=id,permalink" in url:
+                    return _FakeHTTPResponse(json.dumps({"id": "M_RETRY_OK", "permalink": "https://ig.test/r/ok"}))
+                raise AssertionError(f"Unexpected: {method} {url}")
+
+            # First attempt fails transiently after transcode & container init
+            with patch("reelcraft.instagram.metadata.probe_video_details", return_value=probe_big), \
+                 patch("reelcraft.instagram.cli.transcode_for_ig_upload", side_effect=fake_transcode), \
+                 patch("reelcraft.instagram.uploader.build_no_redirect_opener", return_value=_FakeOpener(fake_http)), \
+                 redirect_stdout(io.StringIO()):
+                with self.assertRaises(RuntimeError):
+                    publish_rendered_editions_ig(
+                        None, [("short", orig)], title="Retry Reel", assume_yes=True,
+                        token_path=tp, history_path=hp, optimized_cache_dir=opt_dir, session_dir=sess_dir,
+                    )
+
+            self.assertEqual(len(transcode_calls), 1)
+            self.assertEqual(transcode_calls[0], expected_opt)
+            self.assertTrue(expected_opt.is_file())
+            ckpt = session_checkpoint_path(expected_opt, session_dir=sess_dir)
+            self.assertTrue(ckpt.is_file())
+
+            # Second attempt reuses cached MP4 & checkpoint (no re-transcode, resumes at offset 40)
+            with patch("reelcraft.instagram.metadata.probe_video_details", return_value=probe_big), \
+                 patch("reelcraft.instagram.cli.transcode_for_ig_upload", side_effect=fake_transcode), \
+                 patch("reelcraft.instagram.uploader.build_no_redirect_opener", return_value=_FakeOpener(fake_http)), \
+                 redirect_stdout(io.StringIO()):
+                res = publish_rendered_editions_ig(
+                    None, [("short", orig)], title="Retry Reel", assume_yes=True,
+                    token_path=tp, history_path=hp, optimized_cache_dir=opt_dir, session_dir=sess_dir,
+                )
+
+            self.assertEqual(len(transcode_calls), 1)
+            self.assertIn("get_offset", rupload_events)
+            self.assertIn((2, "40", "60"), rupload_events)
+            self.assertEqual(res[0]["media_id"], "M_RETRY_OK")
+            self.assertFalse(expected_opt.exists())
+            self.assertFalse(ckpt.exists())
 
     def test_duration_adaptive_3_tier_transcode_ladder(self):
         # Profile selection
@@ -860,6 +1085,40 @@ class TestInstagramCLI(unittest.TestCase):
             "bit_rate": 2_500_000, "file_size": 15 * 1024 * 1024, "has_faststart": True,
         }
         self.assertFalse(needs_ig_upload_optimization(p_50s_720p30_ok)[0])
+
+    def test_build_ig_draft_converts_yt_theme_doc_when_no_ig_section(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            proj = _make_reel_project(root, "yt_only")
+            themes_dir = root / "docs" / "themes"
+            themes_dir.mkdir(parents=True)
+            (themes_dir / "demo_reel.md").write_text(
+                "### 標題建議\n"
+                "```text\n"
+                "東京秋日散步 #Shorts\n"
+                "```\n"
+                "### 說明欄\n"
+                "```text\n"
+                "穿越黃金銀杏隧道，感受微涼秋風。\n"
+                "完整版看這裡 https://youtu.be/xyz\n"
+                "章節時間軸：\n"
+                "00:00 開場\n"
+                "00:12 銀杏道\n\n"
+                "#東京 #銀杏 #Shorts\n"
+                "```\n",
+                encoding="utf-8",
+            )
+            with patch("reelcraft.instagram.draft.REPO_ROOT", root):
+                draft = build_ig_publish_draft(proj, "short", use_ai=False)
+
+            self.assertEqual(draft["source"], "theme_doc_converted")
+            self.assertIn("東京秋日散步", draft["caption"])
+            self.assertIn("穿越黃金銀杏隧道", draft["caption"])
+            self.assertNotIn("00:00", draft["caption"])
+            self.assertNotIn("https://", draft["caption"])
+            self.assertNotIn("#shorts", draft["caption"].lower())
+            self.assertIn("東京", draft["hashtags"])
+            self.assertIn("銀杏", draft["hashtags"])
 
     def test_build_ig_draft_ai_includes_timeline_context(self):
         with tempfile.TemporaryDirectory() as td:

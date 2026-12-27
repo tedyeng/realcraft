@@ -176,6 +176,49 @@ def generate_ig_ai_copy(
     return {"caption": cleaned, "hashtags": tags}
 
 
+def resolve_ig_caption_from_project(
+    project: ThemeProject,
+    ed_key: str,
+    *,
+    docs_themes_dir: Optional[Path] = None,
+) -> Tuple[str, List[str], str]:
+    """Resolve Instagram caption, hashtags, and source tag for `(project, ed_key)`.
+
+    Priority:
+    1. Dedicated `### Instagram Reels...` fenced block in `docs/themes/<theme_id>.md`
+    2. Converted YouTube publish doc via `parse_theme_publish_doc(theme_id, ed_key, is_vertical=True)`
+    3. Fallback to `project.title_main` / `project.title_sub`
+    """
+    themes_dir = Path(docs_themes_dir) if docs_themes_dir is not None else (REPO_ROOT / "docs" / "themes")
+    doc_path = themes_dir / f"{project.theme_id}.md"
+
+    native_ig = parse_ig_reels_section(doc_path)
+    if native_ig:
+        caption, hashtags = clean_caption_for_ig(native_ig)
+        return caption, hashtags, "ig_doc_section"
+
+    parsed_yt = parse_theme_publish_doc(
+        project.theme_id,
+        ed_key,
+        docs_themes_dir=themes_dir,
+        is_vertical=True,
+    )
+    fallback_parts: List[str] = []
+    if parsed_yt.get("title"):
+        fallback_parts.append(str(parsed_yt["title"]))
+    if parsed_yt.get("description"):
+        fallback_parts.append(str(parsed_yt["description"]))
+    if fallback_parts:
+        caption, hashtags = clean_caption_for_ig(
+            "\n\n".join(fallback_parts),
+            extra_hashtags=list(parsed_yt.get("tags") or []),
+        )
+        return caption, hashtags, "theme_doc_converted"
+
+    caption, hashtags = clean_caption_for_ig(f"{project.title_main}\n{project.title_sub}".strip())
+    return caption, hashtags, "project_title_fallback"
+
+
 def build_ig_publish_draft(
     project: ThemeProject,
     ed_key: str,
@@ -186,28 +229,7 @@ def build_ig_publish_draft(
 ) -> dict:
     """Build an editable Instagram Reels publish draft JSON for `(project, ed_key)`."""
     video_path, _ = resolve_ig_video_path(project, ed_key, prefer_4k=prefer_4k)
-    doc_path = REPO_ROOT / "docs" / "themes" / f"{project.theme_id}.md"
-
-    native_ig = parse_ig_reels_section(doc_path)
-    source = "ig_doc_section"
-    if native_ig:
-        caption, hashtags = clean_caption_for_ig(native_ig)
-    else:
-        parsed_yt = parse_theme_publish_doc(doc_path, ed_key)
-        fallback_parts = []
-        if parsed_yt.get("title"):
-            fallback_parts.append(str(parsed_yt["title"]))
-        if parsed_yt.get("description"):
-            fallback_parts.append(str(parsed_yt["description"]))
-        if fallback_parts:
-            source = "theme_doc_converted"
-            caption, hashtags = clean_caption_for_ig(
-                "\n\n".join(fallback_parts),
-                extra_hashtags=list(parsed_yt.get("tags") or []),
-            )
-        else:
-            source = "project_title_fallback"
-            caption, hashtags = clean_caption_for_ig(f"{project.title_main}\n{project.title_sub}".strip())
+    caption, hashtags, source = resolve_ig_caption_from_project(project, ed_key)
 
     if use_ai:
         ai_context = caption
