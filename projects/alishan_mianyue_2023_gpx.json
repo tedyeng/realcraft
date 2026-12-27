@@ -1,0 +1,74 @@
+{
+  "preset_id": "alishan_mianyue_2023",
+  "eyebrow": "ALISHAN FOREST RAILWAY HIKE",
+  "title": "阿里山眠月線 · 軌跡",
+  "subtitle": "ZHAOPING  ·  TASHAN  ·  SHIHOU STATION  |  CHIAYI, TAIWAN",
+  "start_badge": "START / FINISH",
+  "start_name": "沼平車站",
+  "start_align": "left",
+  "finish_badge": "",
+  "finish_name": "",
+  "finish_align": "left",
+  "accent_rgb": [245, 178, 64],
+  "accent_soft_rgb": [255, 222, 152],
+  "glow_outer_bgr": [64.0, 178.0, 245.0],
+  "glow_inner_bgr": [112.0, 206.0, 255.0],
+  "glow_core_bgr": [205.0, 246.0, 255.0],
+  "preview_line_bgr": [248.0, 236.0, 220.0],
+  "badge_text": "MIANYUE LINE COMPLETED",
+  "outro_text": "ALISHAN MIANYUE LINE, CHIAYI  ·  SEP 2023",
+  "zoom": 14,
+  "tz_offset_hours": 8,
+  "tz_label": "CST",
+  "default_date_label": "2023.09.18  ·  ALISHAN, CHIAYI",
+  "bar_h": 0,
+  "metrics_mode": "hike",
+  "map_style": "alpine_dark_topo",
+  "max_peak_override": "2,368",
+  "route_card_value": "MIANYUE",
+  "route_card_unit": "LINE",
+  "badge_width": 640,
+  "hold_sec": 6.5,
+  "landmarks": [
+    {
+      "lat": 23.52232,
+      "lon": 120.81832,
+      "label": "十字分道 2,330m",
+      "ox": 34,
+      "oy": 14,
+      "align": "left"
+    },
+    {
+      "lat": 23.53272,
+      "lon": 120.80533,
+      "label": "明隧道大崩壁 2,345m",
+      "ox": 48,
+      "oy": -54,
+      "align": "left"
+    },
+    {
+      "lat": 23.53513,
+      "lon": 120.79536,
+      "label": "塔山車站 2,368m",
+      "ox": -38,
+      "oy": -10,
+      "align": "right"
+    },
+    {
+      "lat": 23.54600,
+      "lon": 120.80532,
+      "label": "高架鐵橋群 2,322m",
+      "ox": -40,
+      "oy": -12,
+      "align": "right"
+    },
+    {
+      "lat": 23.55520,
+      "lon": 120.81029,
+      "label": "石猴車站 2,320m",
+      "ox": 36,
+      "oy": -32,
+      "align": "left"
+    }
+  ]
+}
