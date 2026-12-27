@@ -60,6 +60,7 @@ from reelcraft.instagram.metadata import (
     needs_ig_upload_optimization,
     parse_thumb_offset_ms,
     resolve_ig_video_path,
+    select_ig_transcode_profile,
     transcode_for_ig_upload,
     validate_ig_upload_request,
 )
@@ -143,6 +144,7 @@ __all__ = [
     "resolve_ig_video_path",
     "save_ig_token",
     "save_session_checkpoint",
+    "select_ig_transcode_profile",
     "session_checkpoint_path",
     "transcode_for_ig_upload",
     "upload_and_publish_reel",

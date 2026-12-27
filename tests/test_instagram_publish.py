@@ -45,6 +45,7 @@ from reelcraft.instagram.metadata import (
     needs_ig_upload_optimization,
     parse_thumb_offset_ms,
     resolve_ig_video_path,
+    select_ig_transcode_profile,
     validate_ig_upload_request,
 )
 from reelcraft.instagram.uploader import (
@@ -774,9 +775,14 @@ class TestInstagramCLI(unittest.TestCase):
         self.assertTrue(any("Mbps" in r for r in reasons))
 
         cmd = build_ig_transcode_command(Path("/in.mp4"), large_high, Path("/out.mp4"))
-        self.assertIn("4.2", cmd)
+        self.assertIn("4.1", cmd)
+        self.assertIn("fps=30", cmd)
         self.assertIn("+faststart", cmd)
         self.assertIn("yuv420p", cmd)
+
+        cmd_short = build_ig_transcode_command(Path("/in.mp4"), dict(large_high, duration=30.0), Path("/out.mp4"))
+        self.assertIn("4.2", cmd_short)
+        self.assertNotIn("fps=30", cmd_short)
 
         # Verify publish_rendered_editions_ig uploads temp optimized file while keying history to original path
         with tempfile.TemporaryDirectory() as td:
@@ -810,6 +816,50 @@ class TestInstagramCLI(unittest.TestCase):
             hist = load_ig_publish_history(hp)
             rec = next(iter(hist["records"].values()))
             self.assertEqual(rec["video_path"], str(orig.resolve()))
+
+    def test_duration_adaptive_3_tier_transcode_ladder(self):
+        # Profile selection
+        self.assertEqual(select_ig_transcode_profile(23.0)["label"], "1080p60")
+        self.assertEqual(select_ig_transcode_profile(44.0)["label"], "1080p30")
+        self.assertEqual(select_ig_transcode_profile(50.6)["label"], "720p30")
+
+        # Triggers even when file size is small if duration/fps/width exceeds tier
+        p_44s_60fps = {
+            "width": 1080, "height": 1920, "duration": 44.0, "fps": 60.0, "has_audio": True,
+            "video_codec": "h264", "audio_codec": "aac", "pix_fmt": "yuv420p",
+            "bit_rate": 4_000_000, "file_size": 20 * 1024 * 1024, "has_faststart": True,
+        }
+        opt_44, reasons_44 = needs_ig_upload_optimization(p_44s_60fps)
+        self.assertTrue(opt_44)
+        self.assertTrue(any("30fps" in r for r in reasons_44))
+        cmd_44 = build_ig_transcode_command(Path("/in.mp4"), p_44s_60fps, Path("/out.mp4"))
+        self.assertIn("fps=30", cmd_44)
+        self.assertIn("4.1", cmd_44)
+
+        p_50s_1080p30 = {
+            "width": 1080, "height": 1920, "duration": 50.6, "fps": 30.0, "has_audio": True,
+            "video_codec": "h264", "audio_codec": "aac", "pix_fmt": "yuv420p",
+            "bit_rate": 2_200_000, "file_size": 13 * 1024 * 1024, "has_faststart": True,
+        }
+        opt_50, reasons_50 = needs_ig_upload_optimization(p_50s_1080p30)
+        self.assertTrue(opt_50)
+        self.assertTrue(any("720p30" in r for r in reasons_50))
+
+        p_50s_60fps = dict(p_50s_1080p30, fps=60.0)
+        cmd_50 = build_ig_transcode_command(Path("/in.mp4"), p_50s_60fps, Path("/out.mp4"))
+        self.assertIn("scale=720:1280:flags=lanczos,fps=30", cmd_50)
+        self.assertIn("3.1", cmd_50)
+
+        # Already compliant clips do NOT trigger transcode
+        p_30s_ok = dict(p_44s_60fps, duration=30.0)
+        self.assertFalse(needs_ig_upload_optimization(p_30s_ok)[0])
+
+        p_50s_720p30_ok = {
+            "width": 720, "height": 1280, "duration": 50.6, "fps": 30.0, "has_audio": True,
+            "video_codec": "h264", "audio_codec": "aac", "pix_fmt": "yuv420p",
+            "bit_rate": 2_500_000, "file_size": 15 * 1024 * 1024, "has_faststart": True,
+        }
+        self.assertFalse(needs_ig_upload_optimization(p_50s_720p30_ok)[0])
 
     def test_build_ig_draft_ai_includes_timeline_context(self):
         with tempfile.TemporaryDirectory() as td:

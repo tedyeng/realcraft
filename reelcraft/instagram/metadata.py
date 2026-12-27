@@ -34,6 +34,12 @@ IG_AUTO_OPTIMIZE_MAX_BYTES = 28 * 1024 * 1024
 IG_AUTO_OPTIMIZE_MAX_BITRATE = 12_000_000
 IG_TARGET_UPLOAD_BYTES = 24 * 1024 * 1024
 
+IG_1080P60_MAX_DURATION_SEC = 42.0
+IG_1080P30_MAX_DURATION_SEC = 48.0
+IG_TARGET_BYTES_1080P60 = 24 * 1024 * 1024
+IG_TARGET_BYTES_1080P30 = 18 * 1024 * 1024
+IG_TARGET_BYTES_720P30 = 15 * 1024 * 1024
+
 SUPPORTED_VIDEO_CODECS = ("h264", "hevc")
 SUPPORTED_AUDIO_CODECS = ("aac",)
 
@@ -318,10 +324,49 @@ def generate_cover_strip(
     return out
 
 
+def select_ig_transcode_profile(duration_sec: float) -> Dict[str, object]:
+    """Select the live-verified 3-tier `rupload` encoding profile based on Reel duration."""
+    dur = float(duration_sec or 0.0)
+    if dur <= IG_1080P60_MAX_DURATION_SEC:
+        return {
+            "label": "1080p60",
+            "width": 1080,
+            "height": 1920,
+            "fps": None,
+            "level": "4.2",
+            "target_bytes": IG_TARGET_BYTES_1080P60,
+            "min_kbps": 3200,
+            "max_kbps": 8000,
+        }
+    if dur <= IG_1080P30_MAX_DURATION_SEC:
+        return {
+            "label": "1080p30",
+            "width": 1080,
+            "height": 1920,
+            "fps": 30,
+            "level": "4.1",
+            "target_bytes": IG_TARGET_BYTES_1080P30,
+            "min_kbps": 2200,
+            "max_kbps": 4500,
+        }
+    return {
+        "label": "720p30",
+        "width": 720,
+        "height": 1280,
+        "fps": 30,
+        "level": "3.1",
+        "target_bytes": IG_TARGET_BYTES_720P30,
+        "min_kbps": 1500,
+        "max_kbps": 2800,
+    }
+
+
 def needs_ig_upload_optimization(probe: dict) -> Tuple[bool, List[str]]:
     """Return `(should_optimize, reasons)` to avoid Meta `rupload` 30–35s timeout walls."""
     reasons: List[str] = []
     width = int(probe.get("width") or 0)
+    duration = float(probe.get("duration") or 0.0)
+    fps = probe.get("fps")
     file_size = probe.get("file_size")
     bit_rate = probe.get("bit_rate")
     has_faststart = probe.get("has_faststart")
@@ -333,6 +378,10 @@ def needs_ig_upload_optimization(probe: dict) -> Tuple[bool, List[str]]:
         reasons.append(f"檔案 {file_size / (1024 * 1024):.1f} MB > {IG_AUTO_OPTIMIZE_MAX_BYTES // (1024 * 1024)} MB")
     if isinstance(bit_rate, int) and bit_rate > IG_AUTO_OPTIMIZE_MAX_BITRATE:
         reasons.append(f"碼率 {bit_rate / 1_000_000:.1f} Mbps > {IG_AUTO_OPTIMIZE_MAX_BITRATE // 1_000_000} Mbps")
+    if duration > IG_1080P60_MAX_DURATION_SEC and isinstance(fps, (int, float)) and fps > 31.0:
+        reasons.append(f"片長 {duration:.1f}s > 42s 且 {fps:.0f}fps（需降 30fps）")
+    if duration > IG_1080P30_MAX_DURATION_SEC and width > 720:
+        reasons.append(f"片長 {duration:.1f}s > 48s 且寬度 {width}px（需降 720p30）")
     if has_faststart is False:
         reasons.append("非 faststart (moov 在 mdat 後)")
     if video_codec and video_codec != "h264":
@@ -341,12 +390,21 @@ def needs_ig_upload_optimization(probe: dict) -> Tuple[bool, List[str]]:
 
 
 def build_ig_transcode_command(src_path: Path, probe: dict, out_path: Path) -> List[str]:
-    """Build FFmpeg command producing a fast-uploading 1080x1920 H.264 High@L4.2 `+faststart` copy."""
+    """Build FFmpeg command producing a fast-uploading H.264 `+faststart` copy via the 3-tier ladder."""
     duration = max(1.0, float(probe.get("duration") or 1.0))
     width = int(probe.get("width") or 0)
     height = int(probe.get("height") or 0)
+    prof = select_ig_transcode_profile(duration)
 
-    target_kbps = min(8000, max(2200, int((IG_TARGET_UPLOAD_BYTES * 8) / (duration * 1000.0)) - 160))
+    target_w = int(prof["width"])
+    target_h = int(prof["height"])
+    target_fps = prof["fps"]
+    target_bytes = int(prof["target_bytes"])
+    min_kbps = int(prof["min_kbps"])
+    max_kbps = int(prof["max_kbps"])
+    level = str(prof["level"])
+
+    target_kbps = min(max_kbps, max(min_kbps, int((target_bytes * 8) / (duration * 1000.0)) - 160))
     maxrate_kbps = int(round(target_kbps * 1.25))
     bufsize_kbps = target_kbps * 2
 
@@ -356,8 +414,13 @@ def build_ig_transcode_command(src_path: Path, probe: dict, out_path: Path) -> L
         cmd.extend(["-hwaccel", "videotoolbox"])
     cmd.extend(["-i", str(src_path)])
 
-    if width != 1080 or height != 1920:
-        cmd.extend(["-vf", "scale=1080:1920:flags=lanczos"])
+    vf_filters: List[str] = []
+    if width != target_w or height != target_h:
+        vf_filters.append(f"scale={target_w}:{target_h}:flags=lanczos")
+    if target_fps is not None:
+        vf_filters.append(f"fps={target_fps}")
+    if vf_filters:
+        cmd.extend(["-vf", ",".join(vf_filters)])
 
     if use_sw:
         cmd.extend([
@@ -371,7 +434,7 @@ def build_ig_transcode_command(src_path: Path, probe: dict, out_path: Path) -> L
         ])
 
     cmd.extend([
-        "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p",
+        "-profile:v", "high", "-level", level, "-pix_fmt", "yuv420p",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
         "-movflags", "+faststart",

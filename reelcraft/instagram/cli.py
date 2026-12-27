@@ -35,6 +35,7 @@ from reelcraft.instagram.metadata import (
     generate_cover_strip,
     needs_ig_upload_optimization,
     resolve_ig_video_path,
+    select_ig_transcode_profile,
     transcode_for_ig_upload,
     validate_ig_upload_request,
 )
@@ -302,8 +303,10 @@ def publish_rendered_editions_ig(
         if auto_optimize and report.get("probe") is not None:
             should_opt, reasons = needs_ig_upload_optimization(report["probe"])
             if should_opt:
+                prof = select_ig_transcode_profile(float(report["probe"].get("duration") or 0.0))
+                target_mb = int(prof["target_bytes"]) // (1024 * 1024)
                 print(
-                    f"  ⚡ 將於正式上傳前自動輕量轉檔（目標 <= 24 MB H.264 High@L4.2 +faststart；原因：{', '.join(reasons)}）",
+                    f"  ⚡ 將於正式上傳前自動輕量轉檔（{prof['label']} / 目標 <= {target_mb} MB H.264 High@L{prof['level']} +faststart；原因：{', '.join(reasons)}）",
                     flush=True,
                 )
         if should_gen_strip and report.get("probe") is not None:
@@ -382,10 +385,11 @@ def publish_rendered_editions_ig(
         probe = report.get("probe") or {}
         should_opt, reasons = needs_ig_upload_optimization(probe) if (auto_optimize and probe) else (False, [])
         if should_opt:
+            prof = select_ig_transcode_profile(float(probe.get("duration") or 0.0))
             with tempfile.TemporaryDirectory(prefix="ig_opt_") as opt_dir:
                 opt_path = Path(opt_dir) / f"{Path(meta['video_path']).stem}_ig_opt.mp4"
                 print(
-                    f"  ⚡ 自動輕量優化中（{', '.join(reasons)}）→ 壓製暫存 1080p H.264 High@L4.2 +faststart...",
+                    f"  ⚡ 自動輕量優化中（{', '.join(reasons)}）→ 壓製暫存 {prof['label']} H.264 High@L{prof['level']} +faststart...",
                     flush=True,
                 )
                 transcode_for_ig_upload(meta["video_path"], probe, opt_path)

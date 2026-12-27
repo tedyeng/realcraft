@@ -11,6 +11,10 @@
    - `_4K.mp4`（`2160×3840`、`hevc hvc1`、`60fps`、`45.5 Mbps`、`126.8 MB`）→ 上傳 100% 後遭 Meta 回傳 **`HTTP 400 ProcessingFailedError`（`retriable: false`）**。
    - **原生 `_1080p.mp4`**（`1080×1920`、`h264 avc1`、`60fps`、`18.0 Mbps`、`AAC 258k`、`+faststart`、`50.6 MB`）→ `HTTP 200 Upload Successful.`（32.5s）並直達 **`status_code: FINISHED`**。
 3. 因此主題模式下 `reelcraft publish --platform ig` **預設優先選用 `{output_stem}_1080p.mp4`**（零額外轉檔）；若缺少 `_1080p.mp4` 會警告並回退 `_4K.mp4`（亦保留 `--prefer-4k` 供未來測試）。
+4. **實測 `rupload` 三階自適應輕量優化**（避開 Meta 30–35 秒單次解碼／上傳逾時牆；正式上傳前自動轉出暫存檔，不動原始檔，可用 `--no-auto-optimize` 關閉）：
+   - `≤ 42s`：`1080p60` / 目標 `≤ 24 MB` / `H.264 High@L4.2`（`+faststart`）
+   - `42–48s`：`1080p30` / 目標 `≤ 18 MB` / `H.264 High@L4.1`（`+faststart`，高尾山 `44.0s` 實證）
+   - `> 48s`：`720p30` / 目標 `≤ 15 MB` / `H.264 High@L3.1`（`+faststart`，皇居乾通り `50.6s` 實證）
 
 ---
 
