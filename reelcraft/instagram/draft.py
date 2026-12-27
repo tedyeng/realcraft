@@ -164,7 +164,7 @@ def generate_ig_ai_copy(
         f"版本：{ed.name} ({ed_key})\n"
         f"既有參考文案：\n{base_caption[:1800]}\n"
     )
-    res = call_gemini_json(prompt, model=model, api_key=api_key)
+    res = call_gemini_json([{"text": prompt}], api_key=api_key, model=model)
     raw_caption = str(res.get("caption") or "").strip() if isinstance(res, dict) else ""
     raw_tags = res.get("hashtags") if isinstance(res, dict) and isinstance(res.get("hashtags"), list) else []
     cleaned, tags = clean_caption_for_ig(

@@ -671,8 +671,10 @@ class TestInstagramDraft(unittest.TestCase):
 
             captured_prompt = {}
 
-            def fake_gemini(prompt, **kwargs):
-                captured_prompt["text"] = prompt
+            def fake_gemini(parts, **kwargs):
+                self.assertIsInstance(parts, list)
+                self.assertIn("text", parts[0])
+                captured_prompt["text"] = parts[0]["text"]
                 return {
                     "caption": "第一句超強 Hook\n\n第二段旅遊散步。",
                     "hashtags": [f"t{i}" for i in range(33)] + ["Shorts"],
