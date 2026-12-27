@@ -1,12 +1,12 @@
 """YouTube publishing metadata resolution, ffprobe inspection, and preflight validation."""
 
 import json
-import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from reelcraft.models import FFPROBE_BIN, ThemeProject, YouTubePublishSpec
+from reelcraft.models import ThemeProject, YouTubePublishSpec
+from reelcraft.publish_common import probe_video_details
 from reelcraft.timeline import extract_chapters_from_description, validate_youtube_chapters
 
 MAX_TITLE_LEN = 100
@@ -16,50 +16,6 @@ MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 SHORTS_MAX_DURATION_SEC = 180.0
 VALID_PRIVACY_STATUSES = ("private", "unlisted", "public")
 SUPPORTED_THUMBNAIL_SUFFIXES = {".jpg", ".jpeg", ".png"}
-
-
-def probe_video_details(video_path: Path) -> Dict[str, object]:
-    """Probe video dimensions (rotation-adjusted), duration, and audio presence via ffprobe."""
-    cmd = [
-        FFPROBE_BIN, "-v", "quiet", "-print_format", "json",
-        "-show_format", "-show_streams", str(video_path),
-    ]
-    info = json.loads(subprocess.run(cmd, capture_output=True, text=True, check=True).stdout)
-    streams = info.get("streams") or []
-    v_st = next((s for s in streams if s.get("codec_type") == "video"), None)
-    if v_st is None:
-        raise RuntimeError(f"找不到視訊串流：{video_path}")
-
-    width = int(v_st.get("width") or 0)
-    height = int(v_st.get("height") or 0)
-    rotation = 0
-    tags = v_st.get("tags") or {}
-    if "rotate" in tags:
-        try:
-            rotation = int(float(tags["rotate"]))
-        except (TypeError, ValueError):
-            rotation = 0
-    else:
-        for sd in v_st.get("side_data_list") or []:
-            if isinstance(sd, dict) and sd.get("rotation") is not None:
-                try:
-                    rotation = int(float(sd["rotation"]))
-                    break
-                except (TypeError, ValueError):
-                    pass
-    if abs(rotation) % 180 == 90:
-        width, height = height, width
-
-    raw_dur = v_st.get("duration") or (info.get("format") or {}).get("duration")
-    if raw_dur is None:
-        raise RuntimeError(f"無法讀取影片長度：{video_path}")
-    has_audio = any(s.get("codec_type") == "audio" for s in streams)
-    return {
-        "width": width,
-        "height": height,
-        "duration": float(raw_dur),
-        "has_audio": has_audio,
-    }
 
 
 def compute_tags_char_length(tags: List[str]) -> int:

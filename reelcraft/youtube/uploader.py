@@ -11,6 +11,12 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
+from reelcraft.publish_common import (
+    NoRedirectHandler as NoRedirectHandler,
+    build_no_redirect_opener,
+    compute_file_fingerprint,
+    compute_metadata_hash,
+)
 from reelcraft.youtube.auth import _validate_https_url, write_secure_json
 from reelcraft.youtube.metadata import (
     MAX_DESCRIPTION_LEN,
@@ -27,7 +33,6 @@ YT_UPLOAD_THUMBNAILS_URL = "https://www.googleapis.com/upload/youtube/v3/thumbna
 
 DEFAULT_CHUNK_SIZE = 16 * 1024 * 1024  # 16 MiB (multiple of YouTube's 256 KiB requirement)
 MIN_CHUNK_GRANULARITY = 256 * 1024
-FINGERPRINT_EDGE_BYTES = 1 * 1024 * 1024
 
 DEFAULT_SESSION_CACHE_DIR = Path.home() / ".cache" / "reelcraft" / "youtube" / "sessions"
 
@@ -49,59 +54,6 @@ WRITABLE_STATUS_FIELDS = (
 )
 
 _RANGE_END_RE = re.compile(r"bytes=\s*0-(\d+)")
-
-
-class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Disable automatic HTTP redirects so 308 Resume Incomplete never forwards body or Bearer token."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-    def http_error_301(self, req, fp, code, msg, headers):
-        return None
-
-    def http_error_302(self, req, fp, code, msg, headers):
-        return None
-
-    def http_error_303(self, req, fp, code, msg, headers):
-        return None
-
-    def http_error_307(self, req, fp, code, msg, headers):
-        return None
-
-    def http_error_308(self, req, fp, code, msg, headers):
-        return None
-
-
-def build_no_redirect_opener() -> urllib.request.OpenerDirector:
-    """Create a urllib opener that surfaces 3xx responses (including 308) as HTTPError."""
-    return urllib.request.build_opener(NoRedirectHandler())
-
-
-def compute_file_fingerprint(video_path: Path) -> str:
-    """Fast file fingerprint combining size and SHA-256 of first+last 1 MiB (full hash if <= 2 MiB)."""
-    path = Path(video_path)
-    size = path.stat().st_size
-    h = hashlib.sha256()
-    h.update(f"{size}:".encode("ascii"))
-    with open(path, "rb") as fh:
-        if size <= FINGERPRINT_EDGE_BYTES * 2:
-            while True:
-                buf = fh.read(FINGERPRINT_EDGE_BYTES)
-                if not buf:
-                    break
-                h.update(buf)
-        else:
-            h.update(fh.read(FINGERPRINT_EDGE_BYTES))
-            fh.seek(size - FINGERPRINT_EDGE_BYTES)
-            h.update(fh.read(FINGERPRINT_EDGE_BYTES))
-    return f"{size}:{h.hexdigest()}"
-
-
-def compute_metadata_hash(resource_body: dict) -> str:
-    """Canonical SHA-256 hash of video resource metadata used to invalidate stale upload sessions."""
-    canonical = json.dumps(resource_body, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(canonical).hexdigest()
 
 
 def session_checkpoint_path(video_path: Path, session_dir: Path = DEFAULT_SESSION_CACHE_DIR) -> Path:

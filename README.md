@@ -28,6 +28,8 @@
    - 詳述「首/中/尾三聯格膠卷排雷」、「鼓點錨點 `beat_anchor` 自動對拍與 `--detect-beats`」、「緊密字卡裁切 (Tight Bounding-Box Overlay) 與 `--preview` 秒級預覽」、「首尾文字區背景亮度自動感知壓暗」、「分鏡 ASMR 原音權重與 BGM 自動閃避 (Auto Ducking)」及「`pan_x`/`pan_y` 連續構圖與 `--sync-doc` 章節自動同步」。
 7. **[docs/07-youtube-api-setup.md](./docs/07-youtube-api-setup.md) — YouTube Data API v3 授權與發布設定指南**
    - Desktop App OAuth 2.0 憑證建立步驟、新版 Google Auth Platform UI（`測試使用者` / `403: access_denied` 排解與 `In production` 切換說明）、實機驗證 `reelcraft publish` 發布流程與 2026 年 API 配額說明。
+8. **[docs/08-instagram-api-setup.md](./docs/08-instagram-api-setup.md) — Instagram Reels Graph API 設定與發布指南**
+   - Meta Unified Login（`EAA...` SUAT 永久權杖）、Instagram Tester 設定、Phase 0 4K vs 原生 `_1080p.mp4` 實測結論，以及 `--platform {ig,all}` 發布與候選封面條流程。
 
 ### 🗺 已完成之影片主題個案（`projects/` & `docs/themes/`）
 - **完整主題專案總覽（35 支完成影片 ＋ 5 份 GPX 軌跡設定 ＋ 3 份 2.5D 視差微網站）**：請見 **[projects/README.md](./projects/README.md)**（依地區整理日本富山／長野／宮城／福島／埼玉／東京／岡山、台灣台北、澳洲雪梨＆黃金海岸之 16:9 紀錄片與 9:16 Reels / Shorts，並連結各主題之 `docs/themes/` 個案與時間軸文件）。
@@ -62,7 +64,9 @@ reelcraft/
 │   ├── music.py                       # 配樂曲庫聲學體檢、自然尾音推薦與平行化 --preflight 算圖前預檢
 │   ├── critic.py                      # 階段三：Gemini 成片多模態自動審片與本地抽幀防幻覺核實 (--review)
 │   ├── gpx.py                         # 資料驅動 GPX 運動軌跡動態地圖片尾生成器（GpxOutroConfig）
+│   ├── publish_common.py              # 跨平台發布共用工具（安全寫檔 / faststart 探測 / 指紋 / token 遮蔽）
 │   ├── youtube/                       # YouTube Data API v3 發布子套件（auth / metadata / uploader / draft / history / cli）
+│   ├── instagram/                     # Instagram Reels 發布子套件（auth / metadata / uploader / draft / history / cli）
 │   └── cli.py                         # 統一 `reelcraft` CLI 與主題執行入口
 ├── .github/
 │   └── workflows/
@@ -171,12 +175,15 @@ cp .env.example .env && chmod 600 .env
 .venv/bin/reelcraft parallax key --src /path/to/layer.png --out ./showcase/hakuba-sanzan-parallax/assets/layers/s1-near-3840.webp --mode magenta
 .venv/bin/reelcraft parallax contrast --image /path/to/frame.png --box 40,60,640,320 --text-rgb 244,240,232
 
-# 8. publish：YouTube Data API v3 授權、草稿解析、16 MB 分塊續傳、播放清單、狀態查詢與 Read-Modify-Write 更新（詳見 docs/07-youtube-api-setup.md）
-.venv/bin/reelcraft publish auth
+# 8. publish：統一多平台發布（YouTube / Instagram Reels；--platform {yt,ig,all}，預設 yt；詳見 docs/07 & docs/08）
+.venv/bin/reelcraft publish auth [--platform yt|ig]
 .venv/bin/reelcraft publish draft hakuba_happo_2026 --edition short [--ai]
+.venv/bin/reelcraft publish draft jindaiji_2026_reel --platform ig --edition reel [--ai]
 .venv/bin/reelcraft publish upload hakuba_happo_2026 --edition short,A --publish-at "2027-01-01T18:00:00+08:00" --schedule-interval 24 --cross-link --dry-run
+.venv/bin/reelcraft publish upload inokashira_park_2024_reel --platform ig --edition short --dry-run
+.venv/bin/reelcraft publish upload hakuba_happo_2026 --platform all --edition short,A --dry-run
 .venv/bin/reelcraft publish upload --video ~/Movies/my_film_4K.mp4 --title "標題" --privacy private
-.venv/bin/reelcraft publish status <video_id>
+.venv/bin/reelcraft publish status <video_or_ig_id> [--platform yt|ig]
 .venv/bin/reelcraft publish update <video_id> --title "新標題" --thumbnail ~/Movies/cover.jpg
 ```
 

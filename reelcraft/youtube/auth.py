@@ -4,9 +4,7 @@ import base64
 import hashlib
 import http.server
 import json
-import os
 import secrets
-import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -15,8 +13,11 @@ import webbrowser
 from pathlib import Path
 from typing import Callable, Dict, Optional, Sequence, Tuple
 
-from reelcraft.curator import parse_dotenv_file
-from reelcraft.models import REPO_ROOT
+from reelcraft.publish_common import (
+    resolve_config_path as _resolve_config_path,
+    validate_https_url as _validate_https_url,
+    write_secure_json,
+)
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -31,23 +32,6 @@ DEFAULT_TOKEN_PATH = DEFAULT_CONFIG_DIR / "token.json"
 _EXPIRY_SAFETY_MARGIN_SEC = 60.0
 
 
-def _resolve_config_path(
-    cli_path: Optional[Path],
-    env_var: str,
-    default_path: Path,
-) -> Path:
-    if cli_path is not None:
-        return Path(cli_path).expanduser()
-    env_val = os.environ.get(env_var, "").strip()
-    if env_val:
-        return Path(env_val).expanduser()
-    dotenv_vals = parse_dotenv_file(REPO_ROOT / ".env")
-    dotenv_val = dotenv_vals.get(env_var, "").strip()
-    if dotenv_val:
-        return Path(dotenv_val).expanduser()
-    return default_path.expanduser()
-
-
 def resolve_client_secret_path(cli_path: Optional[Path] = None) -> Path:
     """Resolve OAuth client_secret.json path (CLI -> env -> .env -> ~/.config/reelcraft/youtube/)."""
     return _resolve_config_path(cli_path, "REELCRAFT_YT_CLIENT_SECRET", DEFAULT_CLIENT_SECRET_PATH)
@@ -56,50 +40,6 @@ def resolve_client_secret_path(cli_path: Optional[Path] = None) -> Path:
 def resolve_token_path(cli_path: Optional[Path] = None) -> Path:
     """Resolve OAuth token.json path (CLI -> env -> .env -> ~/.config/reelcraft/youtube/)."""
     return _resolve_config_path(cli_path, "REELCRAFT_YT_TOKEN_PATH", DEFAULT_TOKEN_PATH)
-
-
-def _validate_https_url(url: str, label: str) -> str:
-    cleaned = str(url or "").strip()
-    parsed = urllib.parse.urlparse(cleaned)
-    if parsed.scheme.lower() != "https" or not parsed.netloc:
-        raise ValueError(f"{label} 必須使用 https:// URL（收到：{url!r}）。")
-    return cleaned
-
-
-def _is_within_managed_root(parent: Path) -> bool:
-    try:
-        resolved = parent.resolve()
-    except OSError:
-        return False
-    managed_roots = (
-        (Path.home() / ".config" / "reelcraft").resolve(),
-        (Path.home() / ".cache" / "reelcraft").resolve(),
-    )
-    return any(resolved == root or root in resolved.parents for root in managed_roots)
-
-
-def write_secure_json(path: Path, payload: dict) -> None:
-    """Atomically write JSON with restrictive POSIX permissions (0600 file; 0700 only for new or ReelCraft-managed dirs)."""
-    target = Path(path).expanduser()
-    parent_existed = target.parent.exists()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if os.name != "nt" and (not parent_existed or _is_within_managed_root(target.parent)):
-        os.chmod(target.parent, 0o700)
-
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent))
-    tmp_path = Path(tmp_name)
-    try:
-        if os.name != "nt":
-            os.chmod(tmp_path, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, ensure_ascii=False, indent=2)
-            fh.write("\n")
-        os.replace(tmp_path, target)
-        if os.name != "nt":
-            os.chmod(target, 0o600)
-    except Exception:
-        tmp_path.unlink(missing_ok=True)
-        raise
 
 
 def load_client_secrets(path: Path) -> Dict[str, str]:
