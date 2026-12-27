@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from reelcraft.publish_common import (
-    NoRedirectHandler,
+    NoRedirectHandler as NoRedirectHandler,
     build_no_redirect_opener,
     compute_file_fingerprint,
     compute_metadata_hash,
