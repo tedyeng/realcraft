@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, Sequence, Tuple
 
 from reelcraft.publish_common import (
-    is_within_managed_root as _is_within_managed_root,
     resolve_config_path as _resolve_config_path,
     validate_https_url as _validate_https_url,
     write_secure_json,

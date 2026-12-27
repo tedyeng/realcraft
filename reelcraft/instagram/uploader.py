@@ -9,7 +9,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Optional
+from typing import Callable, Optional
 
 from reelcraft.instagram.auth import IG_GRAPH_API_VERSION
 from reelcraft.publish_common import (

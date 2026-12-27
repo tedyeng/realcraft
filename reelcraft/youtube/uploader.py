@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from reelcraft.publish_common import (
-    FINGERPRINT_EDGE_BYTES,
     compute_file_fingerprint,
     compute_metadata_hash,
 )

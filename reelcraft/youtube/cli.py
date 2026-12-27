@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from reelcraft.curator import DEFAULT_VLM_MODEL
+from reelcraft.models import ThemeProject
 from reelcraft.publish_common import confirm_action as _confirm_action
 from reelcraft.youtube.auth import (
     DEFAULT_YOUTUBE_SCOPES,
