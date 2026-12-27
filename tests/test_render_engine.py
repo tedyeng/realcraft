@@ -1094,6 +1094,24 @@ class TestRenderEngineCore(unittest.TestCase):
             self.assertIn("aac", nobgm_cmds[0])
             self.assertNotIn("pcm_s16le", nobgm_cmds[0])
 
+    def test_dialogue_subtitle_uniform_height_and_y_across_texts(self):
+        from PIL import Image
+        from reelcraft.overlays import create_dialogue_subtitle_png
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            samples = ["好。", "眠月線，Go！", "喔～哇，雲海捏！美賣！"]
+            heights = []
+            oys = []
+            for i, text in enumerate(samples):
+                out_png = td_path / f"sub_{i}.png"
+                _, oy = create_dialogue_subtitle_png(out_png, text, bar_h=0, width=3840, height=2160, tight_crop=True)
+                with Image.open(out_png) as im:
+                    heights.append(im.height)
+                oys.append(oy)
+            self.assertEqual(len(set(heights)), 1, f"subtitle heights differ: {heights}")
+            self.assertEqual(len(set(oys)), 1, f"subtitle vertical positions differ: {oys}")
+
 
 if __name__ == "__main__":
     unittest.main()
