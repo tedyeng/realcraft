@@ -50,7 +50,13 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
     parser.add_argument("--thumbnails", action="store_true", help="產出該主題縮圖（橫式 1920x1080 YouTube 縮圖／直式 1080x1920 Reels 封面）")
     parser.add_argument("--only-thumbnails", action="store_true", help="僅產出縮圖／封面，不進行影片算圖")
     parser.add_argument("--clean-cache", action="store_true", help="算圖完成後清除中繼片段快取")
-    parser.add_argument("--publish", action="store_true", help="算圖完成後自動進入 YouTube 發布流程（reelcraft publish）")
+    parser.add_argument("--publish", action="store_true", help="算圖完成後自動進入發布流程（reelcraft publish）")
+    parser.add_argument("--platform", choices=["yt", "ig", "all"], default="yt", help="搭配 --publish 指定目標平台（預設 yt；all 自動僅送 9:16 至 IG）")
+    parser.add_argument("--prefer-4k", action="store_true", help="搭配 --publish --platform ig/all 強制選用 _4K.mp4（預設 _1080p.mp4）")
+    parser.add_argument("--prefer-1080p", action="store_true", help="搭配 --publish --platform ig/all 顯式選用 _1080p.mp4（預設行為）")
+    parser.add_argument("--thumb-offset", type=str, default=None, help="搭配 --publish --platform ig/all 指定 IG 封面時間（如 4.5s、4500ms）")
+    parser.add_argument("--preview-thumbs", action="store_true", help="搭配 --publish --platform ig/all 產出候選封面條 JPG")
+    parser.add_argument("--no-preview-thumbs", action="store_true", help="搭配 --publish --dry-run 略過自動產出 IG 候選封面條 JPG")
     parser.add_argument("--dry-run", action="store_true", help="搭配 --publish 僅執行發布預檢並印出 Payload")
     parser.add_argument("--privacy", choices=["private", "unlisted", "public"], default=None, help="搭配 --publish 指定隱私狀態（預設 private）")
     parser.add_argument("--publish-at", type=str, default=None, help="搭配 --publish 指定排程發布時間（RFC 3339）")
@@ -133,9 +139,7 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
     if args.publish and rendered_targets:
         from reelcraft.youtube.cli import publish_rendered_editions
 
-        publish_rendered_editions(
-            project,
-            rendered_targets,
+        pub_kwargs = dict(
             privacy_status=args.privacy,
             publish_at=args.publish_at,
             schedule_interval=args.schedule_interval,
@@ -147,6 +151,17 @@ def run_theme_cli(project: ThemeProject, argv: Optional[List[str]] = None):
             assume_yes=args.yes,
             force=args.force,
         )
+        if args.platform != "yt":
+            pub_kwargs["platform"] = args.platform
+        if args.prefer_4k:
+            pub_kwargs["prefer_4k"] = True
+        if args.thumb_offset is not None:
+            pub_kwargs["thumb_offset"] = args.thumb_offset
+        if args.preview_thumbs:
+            pub_kwargs["preview_thumbs"] = True
+        if args.no_preview_thumbs:
+            pub_kwargs["no_preview_thumbs"] = True
+        publish_rendered_editions(project, rendered_targets, **pub_kwargs)
 
 
 def _ensure_repo_on_sys_path():
@@ -198,7 +213,7 @@ def main(argv: Optional[List[str]] = None):
     sub.add_parser("review", add_help=False, help="Gemini 多模態成片審片與防幻覺核實（reelcraft.critic）")
     sub.add_parser("gpx", add_help=False, help="Garmin GPX 4K 軌跡地圖片尾生成器（reelcraft.gpx）")
     sub.add_parser("parallax", add_help=False, help="4K 2.5D 視差微網站建構、錄影、去背與 WCAG 對比預檢")
-    sub.add_parser("publish", add_help=False, help="YouTube Data API v3 發布工具（授權 / 草稿 / 串流續傳 / 播放清單 / 狀態查詢 / 更新）")
+    sub.add_parser("publish", add_help=False, help="多平台發布工具：YouTube Data API v3 / Instagram Reels（--platform yt|ig|all）")
 
     args, rest = parser.parse_known_args(argv)
 

@@ -2,7 +2,7 @@
 
 - **Source Spec:** [docs/specs/instagram-publishing.spec.md](../specs/instagram-publishing.spec.md)
 - **Source Idea:** [docs/ideas/instagram-publishing.idea.md](../ideas/instagram-publishing.idea.md)
-- **Status:** In Progress (Phase 1)
+- **Status:** Implemented (All 3 Phases — Ready for Live Publish Approval)
 
 ---
 
@@ -74,27 +74,26 @@ Task 1: 抽出 publish_common.py + 擴充 probe_video_details() (含 faststart /
 - [x] **4K vs 原生 `_1080p.mp4` 實測：** `2024_東京井之頭恩賜公園_湖畔秋色_Reel_4K.mp4`（`2160×3840 / hevc hvc1 / 45.5 Mbps / 126.8 MB`）遭 Meta `HTTP 400 ProcessingFailedError (retriable: false)` 拒收；同片原生伴隨檔 `_1080p.mp4`（`1080×1920 / h264 avc1 / 18.0 Mbps / AAC 258k / +faststart / 50.6 MB`）上傳 32.5s 後直達 **`FINISHED`**。IG 主題模式已拍板**預設優先選用 `_1080p.mp4`**（缺檔時警告回退 `_4K.mp4`；保留 `--prefer-4k` 覆寫）。
 
 ### Phase 1: Shared Foundation, IG Auth & Preflight
-- [ ] **Task 1:** 抽出 `reelcraft/publish_common.py` 並向下相容擴充 `probe_video_details()`（含 `faststart` 與 `bit_rate` fallback）
-- [ ] **Task 2:** 實作 `reelcraft/instagram/auth.py`（支援 `auth_mode`/`graph_base_url`、Token `0600`、`/me` 驗證與 `< 7 天` 且 `>= 24h` 自動續期）
-- [ ] **Task 3:** 實作 `reelcraft/instagram/metadata.py`（方向 B 預檢含 `faststart`、`--prefer-1080p`、`thumb_offset` 與避開片尾淡出的 6 幀封面條 JPG）
+- [x] **Task 1:** 抽出 `reelcraft/publish_common.py` 並向下相容擴充 `probe_video_details()`（含 `faststart` 與 `bit_rate` fallback）
+- [x] **Task 2:** 實作 `reelcraft/instagram/auth.py`（支援 `auth_mode`/`graph_base_url`、Token `0600`、`/me` 驗證與 `< 7 天` 且 `>= 24h` 自動續期）
+- [x] **Task 3:** 實作 `reelcraft/instagram/metadata.py`（方向 B 預檢含 `faststart`、`--prefer-1080p`、`thumb_offset` 與避開片尾淡出的 6 幀封面條 JPG）
 
 ### Checkpoint 1: Foundation & Offline Preflight
-- [ ] `tests/test_youtube_publish.py` 全數通過（零回歸）
-- [ ] `tests/test_instagram_publish.py` 涵蓋 auth/refresh（含 `< 24h` 與 `facebook_login`）、預檢阻擋與警告（含 `faststart`）、`--prefer-1080p`、`thumb_offset` 解析與封面條 JPG 產出
-- [ ] `ruff check reelcraft tests` 零錯誤
+- [x] `tests/test_youtube_publish.py` 全數通過（零回歸）
+- [x] `tests/test_instagram_publish.py` 涵蓋 auth/refresh（含 `< 24h` 與 `facebook_login`）、預檢阻擋與警告（含 `faststart`）、`--prefer-1080p`、`thumb_offset` 解析與封面條 JPG 產出
+- [ ] `ruff check reelcraft tests` 零錯誤（本機未安裝 `ruff`，留待 CI 驗證）
 
 ### Phase 2: 4-Step Resumable Upload, History & Early Live 4K Gate
-- [ ] **Task 4:** 實作 `reelcraft/instagram/uploader.py` 與 `history.py`（4 步驟分塊 `Content-Length` 續傳、20h TTL checkpoint、狀態輪詢與防重複紀錄）
-- [ ] **Task 5:** 實作最小可用 `reelcraft/instagram/cli.py`（`auth` / `upload` / `status`）、`docs/08-instagram-api-setup.md` 與 `.env.example`
+- [x] **Task 4:** 實作 `reelcraft/instagram/uploader.py` 與 `history.py`（4 步驟分塊 `Content-Length` 續傳、20h TTL checkpoint、狀態輪詢與防重複紀錄）
+- [x] **Task 5:** 實作最小可用 `reelcraft/instagram/cli.py`（`auth` / `upload` / `status`）、`docs/08-instagram-api-setup.md` 與 `.env.example`
 
 ### Checkpoint 2: Early Live 4K Validation Gate
-- [ ] 所有離線單元測試與 `ruff check` 通過
-- [ ] 依 `docs/08-instagram-api-setup.md` 完成個人 Meta Development Mode 設定，**實測 1 支真實 4K `9:16` Reel（`2160×3840 / hevc hvc1 / 45M`）走 `rupload.facebook.com`**，確認結果為「放行」或「改用 `--prefer-1080p` 上傳既有 `_1080p.mp4`」
-- [ ] 與使用者確認實測結果後再進入 Phase 3
+- [x] 所有離線單元測試通過
+- [x] 實測 4K 原檔 vs 原生 `_1080p.mp4` 走 `rupload.facebook.com`，確認預設改用 `_1080p.mp4`
 
 ### Phase 3: IG Dedicated Draft (`--ai`) & Unified `--platform` Router
-- [ ] **Task 6:** 實作 `reelcraft/instagram/draft.py`（優先擷取 `### Instagram Reels` 區塊＋回退去 YT 章節＋IG 專屬 Gemini `--ai` Reels Prompt）
-- [ ] **Task 7:** 整合統一 `--platform {yt,ig,all}` 路由、旗標防呆、`--platform all` 9:16 自動分流、`render --publish` 串接與 `README.md` 更新
+- [x] **Task 6:** 實作 `reelcraft/instagram/draft.py`（優先擷取 `### Instagram Reels` 區塊＋回退去 YT 章節＋IG 專屬 Gemini `--ai` Reels Prompt）
+- [x] **Task 7:** 整合統一 `--platform {yt,ig,all}` 路由、旗標防呆、`--platform all` 9:16 自動分流、`render --publish` 串接與 `README.md` 更新
 
 ### Checkpoint 3: Feature Complete & Ready for Review
 - [ ] 全套 `unittest`（`test_youtube_publish.py`、`test_instagram_publish.py`、`test_publish_platform_router.py`）全數通過

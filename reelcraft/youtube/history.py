@@ -1,14 +1,15 @@
 """Publish history duplicate-upload guard and YouTube playlist helpers."""
 
-import json
-import os
-import sys
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
+from reelcraft.publish_common import (
+    load_json_history as load_publish_history,
+    make_history_key,
+)
 from reelcraft.youtube.auth import DEFAULT_CONFIG_DIR, _resolve_config_path, write_secure_json
 from reelcraft.youtube.uploader import _authed_json_request
 
@@ -21,43 +22,6 @@ DEFAULT_HISTORY_PATH = DEFAULT_CONFIG_DIR / "publish_history.json"
 def resolve_history_path(cli_path: Optional[Path] = None) -> Path:
     """Resolve publish_history.json path (CLI -> env -> .env -> ~/.config/reelcraft/youtube/)."""
     return _resolve_config_path(cli_path, "REELCRAFT_YT_HISTORY_PATH", DEFAULT_HISTORY_PATH)
-
-
-def make_history_key(
-    theme_id: Optional[str],
-    edition: Optional[str],
-    file_fingerprint: str,
-) -> str:
-    """Build deterministic key `(theme_id, edition, file_fingerprint)` for duplicate detection."""
-    t_part = (theme_id or "_standalone").strip() or "_standalone"
-    e_part = (edition or "_default").strip() or "_default"
-    return f"{t_part}::{e_part}::{file_fingerprint}"
-
-
-def load_publish_history(history_path: Path) -> dict:
-    """Load local publish history JSON, backing up corrupt files to `.bak` with a warning."""
-    path = Path(history_path).expanduser()
-    if not path.is_file():
-        return {"schema_version": 1, "records": {}}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        backup_path = path.with_name(f"{path.name}.bak")
-        try:
-            os.replace(path, backup_path)
-            print(
-                f"⚠️  publish_history 檔案損毀 ({path}: {exc})，已備份至 {backup_path} 並重新建立。",
-                file=sys.stderr,
-            )
-        except OSError as os_exc:
-            print(
-                f"⚠️  publish_history 檔案損毀 ({path}: {exc})，且無法備份至 {backup_path}：{os_exc}",
-                file=sys.stderr,
-            )
-        return {"schema_version": 1, "records": {}}
-    if not isinstance(data, dict) or not isinstance(data.get("records"), dict):
-        return {"schema_version": 1, "records": {}}
-    return data
 
 
 def find_duplicate_upload(
