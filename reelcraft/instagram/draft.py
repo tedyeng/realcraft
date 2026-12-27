@@ -210,7 +210,12 @@ def build_ig_publish_draft(
             caption, hashtags = clean_caption_for_ig(f"{project.title_main}\n{project.title_sub}".strip())
 
     if use_ai:
-        ai_res = generate_ig_ai_copy(project, ed_key, base_caption=caption, model=model)
+        ai_context = caption
+        timeline_path = REPO_ROOT / "docs" / "themes" / f"{project.theme_id}_timeline.md"
+        if source == "project_title_fallback" and timeline_path.is_file():
+            tl_text = timeline_path.read_text(encoding="utf-8")
+            ai_context = f"{caption}\n\n分鏡與場景參考（僅供理解內容，勿輸出時間戳）：\n{tl_text[:1400]}"
+        ai_res = generate_ig_ai_copy(project, ed_key, base_caption=ai_context, model=model)
         caption = str(ai_res["caption"])
         hashtags = list(ai_res["hashtags"])
         source = f"{source}+ai"

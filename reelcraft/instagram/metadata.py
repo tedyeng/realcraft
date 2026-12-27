@@ -16,6 +16,7 @@ from reelcraft.models import (
     FONT_HELV,
     REPO_ROOT,
     ThemeProject,
+    use_software_encode,
 )
 from reelcraft.publish_common import probe_video_details
 
@@ -28,6 +29,10 @@ MAX_DURATION_SEC = 900.0
 IG_WARN_MAX_WIDTH = 1920
 IG_WARN_MAX_BITRATE = 25_000_000
 IG_WARN_MAX_BYTES = 300 * 1024 * 1024
+
+IG_AUTO_OPTIMIZE_MAX_BYTES = 40 * 1024 * 1024
+IG_AUTO_OPTIMIZE_MAX_BITRATE = 12_000_000
+IG_TARGET_UPLOAD_BYTES = 38 * 1024 * 1024
 
 SUPPORTED_VIDEO_CODECS = ("h264", "hevc")
 SUPPORTED_AUDIO_CODECS = ("aac",)
@@ -310,4 +315,75 @@ def generate_cover_strip(
         draw.text((x + 6, pad + tile_height + 9), label, fill=(235, 238, 245), font=font)
 
     canvas.save(out, format="JPEG", quality=88)
+    return out
+
+
+def needs_ig_upload_optimization(probe: dict) -> Tuple[bool, List[str]]:
+    """Return `(should_optimize, reasons)` to avoid Meta `rupload` 30–35s timeout walls."""
+    reasons: List[str] = []
+    width = int(probe.get("width") or 0)
+    file_size = probe.get("file_size")
+    bit_rate = probe.get("bit_rate")
+    has_faststart = probe.get("has_faststart")
+    video_codec = str(probe.get("video_codec") or "").lower()
+
+    if width > IG_WARN_MAX_WIDTH:
+        reasons.append(f"寬度 {width}px > {IG_WARN_MAX_WIDTH}px")
+    if isinstance(file_size, int) and file_size > IG_AUTO_OPTIMIZE_MAX_BYTES:
+        reasons.append(f"檔案 {file_size / (1024 * 1024):.1f} MB > {IG_AUTO_OPTIMIZE_MAX_BYTES // (1024 * 1024)} MB")
+    if isinstance(bit_rate, int) and bit_rate > IG_AUTO_OPTIMIZE_MAX_BITRATE:
+        reasons.append(f"碼率 {bit_rate / 1_000_000:.1f} Mbps > {IG_AUTO_OPTIMIZE_MAX_BITRATE // 1_000_000} Mbps")
+    if has_faststart is False:
+        reasons.append("非 faststart (moov 在 mdat 後)")
+    if video_codec and video_codec != "h264":
+        reasons.append(f"編碼 {video_codec} != h264")
+    return bool(reasons), reasons
+
+
+def build_ig_transcode_command(src_path: Path, probe: dict, out_path: Path) -> List[str]:
+    """Build FFmpeg command producing a fast-uploading 1080x1920 H.264 High@L4.2 `+faststart` copy."""
+    duration = max(1.0, float(probe.get("duration") or 1.0))
+    width = int(probe.get("width") or 0)
+    height = int(probe.get("height") or 0)
+
+    target_kbps = min(8000, max(3500, int((IG_TARGET_UPLOAD_BYTES * 8) / (duration * 1000.0)) - 160))
+    maxrate_kbps = int(round(target_kbps * 1.25))
+    bufsize_kbps = target_kbps * 2
+
+    use_sw = use_software_encode()
+    cmd: List[str] = [FFMPEG_BIN, "-y", "-v", "error"]
+    if not use_sw:
+        cmd.extend(["-hwaccel", "videotoolbox"])
+    cmd.extend(["-i", str(src_path)])
+
+    if width != 1080 or height != 1920:
+        cmd.extend(["-vf", "scale=1080:1920:flags=lanczos"])
+
+    if use_sw:
+        cmd.extend([
+            "-c:v", "libx264", "-preset", "veryfast",
+            "-b:v", f"{target_kbps}k", "-maxrate", f"{maxrate_kbps}k", "-bufsize", f"{bufsize_kbps}k",
+        ])
+    else:
+        cmd.extend([
+            "-c:v", "h264_videotoolbox",
+            "-b:v", f"{target_kbps}k", "-maxrate", f"{maxrate_kbps}k", "-bufsize", f"{bufsize_kbps}k",
+        ])
+
+    cmd.extend([
+        "-profile:v", "high", "-level", "4.2", "-pix_fmt", "yuv420p",
+        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+        "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
+        "-movflags", "+faststart",
+        str(out_path),
+    ])
+    return cmd
+
+
+def transcode_for_ig_upload(src_path: Path, probe: dict, out_path: Path) -> Path:
+    """Transcode a Reel into a lightweight `<= ~38 MB` H.264 High@L4.2 `+faststart` MP4 for IG `rupload`."""
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cmd = build_ig_transcode_command(Path(src_path), probe, out)
+    subprocess.run(cmd, check=True)
     return out

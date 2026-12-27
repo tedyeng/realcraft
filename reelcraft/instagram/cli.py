@@ -4,6 +4,7 @@ import argparse
 import getpass
 import json
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -32,8 +33,9 @@ from reelcraft.instagram.history import (
 )
 from reelcraft.instagram.metadata import (
     generate_cover_strip,
-    parse_thumb_offset_ms,
+    needs_ig_upload_optimization,
     resolve_ig_video_path,
+    transcode_for_ig_upload,
     validate_ig_upload_request,
 )
 from reelcraft.instagram.uploader import (
@@ -248,6 +250,7 @@ def publish_rendered_editions_ig(
     token_path: Optional[Path] = None,
     history_path: Optional[Path] = None,
     fallback_warnings: Optional[Dict[str, str]] = None,
+    auto_optimize: bool = True,
 ) -> List[dict]:
     """Validate, optionally generate cover strips, confirm, and publish one or more Reels to Instagram."""
     if not rendered_targets:
@@ -296,6 +299,13 @@ def publish_rendered_editions_ig(
     should_gen_strip = (dry_run and not no_preview_thumbs) or preview_thumbs
     for meta, report in prepared:
         _print_ig_upload_summary(meta, report)
+        if auto_optimize and report.get("probe") is not None:
+            should_opt, reasons = needs_ig_upload_optimization(report["probe"])
+            if should_opt:
+                print(
+                    f"  ⚡ 將於正式上傳前自動輕量轉檔（目標 <= 38 MB H.264 High@L4.2 +faststart；原因：{', '.join(reasons)}）",
+                    flush=True,
+                )
         if should_gen_strip and report.get("probe") is not None:
             dur = float(report["probe"]["duration"])
             strip_path = generate_cover_strip(meta["video_path"], dur)
@@ -369,16 +379,39 @@ def publish_rendered_editions_ig(
                 username=session.get("username"),
             )
 
-        res = upload_and_publish_reel(
-            meta["video_path"],
-            caption=caption,
-            thumb_offset_ms=thumb_ms,
-            session=session,
-            share_to_feed=bool(meta["share_to_feed"]),
-            wait_processing_timeout=wait_processing_timeout,
-            poll_interval=poll_interval,
-            on_published=_on_published,
-        )
+        probe = report.get("probe") or {}
+        should_opt, reasons = needs_ig_upload_optimization(probe) if (auto_optimize and probe) else (False, [])
+        if should_opt:
+            with tempfile.TemporaryDirectory(prefix="ig_opt_") as opt_dir:
+                opt_path = Path(opt_dir) / f"{Path(meta['video_path']).stem}_ig_opt.mp4"
+                print(
+                    f"  ⚡ 自動輕量優化中（{', '.join(reasons)}）→ 壓製暫存 1080p H.264 High@L4.2 +faststart...",
+                    flush=True,
+                )
+                transcode_for_ig_upload(meta["video_path"], probe, opt_path)
+                opt_mb = opt_path.stat().st_size / (1024.0 * 1024.0)
+                print(f"  ✅ 暫存上傳檔就緒：{opt_mb:.1f} MB（不更動原始檔案）", flush=True)
+                res = upload_and_publish_reel(
+                    opt_path,
+                    caption=caption,
+                    thumb_offset_ms=thumb_ms,
+                    session=session,
+                    share_to_feed=bool(meta["share_to_feed"]),
+                    wait_processing_timeout=wait_processing_timeout,
+                    poll_interval=poll_interval,
+                    on_published=_on_published,
+                )
+        else:
+            res = upload_and_publish_reel(
+                meta["video_path"],
+                caption=caption,
+                thumb_offset_ms=thumb_ms,
+                session=session,
+                share_to_feed=bool(meta["share_to_feed"]),
+                wait_processing_timeout=wait_processing_timeout,
+                poll_interval=poll_interval,
+                on_published=_on_published,
+            )
         # Update permalink/shortcode if fetched successfully after initial record write
         if res.get("permalink") or res.get("shortcode"):
             record_ig_upload_step(
@@ -470,6 +503,7 @@ def cmd_ig_upload(args: argparse.Namespace) -> None:
         token_path=getattr(args, "token_path", None),
         history_path=getattr(args, "history_path", None),
         fallback_warnings=warn_map,
+        auto_optimize=not bool(getattr(args, "no_auto_optimize", False)),
     )
 
 
@@ -533,6 +567,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_up.add_argument("--no-preview-thumbs", action="store_true", help="dry-run 時略過自動產出候選封面條 JPG")
     p_up.add_argument("--prefer-4k", action="store_true", help="強制選用 _4K.mp4（預設選用實測相容的 _1080p.mp4）")
     p_up.add_argument("--prefer-1080p", action="store_true", help="顯式選用 _1080p.mp4（預設行為）")
+    p_up.add_argument("--no-auto-optimize", action="store_true", help="停用 >40MB / >12Mbps 自動壓製輕量暫存檔")
     p_up.add_argument("--privacy", type=str, default=None, help="僅供阻擋誤傳 private/unlisted（IG 無草稿模式）")
     p_up.add_argument("--publish-at", type=str, default=None, help="僅供阻擋誤傳（IG 無排程模式）")
     p_up.add_argument("--schedule-interval", type=float, default=None, help="僅供阻擋誤傳（IG 無排程模式）")

@@ -26,6 +26,7 @@ from reelcraft.instagram.auth import (
 )
 from reelcraft.instagram.cli import MANDATORY_IG_PUBLIC_WARNING, cmd_ig_upload, publish_rendered_editions_ig
 from reelcraft.instagram.draft import (
+    build_ig_publish_draft,
     clean_caption_for_ig,
     generate_ig_ai_copy,
     parse_ig_reels_section,
@@ -37,9 +38,11 @@ from reelcraft.instagram.history import (
 )
 from reelcraft.instagram.metadata import (
     MAX_CAPTION_LEN,
+    build_ig_transcode_command,
     compute_cover_strip_timestamps,
     count_hashtags,
     generate_cover_strip,
+    needs_ig_upload_optimization,
     parse_thumb_offset_ms,
     resolve_ig_video_path,
     validate_ig_upload_request,
@@ -751,6 +754,82 @@ class TestInstagramCLI(unittest.TestCase):
                 )
             self.assertEqual(res, [])
             mock_pub.assert_not_called()
+
+    def test_auto_optimize_detection_command_and_original_fingerprint(self):
+        small_ok = {
+            "width": 1080, "height": 1920, "duration": 30.0, "has_audio": True,
+            "video_codec": "h264", "audio_codec": "aac", "pix_fmt": "yuv420p",
+            "bit_rate": 7_000_000, "file_size": 27 * 1024 * 1024, "has_faststart": True,
+        }
+        self.assertFalse(needs_ig_upload_optimization(small_ok)[0])
+
+        large_high = {
+            "width": 1080, "height": 1920, "duration": 45.0, "has_audio": True,
+            "video_codec": "h264", "audio_codec": "aac", "pix_fmt": "yuv420p",
+            "bit_rate": 18_000_000, "file_size": 95 * 1024 * 1024, "has_faststart": True,
+        }
+        should_opt, reasons = needs_ig_upload_optimization(large_high)
+        self.assertTrue(should_opt)
+        self.assertTrue(any("MB" in r for r in reasons))
+        self.assertTrue(any("Mbps" in r for r in reasons))
+
+        cmd = build_ig_transcode_command(Path("/in.mp4"), large_high, Path("/out.mp4"))
+        self.assertIn("4.2", cmd)
+        self.assertIn("+faststart", cmd)
+        self.assertIn("yuv420p", cmd)
+
+        # Verify publish_rendered_editions_ig uploads temp optimized file while keying history to original path
+        with tempfile.TemporaryDirectory() as td:
+            orig = Path(td) / "big_1080p.mp4"
+            orig.write_bytes(b"original-video-bytes")
+            hp = Path(td) / "history.json"
+            tp = Path(td) / "token.json"
+            save_ig_token(tp, {"access_token": "EAA_X", "auth_mode": "facebook_login", "user_id": "178414", "expires_at": None})
+
+            uploaded_paths = []
+
+            def fake_transcode(src, probe, dst):
+                dst.write_bytes(b"opt-bytes")
+                return dst
+
+            def fake_upload(vpath, **kwargs):
+                uploaded_paths.append(Path(vpath))
+                if kwargs.get("on_published"):
+                    kwargs["on_published"]("M_OPT", "C_OPT")
+                return {"media_id": "M_OPT", "container_id": "C_OPT", "permalink": "https://ig.test/r"}
+
+            with patch("reelcraft.instagram.metadata.probe_video_details", return_value=large_high), \
+                 patch("reelcraft.instagram.cli.transcode_for_ig_upload", side_effect=fake_transcode) as mock_tc, \
+                 patch("reelcraft.instagram.cli.upload_and_publish_reel", side_effect=fake_upload), \
+                 redirect_stdout(io.StringIO()):
+                publish_rendered_editions_ig(
+                    None, [("short", orig)], title="Big Reel", assume_yes=True, token_path=tp, history_path=hp,
+                )
+            mock_tc.assert_called_once()
+            self.assertNotEqual(uploaded_paths[0], orig)
+            hist = load_ig_publish_history(hp)
+            rec = next(iter(hist["records"].values()))
+            self.assertEqual(rec["video_path"], str(orig.resolve()))
+
+    def test_build_ig_draft_ai_includes_timeline_context(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            proj = _make_reel_project(root, "demo_tl")
+            (root / "docs" / "themes").mkdir(parents=True)
+            (root / "docs" / "themes" / "demo_reel_timeline.md").write_text(
+                "00:04 明治神宮外苑 銀杏大道\n", encoding="utf-8",
+            )
+            seen = {}
+
+            def fake_ai(p, ed, *, base_caption="", model=""):
+                seen["ctx"] = base_caption
+                return {"caption": "ok #tokyo", "hashtags": ["tokyo"]}
+
+            with patch("reelcraft.instagram.draft.REPO_ROOT", root), \
+                 patch("reelcraft.instagram.draft.generate_ig_ai_copy", side_effect=fake_ai):
+                draft = build_ig_publish_draft(proj, "short", use_ai=True)
+            self.assertIn("明治神宮外苑", seen["ctx"])
+            self.assertEqual(draft["source"], "project_title_fallback+ai")
 
 
 if __name__ == "__main__":

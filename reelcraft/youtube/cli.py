@@ -351,6 +351,7 @@ def publish_rendered_editions(
     thumb_offset: Optional[str] = None,
     preview_thumbs: bool = False,
     no_preview_thumbs: bool = False,
+    auto_optimize: bool = True,
 ) -> List[dict]:
     """Validate, schedule, upload, and optionally cross-link one or more rendered editions."""
     if not rendered_targets:
@@ -401,6 +402,7 @@ def publish_rendered_editions(
             token_path=token_path,
             history_path=history_path,
             fallback_warnings=warn_map,
+            auto_optimize=auto_optimize,
         )
 
     if eff_platform == "all":
@@ -649,6 +651,7 @@ def _publish_all_platforms(
     thumb_offset: Optional[str] = None,
     preview_thumbs: bool = False,
     no_preview_thumbs: bool = False,
+    auto_optimize: bool = True,
 ) -> List[dict]:
     """Run YouTube and Instagram publish pipelines independently with 9:16 filtering and partial-failure isolation."""
     from reelcraft.instagram.cli import publish_rendered_editions_ig
@@ -718,6 +721,7 @@ def _publish_all_platforms(
                 wait_processing_timeout=wait_processing_timeout,
                 poll_interval=ig_poll,
                 fallback_warnings=warn_map,
+                auto_optimize=auto_optimize,
             )
             combined.extend(ig_res)
         except (SystemExit, Exception) as exc:
@@ -807,6 +811,7 @@ def _cmd_upload(args: argparse.Namespace) -> None:
             thumb_offset=getattr(args, "thumb_offset", None),
             preview_thumbs=bool(getattr(args, "preview_thumbs", False)),
             no_preview_thumbs=bool(getattr(args, "no_preview_thumbs", False)),
+            auto_optimize=not bool(getattr(args, "no_auto_optimize", False)),
         )
         return
 
@@ -1048,6 +1053,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_up.add_argument("--no-preview-thumbs", action="store_true", help="[IG] dry-run 時略過自動產出候選封面條 JPG")
     p_up.add_argument("--prefer-4k", action="store_true", help="[IG] 強制選用 _4K.mp4（預設選用實測相容的 _1080p.mp4）")
     p_up.add_argument("--prefer-1080p", action="store_true", help="[IG] 顯式選用 _1080p.mp4（預設行為）")
+    p_up.add_argument("--no-auto-optimize", action="store_true", help="[IG] 停用 >40MB / >12Mbps 自動壓製輕量暫存檔")
     p_up.add_argument("--allow-preview", action="store_true", help="允許上傳 _PREVIEW 或 720p 檔案")
     p_up.add_argument("--dry-run", action="store_true", help="僅執行預檢並印出 API Payload（IG 預設自動產出候選封面條 JPG），不上傳")
     p_up.add_argument("--yes", "-y", action="store_true", help="跳過上傳前互動確認")
