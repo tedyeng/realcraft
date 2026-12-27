@@ -303,7 +303,7 @@ def publish_rendered_editions_ig(
             should_opt, reasons = needs_ig_upload_optimization(report["probe"])
             if should_opt:
                 print(
-                    f"  ⚡ 將於正式上傳前自動輕量轉檔（目標 <= 38 MB H.264 High@L4.2 +faststart；原因：{', '.join(reasons)}）",
+                    f"  ⚡ 將於正式上傳前自動輕量轉檔（目標 <= 24 MB H.264 High@L4.2 +faststart；原因：{', '.join(reasons)}）",
                     flush=True,
                 )
         if should_gen_strip and report.get("probe") is not None:
@@ -567,7 +567,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_up.add_argument("--no-preview-thumbs", action="store_true", help="dry-run 時略過自動產出候選封面條 JPG")
     p_up.add_argument("--prefer-4k", action="store_true", help="強制選用 _4K.mp4（預設選用實測相容的 _1080p.mp4）")
     p_up.add_argument("--prefer-1080p", action="store_true", help="顯式選用 _1080p.mp4（預設行為）")
-    p_up.add_argument("--no-auto-optimize", action="store_true", help="停用 >40MB / >12Mbps 自動壓製輕量暫存檔")
+    p_up.add_argument("--no-auto-optimize", action="store_true", help="停用 >28MB / >12Mbps 自動壓製輕量暫存檔")
     p_up.add_argument("--privacy", type=str, default=None, help="僅供阻擋誤傳 private/unlisted（IG 無草稿模式）")
     p_up.add_argument("--publish-at", type=str, default=None, help="僅供阻擋誤傳（IG 無排程模式）")
     p_up.add_argument("--schedule-interval", type=float, default=None, help="僅供阻擋誤傳（IG 無排程模式）")

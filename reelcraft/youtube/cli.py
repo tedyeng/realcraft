@@ -1053,7 +1053,7 @@ def main(argv: Optional[List[str]] = None) -> None:
     p_up.add_argument("--no-preview-thumbs", action="store_true", help="[IG] dry-run 時略過自動產出候選封面條 JPG")
     p_up.add_argument("--prefer-4k", action="store_true", help="[IG] 強制選用 _4K.mp4（預設選用實測相容的 _1080p.mp4）")
     p_up.add_argument("--prefer-1080p", action="store_true", help="[IG] 顯式選用 _1080p.mp4（預設行為）")
-    p_up.add_argument("--no-auto-optimize", action="store_true", help="[IG] 停用 >40MB / >12Mbps 自動壓製輕量暫存檔")
+    p_up.add_argument("--no-auto-optimize", action="store_true", help="[IG] 停用 >28MB / >12Mbps 自動壓製輕量暫存檔")
     p_up.add_argument("--allow-preview", action="store_true", help="允許上傳 _PREVIEW 或 720p 檔案")
     p_up.add_argument("--dry-run", action="store_true", help="僅執行預檢並印出 API Payload（IG 預設自動產出候選封面條 JPG），不上傳")
     p_up.add_argument("--yes", "-y", action="store_true", help="跳過上傳前互動確認")

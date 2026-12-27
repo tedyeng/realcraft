@@ -30,9 +30,9 @@ IG_WARN_MAX_WIDTH = 1920
 IG_WARN_MAX_BITRATE = 25_000_000
 IG_WARN_MAX_BYTES = 300 * 1024 * 1024
 
-IG_AUTO_OPTIMIZE_MAX_BYTES = 40 * 1024 * 1024
+IG_AUTO_OPTIMIZE_MAX_BYTES = 28 * 1024 * 1024
 IG_AUTO_OPTIMIZE_MAX_BITRATE = 12_000_000
-IG_TARGET_UPLOAD_BYTES = 38 * 1024 * 1024
+IG_TARGET_UPLOAD_BYTES = 24 * 1024 * 1024
 
 SUPPORTED_VIDEO_CODECS = ("h264", "hevc")
 SUPPORTED_AUDIO_CODECS = ("aac",)
@@ -346,7 +346,7 @@ def build_ig_transcode_command(src_path: Path, probe: dict, out_path: Path) -> L
     width = int(probe.get("width") or 0)
     height = int(probe.get("height") or 0)
 
-    target_kbps = min(8000, max(3500, int((IG_TARGET_UPLOAD_BYTES * 8) / (duration * 1000.0)) - 160))
+    target_kbps = min(8000, max(2200, int((IG_TARGET_UPLOAD_BYTES * 8) / (duration * 1000.0)) - 160))
     maxrate_kbps = int(round(target_kbps * 1.25))
     bufsize_kbps = target_kbps * 2
 
