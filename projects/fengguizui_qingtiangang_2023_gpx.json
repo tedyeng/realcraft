@@ -1,0 +1,66 @@
+{
+  "preset_id": "fengguizui_qingtiangang_2023",
+  "eyebrow": "SILVERGRASS TRAIL HIKE",
+  "title": "風櫃嘴・擎天崗",
+  "subtitle": "FENGGUIZUI  ·  SHITILING  ·  QINGTIANGANG  ·  LENGSHUIKENG",
+  "start_badge": "START",
+  "start_name": "風櫃嘴登山口",
+  "start_align": "left",
+  "finish_badge": "FINISH",
+  "finish_name": "冷水坑",
+  "finish_align": "right",
+  "accent_rgb": [245, 190, 72],
+  "accent_soft_rgb": [255, 228, 160],
+  "glow_outer_bgr": [72.0, 190.0, 245.0],
+  "glow_inner_bgr": [120.0, 214.0, 255.0],
+  "glow_core_bgr": [210.0, 248.0, 255.0],
+  "preview_line_bgr": [248.0, 238.0, 222.0],
+  "badge_text": "SILVERGRASS TRAIL COMPLETED",
+  "outro_text": "YANGMINGSHAN NATIONAL PARK, TAIPEI  ·  NOV 2023",
+  "zoom": 14,
+  "tz_offset_hours": 8,
+  "tz_label": "CST",
+  "default_date_label": "2023.11.04",
+  "bar_h": 0,
+  "metrics_mode": "hike",
+  "map_style": "alpine_dark_topo",
+  "max_peak_override": "874",
+  "route_card_value": "8.7",
+  "route_card_unit": "KM RIDGE",
+  "badge_width": 640,
+  "hold_sec": 8.0,
+  "landmarks": [
+    {
+      "lat": 25.15276,
+      "lon": 121.59273,
+      "label": "頂山 768m",
+      "ox": 62,
+      "oy": -4,
+      "align": "left"
+    },
+    {
+      "lat": 25.15931,
+      "lon": 121.59094,
+      "label": "柳杉林 785m",
+      "ox": 52,
+      "oy": -22,
+      "align": "left"
+    },
+    {
+      "lat": 25.16070,
+      "lon": 121.58754,
+      "label": "石梯嶺 863m",
+      "ox": -48,
+      "oy": 18,
+      "align": "right"
+    },
+    {
+      "lat": 25.16697,
+      "lon": 121.57447,
+      "label": "擎天崗大草原 772m",
+      "ox": 0,
+      "oy": -76,
+      "align": "center"
+    }
+  ]
+}
