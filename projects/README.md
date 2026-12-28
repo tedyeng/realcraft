@@ -2,9 +2,9 @@
 
 本目錄收錄所有 ReelCraft 獨立影片主題設定檔、GPX 軌跡片尾設定檔、2.5D 視差微網站專案設定與新主題起始範本，與核心算圖引擎完全解耦。
 
-目前共收錄 **44 個檔案**：
-- **35 支完成影片主題（`*.py`）**：20 支 **16:9 橫式** 4K 紀錄片／微電影 ＋ 15 支 **9:16 直式** Reels / YouTube Shorts
-- **5 份 GPX 軌跡片尾設定檔（`*_gpx.json`）**：供 `gpx_map_outro.py` / `reelcraft gpx` 生成 4K 動態地圖片尾
+目前共收錄 **46 個檔案**：
+- **36 支完成影片主題（`*.py`）**：21 支 **16:9 橫式** 4K 紀錄片／微電影 ＋ 15 支 **9:16 直式** Reels / YouTube Shorts
+- **6 份 GPX 軌跡片尾設定檔（`*_gpx.json`）**：供 `gpx_map_outro.py` / `reelcraft gpx` 生成 4K 動態地圖片尾
 - **3 份 2.5D 視差微網站設定檔（`*_parallax.json`）**：供 `reelcraft parallax` 建構 4K 視差互動展覽網站與錄製序章影片
 - **1 份新主題起始範本（`theme_template.py`）**：複製即可建立新旅程專案
 
@@ -68,6 +68,7 @@
 | [gouyinqin_pingjing_sakura_2025_reel.py](./gouyinqin_pingjing_sakura_2025_reel.py) | **台北狗殷勤古道・平菁街賞櫻**<br>原生直式 4K 60fps 寒櫻與水圳竹林步道 | 9:16 直式滿版<br>`classic_center` | `short`：22 鏡，約 `56.15s` | 水圳溪流原音疊入＋主標羽化漸層遮罩；[時間軸](../docs/themes/gouyinqin_pingjing_sakura_2025_reel_timeline.md) |
 | [minquan_fusilli_bridge_2026_reel.py](./minquan_fusilli_bridge_2026_reel.py) | **民權大橋跨河景觀橋（螺旋麵橋）**<br>冬日高積雲綿羊雲、白色斜張塔柱與螺旋坡道單車跑者 | 9:16 直式滿版<br>`classic_center` | `short`：13 鏡，約 `39.4s` | 原生直式 4K 60fps 輕快節奏精剪；[時間軸](../docs/themes/minquan_fusilli_bridge_2026_reel_timeline.md) |
 | [matcha_mochi_taro_basque_2026_reel.py](./matcha_mochi_taro_basque_2026_reel.py) | **抹茶麻糬芋頭巴斯克**<br>手作烘焙備料、焦香出爐到隔日切面拉絲三層高光 | 9:16 直式滿版<br>`classic_center` | `short`：17 鏡＋`2.0s` 純黑落款，約 `37.4s` | 沖茶與撕烘焙紙 ASMR 原音；[時間軸](../docs/themes/matcha_mochi_taro_basque_2026_reel_timeline.md) |
+| [alishan_mianyue_2023.py](./alishan_mianyue_2023.py) | **阿里山眠月線**<br>日出晨光→姊妹潭→耶穌光森林鐵道→明隧道大崩壁攀行→高架鐵橋與暗黑隧道→石猴遊憩區→沼平小火車鳴笛發車＋GPX 地圖片尾 | 16:9 橫式滿版<br>`outdoor_hud` | `short`：40 鏡 (`199.1s`)＋GPX 片尾 (`10.4s`)，約 `209.5s` (`03:30`) | 穿插 17 張精選 Sony 全幅照片（含第 3 號隧道 16:9 擴圖合照）、9 段實聽現場對話強化＋統一字框 18 句繁中字幕與紅色小火車真實鳴笛；搭配 `alishan_mianyue_2023_gpx.json` 產出 `alishan_mianyue_map_outro.mp4`；2 款縮圖；[時間軸](../docs/themes/alishan_mianyue_2023_timeline.md) |
 
 ---
 
@@ -88,6 +89,7 @@
 
 | 設定檔 | 對應影片主題 | Preset ID / 模式 | 路線起終點與標註地標 |
 | --- | --- | --- | --- |
+| [alishan_mianyue_2023_gpx.json](./alishan_mianyue_2023_gpx.json) | [alishan_mianyue_2023.py](./alishan_mianyue_2023.py) | `alishan_mianyue_2023` / `hike` | **沼平車站 往返**（5 地標：十字分道 2,330m、明隧道大崩壁 2,345m、塔山車站 2,368m、高架鐵橋群 2,322m、石猴車站 2,320m） |
 | [hakuba_happo_2026_gpx.json](./hakuba_happo_2026_gpx.json) | [hakuba_happo_2026.py](./hakuba_happo_2026.py) | `hakuba_happo_2026` / `hike` | **八方池山莊 往返**（4 地標：石神井ケルン 1,974m、第 2 ケルン 2,005m、八方ケルン 2,035m、白馬八方池 2,060m） |
 | [neihu_three_peaks_2025_gpx.json](./neihu_three_peaks_2025_gpx.json) | [neihu_three_peaks_2025.py](./neihu_three_peaks_2025.py) | `neihu_three_peaks_2025` / `hike` | **捷運大湖公園站 → 內溝溪 · 東湖**（3 地標：白鷺鷥山 143m、康樂山 121m、明舉山 101m） |
 | [qilian_wujian_hike_2025_gpx.json](./qilian_wujian_hike_2025_gpx.json) | [qilian_wujian_hike_2025.py](./qilian_wujian_hike_2025.py) | `qilian_wujian_hike` / `hike` | **捷運唭哩岸站 → 中和禪寺 · 奇岩**（6 地標：奇岩山 91m、唭哩岸山 164m、軍艦岩 188m、照明淨寺、烏尖連峰 243m、丹鳳山 117m） |

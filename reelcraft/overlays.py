@@ -496,13 +496,14 @@ def create_dialogue_subtitle_png(
     height: int = TARGET_HEIGHT,
     tight_crop: bool = True,
 ) -> Tuple[int, int]:
-    """繪製畫面正中下方高對比簡潔對話字幕膠囊 PNG。"""
+    """繪製畫面正中下方高對比簡潔對話字幕膠囊 PNG（固定參考字框鎖死全片膠囊高度與基線，避免句子間跳動）。"""
     is_vertical = height > width
     s = (width / 2160.0) if is_vertical else (width / 3840.0)
-    font_px = max(14, int(round((58 if is_vertical else 54) * s)))
+    font_px = max(14, int(round((58 if is_vertical else 56) * s)))
     tracking = max(1, int(round(4 * s)))
-    max_w = width * (0.86 if is_vertical else 0.72)
+    max_w = width * (0.86 if is_vertical else 0.78)
     font = fit_font_size(FONT_SANS_CJK, 0, text, font_px, tracking, max_w, min_size=max(12, int(round(28 * s))))
+    ref_font = load_truetype_font(FONT_SANS_CJK, font_px, index=0, text="阿里山眠月線Go！")
 
     probe = ImageDraw.Draw(Image.new("RGBA", (16, 16), (0, 0, 0, 0)))
     tw = measure_tracked_text(probe, text, font, tracking)
@@ -510,12 +511,13 @@ def create_dialogue_subtitle_png(
     pad_y = max(6, int(round(16 * s)))
 
     bottom_safe = (height - int(round(height * 0.14))) if is_vertical else (height - bar_h - int(round(58 * s)))
-    bbox = probe.textbbox((0, 0), text, font=font)
-    glyph_h = bbox[3] - bbox[1]
-    box_h = glyph_h + pad_y * 2
+    ref_bbox = probe.textbbox((0, 0), "阿里山眠月線Go！", font=ref_font)
+    ref_glyph_h = ref_bbox[3] - ref_bbox[1]
+    ref_top = ref_bbox[1]
+    box_h = ref_glyph_h + pad_y * 2
     box_y2 = bottom_safe
     box_y1 = box_y2 - box_h
-    text_y = int(round(box_y1 + pad_y - bbox[1]))
+    text_y = int(round(box_y1 + pad_y - ref_top))
     cx = width / 2.0
     box_x1 = int(round(cx - tw / 2.0 - pad_x))
     box_x2 = int(round(cx + tw / 2.0 + pad_x))
