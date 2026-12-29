@@ -7,7 +7,12 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from reelcraft.models import ThemeProject, YouTubePublishSpec
 from reelcraft.publish_common import probe_video_details
-from reelcraft.timeline import extract_chapters_from_description, validate_youtube_chapters
+from reelcraft.timeline import (
+    compute_timeline_plan,
+    extract_chapters_from_description,
+    filter_valid_youtube_chapters,
+    validate_youtube_chapters,
+)
 
 MAX_TITLE_LEN = 100
 MAX_DESCRIPTION_LEN = 5000
@@ -250,6 +255,26 @@ def resolve_upload_metadata(
         eff_desc = str(doc_meta["description"])
     else:
         eff_desc = ""
+
+    # 若未手動覆寫說明欄且尚未包含時間軸章節，自動從時間軸文件／分鏡估算並過濾出合規 YouTube 章節插入
+    if (
+        project is not None
+        and ed_key is not None
+        and description is None
+        and draft.get("description") is None
+        and not extract_chapters_from_description(eff_desc)
+    ):
+        from reelcraft.youtube.draft import _estimate_edition_chapters, _merge_chapters_into_description
+
+        raw_chapters = doc_meta.get("chapters") or _estimate_edition_chapters(project, ed_key)
+        est_dur = 0.0
+        if ed is not None and ed.clips:
+            xfade = float(project.scene_xfade_sec or (0.30 if project.is_vertical else 0.50))
+            plan = compute_timeline_plan(ed.clips, [float(c["dur"]) for c in ed.clips], xfade, chapter2_keyword=ed.chapter2_keyword)
+            est_dur = float(plan["total_dur"]) + max(0.0, float(getattr(project, "outro_black_hold_sec", 0.0) or 0.0))
+        valid_chapters = filter_valid_youtube_chapters(raw_chapters, total_dur=est_dur)
+        if valid_chapters:
+            eff_desc = _merge_chapters_into_description(eff_desc, valid_chapters, is_vertical=False)
 
     if tags is not None:
         eff_tags = list(tags)

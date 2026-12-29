@@ -1112,6 +1112,27 @@ class TestRenderEngineCore(unittest.TestCase):
             self.assertEqual(len(set(heights)), 1, f"subtitle heights differ: {heights}")
             self.assertEqual(len(set(oys)), 1, f"subtitle vertical positions differ: {oys}")
 
+    def test_caption_latin_diacritics_render_without_tofu(self):
+        from PIL import Image
+        from reelcraft.overlays import _font_has_glyph, _pick_glyph_font, create_lower_left_caption_png, load_truetype_font
+        from reelcraft.models import FONT_SANS_CJK
+
+        diacritic_text = "美景宮・克林姆《吻》 | BELVEDERE & CAFÉ CENTRAL · ST. BARTHOLOMÄ · ČESKÝ KRUMLOV · KÖNIGSSEE"
+        with tempfile.TemporaryDirectory() as td:
+            out_png = Path(td) / "diacritic_cap.png"
+            ox, oy = create_lower_left_caption_png(
+                out_png, diacritic_text, bar_h=0, width=1920, height=1080, bg_alpha=240, tight_crop=True
+            )
+            self.assertEqual(ox % 2, 0)
+            self.assertEqual(oy % 2, 0)
+            with Image.open(out_png) as im:
+                self.assertEqual(im.mode, "RGBA")
+                self.assertGreater(im.width, 200)
+        base_font = load_truetype_font(FONT_SANS_CJK, 40, index=0)
+        for ch in ("Ä", "Ö", "É", "Č", "Ý"):
+            picked = _pick_glyph_font(base_font, ch)
+            self.assertTrue(_font_has_glyph(picked, ch), f"Fallback font missing glyph {ch!r}")
+
 
 if __name__ == "__main__":
     unittest.main()

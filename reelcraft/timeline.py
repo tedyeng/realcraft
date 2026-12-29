@@ -141,6 +141,44 @@ def extract_chapters_from_description(description: str) -> List[str]:
     return chapters
 
 
+def filter_valid_youtube_chapters(
+    chapters: List[str],
+    total_dur: float = 0.0,
+    min_gap_sec: float = 10.0,
+) -> List[str]:
+    """過濾出符合 YouTube 自動章節規範（00:00 起頭、間隔 >= min_gap_sec、距片尾 >= min_gap_sec、>= 3 段）的章節清單。"""
+    if not chapters:
+        return []
+    parsed: List[Tuple[int, str, str]] = []
+    for raw in chapters:
+        m = _CHAPTER_LINE_RE.match(raw)
+        if not m:
+            continue
+        sec = _parse_chapter_timestamp_sec(m.group(1))
+        if sec is None:
+            continue
+        parsed.append((sec, m.group(1), m.group(2)))
+    if not parsed:
+        return []
+
+    kept: List[Tuple[int, str]] = []
+    for sec, ts_str, title in parsed:
+        if not kept:
+            if sec != 0:
+                continue
+            kept.append((0, f"{ts_str} {title}"))
+            continue
+        if sec - kept[-1][0] < min_gap_sec:
+            continue
+        if total_dur > 0.0 and (total_dur - sec) < min_gap_sec:
+            continue
+        kept.append((sec, f"{ts_str} {title}"))
+
+    if len(kept) < 3:
+        return []
+    return [line for _, line in kept]
+
+
 def validate_youtube_chapters(chapters: List[str], total_dur: Optional[float] = None) -> List[str]:
     """驗證 YouTube 自動章節 3 大條件（00:00 起頭、>=3 段嚴格遞增、每段 >=10 秒）及可選總片長檢查。"""
     issues: List[str] = []

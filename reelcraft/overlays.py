@@ -15,10 +15,75 @@ from reelcraft.models import (
 )
 
 
+_GLYPH_FALLBACK_CACHE: dict = {}
+_TOFU_SIG_CACHE: dict = {}
+_LATIN_FONT_CACHE: dict = {}
+
+
+def _get_latin_fallback_font(font):
+    """Return HelveticaNeue matching the primary font size for missing Latin diacritics."""
+    size = getattr(font, "size", 32)
+    key = (FONT_HELV, size)
+    cached = _LATIN_FONT_CACHE.get(key)
+    if cached is not None:
+        return cached
+    fb = None
+    if Path(FONT_HELV).is_file():
+        try:
+            fb = ImageFont.truetype(FONT_HELV, max(8, int(size)), index=0)
+        except Exception:
+            fb = None
+    if fb is None:
+        for fp, fi in _CROSS_PLATFORM_FONT_FALLBACKS[FONT_HELV]:
+            if Path(fp).is_file():
+                try:
+                    fb = ImageFont.truetype(fp, max(8, int(size)), index=fi)
+                    break
+                except Exception:
+                    continue
+    _LATIN_FONT_CACHE[key] = fb
+    return fb
+
+
+def _font_has_glyph(font, ch: str) -> bool:
+    """Detect whether a Pillow font renders `ch` with a real glyph (not a tofu box)."""
+    if ord(ch) < 128 or ch.isspace():
+        return True
+    font_key = (getattr(font, "path", id(font)), getattr(font, "index", 0))
+    cache_key = (font_key, ch)
+    if cache_key in _GLYPH_FALLBACK_CACHE:
+        return _GLYPH_FALLBACK_CACHE[cache_key]
+    try:
+        test_font = ImageFont.truetype(font.path, 48, index=getattr(font, "index", 0)) if hasattr(font, "path") and Path(font.path).is_file() else font
+        sig_key = (font_key, getattr(test_font, "size", 48))
+        tofu_bytes = _TOFU_SIG_CACHE.get(sig_key)
+        if tofu_bytes is None:
+            t_img = Image.new("L", (64, 64), 0)
+            ImageDraw.Draw(t_img).text((6, 6), "\ue999", font=test_font, fill=255)
+            tofu_bytes = t_img.tobytes()
+            _TOFU_SIG_CACHE[sig_key] = tofu_bytes
+        c_img = Image.new("L", (64, 64), 0)
+        ImageDraw.Draw(c_img).text((6, 6), ch, font=test_font, fill=255)
+        has_it = c_img.tobytes() != tofu_bytes
+    except Exception:
+        has_it = True
+    _GLYPH_FALLBACK_CACHE[cache_key] = has_it
+    return has_it
+
+
+def _pick_glyph_font(font, ch: str):
+    """Use FONT_HELV for non-CJK Latin diacritics missing from CJK fonts (e.g., Ä, Ö, É, Č, Ě, Ý)."""
+    if ord(ch) >= 128 and ord(ch) < 0x2000 and not _font_has_glyph(font, ch):
+        fb = _get_latin_fallback_font(font)
+        if fb is not None:
+            return fb
+    return font
+
+
 def measure_tracked_text(draw_obj, text: str, font, tracking: int) -> float:
     if not text:
         return 0.0
-    char_widths = [draw_obj.textlength(ch, font=font) for ch in text]
+    char_widths = [draw_obj.textlength(ch, font=_pick_glyph_font(font, ch)) for ch in text]
     return sum(char_widths) + tracking * max(0, len(char_widths) - 1)
 
 
@@ -105,16 +170,17 @@ def fit_font_size(font_path: str, index: int, text: str, initial_size: int, trac
 
 
 def draw_tracked_text(draw_obj, text: str, font, tracking: int, x_pos: float, y_pos: float, fill, align: str = "center"):
-    char_widths = [(ch, draw_obj.textlength(ch, font=font)) for ch in text]
-    total_w = sum(w for _, w in char_widths) + tracking * max(0, len(char_widths) - 1)
+    glyphs = [(ch, _pick_glyph_font(font, ch)) for ch in text]
+    char_widths = [(ch, gf, draw_obj.textlength(ch, font=gf)) for ch, gf in glyphs]
+    total_w = sum(w for _, _, w in char_widths) + tracking * max(0, len(char_widths) - 1)
     if align == "center":
         x = x_pos - total_w / 2.0
     elif align == "right":
         x = x_pos - total_w
     else:
         x = x_pos
-    for ch, adv in char_widths:
-        draw_obj.text((x, y_pos), ch, font=font, fill=fill)
+    for ch, gf, adv in char_widths:
+        draw_obj.text((x, y_pos), ch, font=gf, fill=fill)
         x += adv + tracking
 
 
