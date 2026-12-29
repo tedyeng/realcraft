@@ -19,7 +19,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from reelcraft.models import EditionSpec, ThemeProject, ThumbnailSpec, YouTubePublishSpec, clip
-from reelcraft.timeline import extract_chapters_from_description, validate_youtube_chapters
+from reelcraft.timeline import (
+    extract_chapters_from_description,
+    filter_valid_youtube_chapters,
+    validate_youtube_chapters,
+)
 from reelcraft.youtube import (
     DEFAULT_YOUTUBE_SCOPES,
     NoRedirectHandler,
@@ -96,6 +100,52 @@ class TestYouTubeChaptersAndMetadata(unittest.TestCase):
 
         tail_issues = validate_youtube_chapters(["00:00 A", "00:20 B", "00:40 C"], total_dur=45.0)
         self.assertTrue(any("最後一個章節" in m for m in tail_issues))
+
+    def test_filter_valid_youtube_chapters_and_auto_attach(self):
+        raw = [
+            "00:00 序幕",
+            "00:04 太近的章節",
+            "00:12 第一站",
+            "00:18 太近的章節二",
+            "00:28 第二站",
+            "00:46 距片尾不足10秒",
+        ]
+        filtered = filter_valid_youtube_chapters(raw, total_dur=50.0)
+        self.assertEqual(filtered, ["00:00 序幕", "00:12 第一站", "00:28 第二站"])
+        self.assertEqual(validate_youtube_chapters(filtered, total_dur=50.0), [])
+        self.assertEqual(filter_valid_youtube_chapters(["00:00 A", "00:12 B"], total_dur=40.0), [])
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ed = EditionSpec(
+                name="AutoCh",
+                output_stem="autoch",
+                clips=[
+                    clip("a.mp4", 0.0, 15.0, caption=("布拉格  |  PRAGUE", 2.0)),
+                    clip("b.mp4", 0.0, 15.0, caption=("哈修塔特  |  HALLSTATT", 2.0)),
+                    clip("c.mp4", 0.0, 20.0, caption=("維也納  |  VIENNA", 2.0)),
+                ],
+                youtube=YouTubePublishSpec(
+                    title="Auto Chapters Test",
+                    description="旅程精華說明\n\n#旅遊 #4K",
+                    tags=["旅遊"],
+                ),
+            )
+            proj = ThemeProject(
+                theme_id="auto_ch_test_nonexistent_doc",
+                source_dir=root,
+                output_dir=root,
+                title_main="奧捷德之旅",
+                title_sub="",
+                outro_text="",
+                editions={"short": ed},
+            )
+            meta = resolve_upload_metadata(project=proj, ed_key="short", docs_themes_dir=root)
+            self.assertIn("⏱ 章節時間軸 (Chapters)", meta["description"])
+            self.assertIn("00:00 奧捷德之旅", meta["description"])
+            self.assertIn("00:15 哈修塔特", meta["description"])
+            self.assertIn("00:30 維也納", meta["description"])
+            self.assertLess(meta["description"].index("⏱ 章節時間軸"), meta["description"].index("#旅遊 #4K"))
 
     def test_tags_char_length_quotes_and_commas(self):
         tags = ["白馬", "Hakuba Pond", "4K"]
