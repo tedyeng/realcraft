@@ -99,9 +99,17 @@ def clip(
     lut: Optional[str] = None,
     stabilize: bool = False,
     speed: float = 1.0,
+    motion: Optional[str] = None,
+    motion_ease: str = "smoothstep",
+    motion_amount: Optional[float] = None,
+    person_safe: bool = False,
+    safe_boxes: Optional[List[Tuple[float, float, float, float]]] = None,
+    diptych_mate: Optional[str] = None,
+    card_theme: Optional[str] = None,
+    deinterlace: str = "auto",
 ) -> dict:
-    """定義單一分鏡片段的通用輔助函式（支援 beat_anchor 自動對拍、ambient/mute 分鏡原音、pan_x/pan_y 連續構圖、speed 變速與 .cube lut 調色）。"""
-    return {
+    """定義單一分鏡片段的通用輔助函式（支援 beat_anchor 自動對拍、ambient/mute 分鏡原音、pan_x/pan_y 連續構圖、speed 變速、.cube lut、自適應人物零裁切運鏡與自動去交錯）。"""
+    item = {
         "file": file,
         "start": start,
         "dur": dur,
@@ -126,6 +134,23 @@ def clip(
         "stabilize": stabilize,
         "speed": speed,
     }
+    if motion is not None:
+        item["motion"] = motion
+    if motion_ease != "smoothstep":
+        item["motion_ease"] = motion_ease
+    if motion_amount is not None:
+        item["motion_amount"] = motion_amount
+    if person_safe:
+        item["person_safe"] = True
+    if safe_boxes is not None:
+        item["safe_boxes"] = safe_boxes
+    if diptych_mate is not None:
+        item["diptych_mate"] = diptych_mate
+    if card_theme is not None:
+        item["card_theme"] = card_theme
+    if deinterlace != "auto":
+        item["deinterlace"] = deinterlace
+    return item
 
 
 @dataclass

@@ -25,6 +25,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 import cv2
 import numpy as np
 
+from reelcraft.cache import should_deinterlace
 from reelcraft.media import (
     AUDIO_EXTENSIONS,
     IMAGE_SUFFIXES,
@@ -32,6 +33,11 @@ from reelcraft.media import (
     top_quartile_sharpness,
 )
 from reelcraft.models import FFMPEG_BIN
+from reelcraft.photo_motion import (
+    is_photo_motion_active,
+    prepare_edition_photo_clips,
+    verify_plan_zero_crop,
+)
 
 ANALYSIS_SR = 8000
 
@@ -375,18 +381,85 @@ def preflight_check_edition(project, ed_key: str) -> dict:
             "message": f"全片 {len(durs)} 鏡長度過於平均 (std={np.std(durs):.2f}s)，建議將過場縮至 2.5~3.2s、高光與收尾拉長至 4.8~6.8s 增加呼吸感",
         })
 
-    # 2. 逐鏡檢查跨場疊影、拉焦模糊、同檔／同機位跳剪與人聲斷句
+    # 2. 逐鏡檢查跨場疊影、拉焦模糊、同檔／同機位跳剪、人聲斷句、人物零裁切與自動去交錯
     est_total = 0.0
     xfade_default = float(project.scene_xfade_sec or (0.30 if project.is_vertical else 0.50))
 
+    # 集中批次前處理靜態照片人物偵測與運鏡解析（快取命中時 < 2s）
+    prepared_clips: List[dict] = []
+    tier_counts = {"tier1": 0, "tier2_card": 0, "tier2_diptych": 0}
+    bwdif_clips: List[str] = []
+    try:
+        prepared_clips = prepare_edition_photo_clips(
+            clips,
+            project.source_dir,
+            target_w=project.target_width,
+            target_h=project.target_height,
+        )
+    except ValueError as exc:
+        findings.append({
+            "clip_index": 0,
+            "severity": "warn",
+            "type": "invalid_safe_boxes",
+            "message": f"safe_boxes 設定無效：{exc}",
+        })
+        prepared_clips = [dict(c) for c in clips]
+
+    for idx, pc in enumerate(prepared_clips, start=1):
+        plan = pc.get("_resolved_plan")
+        if plan is not None:
+            if plan.tier in tier_counts:
+                tier_counts[plan.tier] += 1
+            if not verify_plan_zero_crop(plan, samples=(0.0, 0.5, 1.0)):
+                findings.append({
+                    "clip_index": idx,
+                    "severity": "warn",
+                    "type": "person_crop_risk",
+                    "message": f"鏡頭 #{idx:02d} ({pc['file']}) 運鏡取樣點未完全包覆保護框 B_safe，建議改用 floating_card 或調整 safe_boxes",
+                })
+            if plan.tier == "tier1" and project.bar_h > 0 and plan.safe_union_px is not None:
+                # Check if letterbox bars overlap safe_union_px mapped into target canvas
+                bar_ratio = float(project.bar_h) / float(max(1, project.target_height))
+                for p in (0.0, 0.5, 1.0):
+                    tau = p * p * (3.0 - 2.0 * p) if plan.ease == "smoothstep" else p
+                    wy0 = plan.w0[1] + (plan.w1[1] - plan.w0[1]) * tau
+                    wy1 = plan.w0[3] + (plan.w1[3] - plan.w0[3]) * tau
+                    wh = max(1e-3, wy1 - wy0)
+                    sy0 = (plan.safe_union_px[1] - wy0) / wh
+                    sy1 = (plan.safe_union_px[3] - wy0) / wh
+                    if sy0 < bar_ratio or sy1 > (1.0 - bar_ratio):
+                        findings.append({
+                            "clip_index": idx,
+                            "severity": "warn",
+                            "type": "bar_h_person_overlap",
+                            "message": (
+                                f"鏡頭 #{idx:02d} ({pc['file']}) 電影黑邊 bar_h={project.bar_h}px "
+                                "可能壓迫人物保護框，建議將 bar_h 設為 0 或改用 Tier 2 懸浮畫框"
+                            ),
+                        })
+                        break
+        elif is_photo_motion_active(pc) and pc.get("safe_boxes"):
+            # Individual validation if batch aborted earlier
+            try:
+                prepare_edition_photo_clips([pc], project.source_dir, target_w=project.target_width, target_h=project.target_height)
+            except ValueError as exc:
+                findings.append({
+                    "clip_index": idx,
+                    "severity": "warn",
+                    "type": "invalid_safe_boxes",
+                    "message": f"鏡頭 #{idx:02d} ({pc['file']}) safe_boxes 無效：{exc}",
+                })
+
     clip_meta = []
-    for idx, c in enumerate(clips, start=1):
+    for idx, c in enumerate(prepared_clips, start=1):
         dur = float(c["dur"])
         amb = c.get("ambient")
         is_voice = amb is not None and float(amb) >= 0.45
         raw_file = Path(c["file"])
         src_path = raw_file if raw_file.is_absolute() else (project.source_dir / c["file"])
         is_still = src_path.suffix.lower() in IMAGE_SUFFIXES
+        if not is_still and src_path.is_file() and should_deinterlace(src_path, str(c.get("deinterlace", "auto"))):
+            bwdif_clips.append(f"#{idx:02d} {c['file']}")
         clip_meta.append((idx, c, src_path, is_still, is_voice, amb, dur))
 
     def _probe_single_clip(item):
@@ -490,50 +563,69 @@ def preflight_check_edition(project, ed_key: str) -> dict:
         prev_tail_gray = curr_tail_gray
         prev_is_still = is_still
 
-    # 3. 配樂風格與尾音對齊檢查
-    bgm_info = None
+    # 3. 配樂風格與尾音對齊檢查（涵蓋 ed.bgm_tracks 全部曲目，含 two_chapter 第二首）
+    bgm_profiles: List[dict] = []
     if project.music_dir and ed.bgm_tracks:
-        first_bgm = project.music_dir / ed.bgm_tracks[0]
-        if first_bgm.exists():
-            bgm_info = analyze_bgm_track(first_bgm, music_root=project.music_dir)
-            if not project.is_vertical and bgm_info["mood_category"] == "energetic_beat":
+        for t_idx, rel_bgm in enumerate(ed.bgm_tracks):
+            bgm_path = project.music_dir / rel_bgm
+            if not bgm_path.exists():
+                continue
+            prof = analyze_bgm_track(bgm_path, music_root=project.music_dir)
+            bgm_profiles.append(prof)
+            is_closing = t_idx == len(ed.bgm_tracks) - 1
+            track_label = f"第 {t_idx + 1} 首 `{prof['filename']}`"
+            if not project.is_vertical and prof["mood_category"] == "energetic_beat":
                 findings.append({
                     "clip_index": 0,
                     "severity": "warn",
                     "type": "bgm_mood_mismatch",
                     "message": (
-                        f"配樂 `{bgm_info['filename']}` 屬於強重拍/電音節奏 (flux={bgm_info['percussive_flux']}, bass={bgm_info['sub_bass_ratio']})，"
+                        f"配樂{track_label} 屬於強重拍/電音節奏 (flux={prof['percussive_flux']}, bass={prof['sub_bass_ratio']})，"
                         "若本片為詩意古街或自然風景紀錄，建議改用 poetic_calm / acoustic_folk 曲風避免視聽割裂"
                     ),
                 })
-            if not project.is_vertical and bgm_info["second_half_surge_db"] >= 5.5 and est_total >= bgm_info["duration"] * 0.45:
+            if not project.is_vertical and prof["second_half_surge_db"] >= 5.5 and (
+                (len(ed.bgm_tracks) > 1 and is_closing) or est_total >= prof["duration"] * 0.45
+            ):
                 findings.append({
                     "clip_index": 0,
                     "severity": "warn",
                     "type": "bgm_second_half_surge",
                     "message": (
-                        f"配樂 `{bgm_info['filename']}` 後半段能量暴衝 +{bgm_info['second_half_surge_db']:.1f} dB，"
+                        f"配樂{track_label} 後半段能量暴衝 +{prof['second_half_surge_db']:.1f} dB，"
                         "尾聲收尾時可能出現突兀重拍高潮"
                     ),
                 })
+
+    bgm_info = bgm_profiles[0] if bgm_profiles else None
 
     report = {
         "theme_id": project.theme_id,
         "edition": ed_key,
         "estimated_duration": round(est_total, 2),
         "bgm_profile": bgm_info,
+        "bgm_profiles": bgm_profiles,
+        "photo_motion_summary": tier_counts,
+        "bwdif_clips": bwdif_clips,
         "findings": findings,
     }
 
     print(f"\n[算圖前預檢 Preflight] {project.title_main} ({ed_key}，預估片長 {est_total:.1f}s)")
-    if bgm_info:
+    if sum(tier_counts.values()) > 0:
         print(
-            f"  🎵 配樂體檢：{bgm_info['filename']} | 分類={bgm_info['mood_category']} | "
-            f"長度={bgm_info['duration']:.1f}s (自然尾音={bgm_info['natural_end_sec']:.1f}s, "
-            f"後半能量差={bgm_info['second_half_surge_db']:+.1f}dB)"
+            f"  🖼️ 靜態照片運鏡分流：Tier1滿版={tier_counts['tier1']} | "
+            f"Tier2懸浮畫框={tier_counts['tier2_card']} | Tier2雙拼={tier_counts['tier2_diptych']}"
+        )
+    if bwdif_clips:
+        print(f"  🎞️ 自動 bwdif 去交錯：{len(bwdif_clips)} 鏡（{', '.join(bwdif_clips[:6])}{'...' if len(bwdif_clips) > 6 else ''}）")
+    for t_idx, prof in enumerate(bgm_profiles, start=1):
+        print(
+            f"  🎵 配樂體檢 #{t_idx}：{prof['filename']} | 分類={prof['mood_category']} | "
+            f"長度={prof['duration']:.1f}s (自然尾音={prof['natural_end_sec']:.1f}s, "
+            f"後半能量差={prof['second_half_surge_db']:+.1f}dB)"
         )
     if not findings:
-        print("  ✅ 通過所有預檢項目（無頭尾失焦、無跨場人臉疊影、無人聲斷句或配樂衝突）！")
+        print("  ✅ 通過所有預檢項目（無頭尾失焦、無人物裁切風險、無跨場人臉疊影、無人聲斷句或配樂衝突）！")
     else:
         for f in findings:
             icon = "⚠️" if f["severity"] == "warn" else "ℹ️"
