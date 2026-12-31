@@ -123,7 +123,7 @@ class TestPhotoMotionGeometry(unittest.TestCase):
 
     def test_scale_interpolation_bug_vs_window_bounds_regression(self):
         """Prove linear interpolation on scale s curves inward and clips an edge-touching box, while window bounds do not."""
-        target_w, target_h = 1000.0, 562.5
+        target_w = 1000.0
         # w0: large window anchored at left edge x0=0, w=1000
         # w1: zoomed window anchored at right edge x1=1000, w=500 -> x0=500
         w0 = (0.0, 0.0, 1000.0, 562.5)
