@@ -21,6 +21,7 @@ from reelcraft.overlays import (
     create_main_title_png,
     create_outro_png,
 )
+from reelcraft.photo_motion import prepare_edition_photo_clips
 from reelcraft.timeline import (
     compute_timeline_plan,
     format_youtube_chapters,
@@ -88,7 +89,14 @@ def render_edition(
     print(f"開始執行【{ed.name}】[{mode_tag}]（{target_w}x{target_h} @ {target_fps}fps）：共 {len(ed.clips)} 段分鏡...")
     print("================================================================================")
 
-    tasks = [(i, item) for i, item in enumerate(ed.clips, start=1)]
+    # 啟動 worker pool 前先集中執行批次人物偵測並依序解析 motion='auto' 為相鄰不重複向量
+    prepared_clips = prepare_edition_photo_clips(
+        ed.clips,
+        project.source_dir,
+        target_w=target_w,
+        target_h=target_h,
+    )
+    tasks = [(i, item) for i, item in enumerate(prepared_clips, start=1)]
     pre_map = {}
 
     def worker(args_tuple):
