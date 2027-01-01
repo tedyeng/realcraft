@@ -449,8 +449,8 @@ PROJECT = ThemeProject(
     thumbnails=[
         ThumbnailSpec(
             output_filename="YT縮圖_2014台東求婚.jpg",
-            src_file=ph("P3480769.jpg"),
-            timestamp=0.0,
+            src_file=vid("CM5C7438.MOV"),
+            timestamp=168.0,
             hdr=False,
             badge="TAITUNG  ·  2014.06.21",
             main_title="台東・I See U",
