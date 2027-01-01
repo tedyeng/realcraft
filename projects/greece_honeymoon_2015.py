@@ -726,14 +726,14 @@ PROJECT = ThemeProject(
     thumbnails=[
         ThumbnailSpec(
             output_filename="YT縮圖_2015希臘蜜月.jpg",
-            src_file=ph("66_kissing_shadow_finale.jpg"),
+            src_file=ph("32_mykonos_holding_hands.jpg"),
             timestamp=0.0,
             hdr=False,
             badge="GREECE HONEYMOON  ·  2015",
             main_title="愛琴海的永恆約定",
             sub_title="雅典・米克諾斯・聖托里尼 蜜月紀錄",
             en_footer="ATHENS · MYKONOS · SANTORINI  ·  2015",
-            accent_rgba=(248, 198, 112, 255),
+            accent_rgba=(108, 212, 224, 255),
             use_mincho=True,
         ),
     ],
