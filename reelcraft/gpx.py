@@ -768,9 +768,14 @@ def build_static_overlays(
         ]
     else:
         tot_m = elapsed_h * 60 + elapsed_m
+        time_str, time_unit = (
+            (f"{elapsed_h}:{elapsed_m:02d}:{elapsed_s:02d}", "")
+            if elapsed_h >= 1
+            else (f"{tot_m:02d}:{elapsed_s:02d}", "MIN")
+        )
         metrics = [
             ("DISTANCE", f"{summary.dist_km:.2f}", "KM", lx0, 1075),
-            ("TIME", f"{tot_m:02d}:{elapsed_s:02d}", "MIN", lx0 + 480, 1075),
+            ("TIME", time_str, time_unit, lx0 + 480, 1075),
             ("AVG PACE", f"{pace_m}'{pace_s:02d}\"", "/KM", lx0, 1340),
             ("AVG HR", f"{int(round(summary.avg_hr))}", "BPM", lx0 + 480, 1340),
         ]

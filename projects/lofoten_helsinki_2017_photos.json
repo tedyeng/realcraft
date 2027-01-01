@@ -1,0 +1,748 @@
+{
+  "photos": [
+    {
+      "source_relpath": "05-30/IMG_2189.JPG",
+      "staged_name": "05-30_leknes_plane.jpg",
+      "w": 3022,
+      "h": 3022,
+      "ratio": 1.0,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "05-30/IMG_2204.jpg",
+      "staged_name": "05-30_flight_couple.jpg",
+      "w": 1108,
+      "h": 1478,
+      "ratio": 0.75,
+      "orient": "PORTRAIT"
+    },
+    {
+      "source_relpath": "05-31/jpeg/DJI_0043-Pano.jpg",
+      "staged_name": "05-31_reine_pano.jpg",
+      "w": 8180,
+      "h": 2489,
+      "ratio": 3.29,
+      "orient": "PANO"
+    },
+    {
+      "source_relpath": "05-31/jpeg/DJI_0073.jpg",
+      "staged_name": "05-31_reine_crew.jpg",
+      "w": 3940,
+      "h": 2953,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "05-31/jpeg/DSCF2564.jpg",
+      "staged_name": "05-31_cod_racks.jpg",
+      "w": 4646,
+      "h": 3097,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "05-31/jpeg/DSCF2576.jpg",
+      "staged_name": "05-31_reine_harbor.jpg",
+      "w": 4865,
+      "h": 3243,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "05-31/jpeg/DSCF2631.jpg",
+      "staged_name": "05-31_sakrisoy_anitas.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "05-31/jpeg/DSCF2596.jpg",
+      "staged_name": "05-31_hamnoy_couple.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "05-31/jpeg/DSCF2684.jpg",
+      "staged_name": "05-31_aa_cove.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-01/IMG_2263.JPG",
+      "staged_name": "06-01_reine_rainbow.jpg",
+      "w": 4032,
+      "h": 3024,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-01/IMG_2268.jpg",
+      "staged_name": "06-01_morning_run.jpg",
+      "w": 3024,
+      "h": 4032,
+      "ratio": 0.75,
+      "orient": "PORTRAIT"
+    },
+    {
+      "source_relpath": "06-01/jpeg/DSCF2717.jpg",
+      "staged_name": "06-01_fredvang_bridges.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-01/jpeg/DSCF2752.jpg",
+      "staged_name": "06-01_nusfjord_village.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-01/jpeg/DSCF2740.jpg",
+      "staged_name": "06-01_nusfjord_gull.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-01/jpeg/R0710457.jpg",
+      "staged_name": "06-01_reine_midnight_sun.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-02/jpeg/DSCF2854.jpg",
+      "staged_name": "06-02_cod_rack_jump.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-02/jpeg/R0710486.jpg",
+      "staged_name": "06-02_svolvaer_reflection.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-02/jpeg/R0710489.jpg",
+      "staged_name": "06-02_race_gantry_eve.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710491.jpg",
+      "staged_name": "06-03_01_pink_flag.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710495.jpg",
+      "staged_name": "06-03_02_finish_gantry.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710507.jpg",
+      "staged_name": "06-03_03_shuttle_bus.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710510.jpg",
+      "staged_name": "06-03_04_gear_check.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/相片 2017-6-3 下午9 17 51.jpg",
+      "staged_name": "06-03_05_crew_fjord.jpg",
+      "w": 4032,
+      "h": 3024,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/相片 2017-6-3 下午9 18 22.jpg",
+      "staged_name": "06-03_06_race_director.jpg",
+      "w": 3088,
+      "h": 2320,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710511.jpg",
+      "staged_name": "06-03_07_start_banner.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710513.jpg",
+      "staged_name": "06-03_08_start_corral.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710515.jpg",
+      "staged_name": "06-03_09_race_start.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710518.jpg",
+      "staged_name": "06-03_10_locals_cheer.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710519.jpg",
+      "staged_name": "06-03_11_coastal_road.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710523.jpg",
+      "staged_name": "06-03_12_gimsoy_bridge.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710524.jpg",
+      "staged_name": "06-03_13_fjord_mirror.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710530.jpg",
+      "staged_name": "06-03_14_turquoise_lagoon.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710532.jpg",
+      "staged_name": "06-03_15_spectators.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710539.jpg",
+      "staged_name": "06-03_16_red_cabin_lake.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710541.jpg",
+      "staged_name": "06-03_17_pink_flag_trail.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710548.jpg",
+      "staged_name": "06-03_18_happy_lakeside.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710551.jpg",
+      "staged_name": "06-03_19_runners_lake.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710562.jpg",
+      "staged_name": "06-03_20_glaciated_valley.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710589-Pano.jpg",
+      "staged_name": "06-03_21_tarn_pano.jpg",
+      "w": 10253,
+      "h": 3794,
+      "ratio": 2.7,
+      "orient": "PANO"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710590.jpg",
+      "staged_name": "06-03_22_glacial_stream.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710594.jpg",
+      "staged_name": "06-03_23_climb_snowline.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710599.jpg",
+      "staged_name": "06-03_24_deep_snow.jpg",
+      "w": 3264,
+      "h": 4928,
+      "ratio": 0.66,
+      "orient": "PORTRAIT"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710610.jpg",
+      "staged_name": "06-03_25_lone_runner_snow.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710613.jpg",
+      "staged_name": "06-03_26_snow_ridge_couple.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710615.jpg",
+      "staged_name": "06-03_27_flag_in_snow.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710616.jpg",
+      "staged_name": "06-03_28_flag_over_fjord.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710622-Pano.jpg",
+      "staged_name": "06-03_29_snow_bowl_pano.jpg",
+      "w": 10528,
+      "h": 2573,
+      "ratio": 4.09,
+      "orient": "PANO"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710626.jpg",
+      "staged_name": "06-03_30_three_shadows.jpg",
+      "w": 3264,
+      "h": 4928,
+      "ratio": 0.66,
+      "orient": "PORTRAIT"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710628.jpg",
+      "staged_name": "06-03_31_sunburst_snow.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710630.jpg",
+      "staged_name": "06-03_32_ridge_track.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710636.jpg",
+      "staged_name": "06-03_33_frozen_lake_sun.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710639.jpg",
+      "staged_name": "06-03_34_shadow_ocean.jpg",
+      "w": 4905,
+      "h": 3249,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710641.jpg",
+      "staged_name": "06-03_35_snow_descent.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710644.jpg",
+      "staged_name": "06-03_36_boardwalk_tarn.jpg",
+      "w": 4865,
+      "h": 3222,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710650.jpg",
+      "staged_name": "06-03_37_summit_panorama.jpg",
+      "w": 4911,
+      "h": 3253,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710651.jpg",
+      "staged_name": "06-03_38_midnight_sun_sea.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710653.jpg",
+      "staged_name": "06-03_39_svolvaer_below.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710656.jpg",
+      "staged_name": "06-03_40_final_checkpoint.jpg",
+      "w": 3264,
+      "h": 4928,
+      "ratio": 0.66,
+      "orient": "PORTRAIT"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710662.jpg",
+      "staged_name": "06-03_41_valley_sun_rays.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/IMG_2399.JPG",
+      "staged_name": "06-03_42_post_race_couple.jpg",
+      "w": 4032,
+      "h": 3024,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-04/IMG_2406.JPG",
+      "staged_name": "06-04_01_finisher_shirts.jpg",
+      "w": 4032,
+      "h": 3024,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-04/IMG_2409.JPG",
+      "staged_name": "06-04_02_finish_arch_crew.jpg",
+      "w": 3024,
+      "h": 4032,
+      "ratio": 0.75,
+      "orient": "PORTRAIT"
+    },
+    {
+      "source_relpath": "06-04/IMG_2420.JPG",
+      "staged_name": "06-04_03_aerial_farewell.jpg",
+      "w": 4032,
+      "h": 3024,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-05/IMG_2453.jpg",
+      "staged_name": "06-05_helsinki_cathedral.jpg",
+      "w": 4032,
+      "h": 3024,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-05/jpeg/R0711344.jpg",
+      "staged_name": "06-05_market_hall.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-05/jpeg/R0711342.jpg",
+      "staged_name": "06-05_salmon_soup.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-06/jpeg/DSCF2895.jpg",
+      "staged_name": "06-06_helsinki_harbor.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-06/jpeg/DSCF2926.jpg",
+      "staged_name": "06-06_ferry_couple.jpg",
+      "w": 4314,
+      "h": 2876,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-06/jpeg/DSCF2995.jpg",
+      "staged_name": "06-06_tallinn_spires.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-06/jpeg/DSCF3006.jpg",
+      "staged_name": "06-06_tallinn_towers.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-06/jpeg/DSCF3045.jpg",
+      "staged_name": "06-06_tallinn_square.jpg",
+      "w": 4628,
+      "h": 3085,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-07/jpeg/DSCF3128.jpg",
+      "staged_name": "06-07_porvoo_church.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-07/jpeg/DSCF3141.jpg",
+      "staged_name": "06-07_kamppi_chapel.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-07/jpeg/DSCF3165.jpg",
+      "staged_name": "06-07_finnish_flag.jpg",
+      "w": 4839,
+      "h": 3226,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-07/jpeg/DSCF3235.jpg",
+      "staged_name": "06-07_suomenlinna_cannon.jpg",
+      "w": 4750,
+      "h": 3167,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-07/jpeg/DSCF3247.jpg",
+      "staged_name": "06-07_silja_line.jpg",
+      "w": 4785,
+      "h": 3190,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-08/IMG_2503.jpg",
+      "staged_name": "06-08_vr_train.jpg",
+      "w": 4032,
+      "h": 3024,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-08/jpeg/R0711478.jpg",
+      "staged_name": "06-08_angry_birds.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-08/IMG_2559.jpg",
+      "staged_name": "06-08_moomin_statue.jpg",
+      "w": 3024,
+      "h": 4032,
+      "ratio": 0.75,
+      "orient": "PORTRAIT"
+    },
+    {
+      "source_relpath": "06-09/jpeg/DSCF3391.jpg",
+      "staged_name": "06-09_rock_church_dome.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-09/jpeg/DSCF3375.jpg",
+      "staged_name": "06-09_sibelius_monument.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-09/jpeg/DSCF3366.jpg",
+      "staged_name": "06-09_sibelius_pipes_up.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-09/jpeg/DSCF3422.jpg",
+      "staged_name": "06-09_central_station.jpg",
+      "w": 4825,
+      "h": 3217,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-09/jpeg/DJI_0289.jpg",
+      "staged_name": "06-09_helsinki_aerial_finale.jpg",
+      "w": 3904,
+      "h": 2926,
+      "ratio": 1.33,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "05-31/jpeg/DSCF2625.jpg",
+      "staged_name": "05-31_cod_snow_peaks.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-01/jpeg/DSCF2726.jpg",
+      "staged_name": "06-01_ramberg_boardwalk.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-02/jpeg/DSCF2839.jpg",
+      "staged_name": "06-02_henningsvaer_beacon.jpg",
+      "w": 4896,
+      "h": 3264,
+      "ratio": 1.5,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-02/jpeg/R0710478.jpg",
+      "staged_name": "06-02_cod_sunburst.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710559.jpg",
+      "staged_name": "06-03_extra_lake_runner.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710608.jpg",
+      "staged_name": "06-03_extra_snow_angel.jpg",
+      "w": 3264,
+      "h": 4928,
+      "ratio": 0.66,
+      "orient": "PORTRAIT"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710632.jpg",
+      "staged_name": "06-03_extra_alpine_bowl.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/jpeg/R0710648.jpg",
+      "staged_name": "06-03_extra_rock_overlook.jpg",
+      "w": 4928,
+      "h": 3264,
+      "ratio": 1.51,
+      "orient": "LAND"
+    },
+    {
+      "source_relpath": "06-03/IMG_2392.jpg",
+      "staged_name": "06-03_extra_shadow_peak.jpg",
+      "w": 3024,
+      "h": 4032,
+      "ratio": 0.75,
+      "orient": "PORTRAIT"
+    }
+  ]
+}
