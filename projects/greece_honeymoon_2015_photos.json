@@ -1,0 +1,335 @@
+{
+  "source_root": "/Volumes/photo/2015/希臘蜜月",
+  "photos": [
+    {
+      "staged_name": "01_departure_wing.jpg",
+      "source_relpath": "04-27/jpeg/R0520919.jpg",
+      "label": "出發・飛往愛琴海"
+    },
+    {
+      "staged_name": "02_areopagus_couple_selfie.jpg",
+      "source_relpath": "04-27/jpeg/IMG_0514.jpg",
+      "label": "戰神山黃昏合照"
+    },
+    {
+      "staged_name": "03_athens_sunset_clouds.jpg",
+      "source_relpath": "04-27/jpeg/P3590846.jpg",
+      "label": "利卡維多斯山晚霞"
+    },
+    {
+      "staged_name": "04_athens_souvlaki.jpg",
+      "source_relpath": "04-27/jpeg/P3590870.jpg",
+      "label": "雅典初夜串燒"
+    },
+    {
+      "staged_name": "05_hephaestus_temple.jpg",
+      "source_relpath": "04-28/jpeg/IMG_0631.jpg",
+      "label": "赫菲斯托斯神殿"
+    },
+    {
+      "staged_name": "06_odeon_herodes.jpg",
+      "source_relpath": "04-28/jpeg/IMG_0653.jpg",
+      "label": "阿提庫斯音樂廳"
+    },
+    {
+      "staged_name": "07_odeon_wife.jpg",
+      "source_relpath": "04-28/jpeg/IMG_0680.jpg",
+      "label": "音樂廳前微笑"
+    },
+    {
+      "staged_name": "08_odeon_husband.jpg",
+      "source_relpath": "04-28/jpeg/IMG_0683.jpg",
+      "label": "音樂廳前留影"
+    },
+    {
+      "staged_name": "09_parthenon_grand.jpg",
+      "source_relpath": "04-28/jpeg/IMG_0785.jpg",
+      "label": "帕德嫩神殿"
+    },
+    {
+      "staged_name": "10_parthenon_straw_hat.jpg",
+      "source_relpath": "04-28/jpeg/P3590950.jpg",
+      "label": "衛城暖陽回眸"
+    },
+    {
+      "staged_name": "11_erechtheion_caryatids.jpg",
+      "source_relpath": "04-28/jpeg/P3590980.jpg",
+      "label": "少女柱門廊"
+    },
+    {
+      "staged_name": "12_athens_greek_coffee.jpg",
+      "source_relpath": "04-28/jpeg/P3600039.jpg",
+      "label": "晨光希臘咖啡"
+    },
+    {
+      "staged_name": "13_athens_cat.jpg",
+      "source_relpath": "04-28/jpeg/P3600010.jpg",
+      "label": "大理石上的希臘貓"
+    },
+    {
+      "staged_name": "14_syntagma_evzones.jpg",
+      "source_relpath": "04-28/jpeg/P3600091.jpg",
+      "label": "憲法廣場衛兵"
+    },
+    {
+      "staged_name": "15_lycabettus_chapel.jpg",
+      "source_relpath": "04-28/jpeg/IMG_0872.jpg",
+      "label": "利卡維多斯白教堂"
+    },
+    {
+      "staged_name": "16_athens_feast.jpg",
+      "source_relpath": "04-28/jpeg/P3600118.jpg",
+      "label": "希臘烤肉饗宴"
+    },
+    {
+      "staged_name": "17_acropolis_night.jpg",
+      "source_relpath": "04-28/jpeg/P3600134.jpg",
+      "label": "衛城璀璨夜色"
+    },
+    {
+      "staged_name": "18_mykonos_bay_view.jpg",
+      "source_relpath": "04-29/jpeg/IMG_0966.jpg",
+      "label": "米克諾斯海灣露台"
+    },
+    {
+      "staged_name": "19_mykonos_suite.jpg",
+      "source_relpath": "04-29/jpeg/R0520975.jpg",
+      "label": "愛琴海純白蜜月套房"
+    },
+    {
+      "staged_name": "20_mykonos_steps_arms.jpg",
+      "source_relpath": "04-29/jpeg/IMG_0990.jpg",
+      "label": "白牆石階張開雙臂"
+    },
+    {
+      "staged_name": "21_mykonos_windmills.jpg",
+      "source_relpath": "04-29/jpeg/IMG_0992.jpg",
+      "label": "卡托米利風車群"
+    },
+    {
+      "staged_name": "22_mykonos_windmill_sea.jpg",
+      "source_relpath": "04-29/jpeg/IMG_1012.jpg",
+      "label": "風車與湛藍愛琴海"
+    },
+    {
+      "staged_name": "23_mykonos_mint_stairs.jpg",
+      "source_relpath": "04-29/jpeg/IMG_1063.jpg",
+      "label": "薄荷綠純白階梯"
+    },
+    {
+      "staged_name": "24_mykonos_paraportiani.jpg",
+      "source_relpath": "04-29/jpeg/IMG_1082.jpg",
+      "label": "帕拉波爾蒂亞尼教堂"
+    },
+    {
+      "staged_name": "25_mykonos_sunbeds.jpg",
+      "source_relpath": "04-29/jpeg/IMG_1100.jpg",
+      "label": "海邊躺椅悠閒時光"
+    },
+    {
+      "staged_name": "26_mykonos_sunset_terrace.jpg",
+      "source_relpath": "04-29/jpeg/IMG_1124.jpg",
+      "label": "暮光陽台靜享海風"
+    },
+    {
+      "staged_name": "27_mykonos_couple_sunset.jpg",
+      "source_relpath": "04-29/jpeg/P3600245.jpg",
+      "label": "並肩凝望海平面落日"
+    },
+    {
+      "staged_name": "28_mykonos_morning_sail.jpg",
+      "source_relpath": "04-30/jpeg/IMG_1154.jpg",
+      "label": "金波帆影的清晨"
+    },
+    {
+      "staged_name": "29_mykonos_bougainvillea.jpg",
+      "source_relpath": "04-30/jpeg/P3600375.jpg",
+      "label": "白牆九重葛"
+    },
+    {
+      "staged_name": "30_mykonos_little_venice.jpg",
+      "source_relpath": "04-30/jpeg/P3600551.jpg",
+      "label": "小威尼斯甜蜜自拍"
+    },
+    {
+      "staged_name": "31_mykonos_beach_dog.jpg",
+      "source_relpath": "04-30/jpeg/P3600561.jpg",
+      "label": "浪花裡奔跑的金毛"
+    },
+    {
+      "staged_name": "32_mykonos_holding_hands.jpg",
+      "source_relpath": "04-30/jpeg/P3600570.jpg",
+      "label": "牽手漫步藍白小徑"
+    },
+    {
+      "staged_name": "33_mykonos_pink_windmills.jpg",
+      "source_relpath": "04-30/jpeg/P3600673.jpg",
+      "label": "粉紫暮色中的風車"
+    },
+    {
+      "staged_name": "34_mykonos_pool_bluehour.jpg",
+      "source_relpath": "05-01/jpeg/IMG_1268.jpg",
+      "label": "藍調時刻泳池畔"
+    },
+    {
+      "staged_name": "35_mykonos_couple_blue.jpg",
+      "source_relpath": "05-01/jpeg/P3600784.jpg",
+      "label": "藍白假期情侶裝"
+    },
+    {
+      "staged_name": "36_mykonos_pool_relax.jpg",
+      "source_relpath": "05-01/jpeg/P3600798.jpg",
+      "label": "陽光泳池愜意午後"
+    },
+    {
+      "staged_name": "37_mykonos_beach_arms.jpg",
+      "source_relpath": "05-01/jpeg/P3600849.jpg",
+      "label": "沙灘上擁抱海風"
+    },
+    {
+      "staged_name": "38_mykonos_cafe_courtyard.jpg",
+      "source_relpath": "05-01/jpeg/P3610034.jpg",
+      "label": "巷弄裡的白色庭園"
+    },
+    {
+      "staged_name": "39_mykonos_sunset_sailboat.jpg",
+      "source_relpath": "05-01/jpeg/P3610106.jpg",
+      "label": "粉橘晚霞與歸航帆船"
+    },
+    {
+      "staged_name": "40_ferry_to_santorini.jpg",
+      "source_relpath": "05-02/jpeg/P3610129.jpg",
+      "label": "乘高速渡輪赴聖托里尼"
+    },
+    {
+      "staged_name": "41_santorini_wine_view.jpg",
+      "source_relpath": "05-02/jpeg/P3610147.jpg",
+      "label": "火山口露台白酒"
+    },
+    {
+      "staged_name": "42_santorini_couple_toast.jpg",
+      "source_relpath": "05-02/jpeg/P3610180.jpg",
+      "label": "舉杯敬我們的蜜月"
+    },
+    {
+      "staged_name": "43_oia_blue_dome_church.jpg",
+      "source_relpath": "05-02/jpeg/P3610200.jpg",
+      "label": "伊亞藍頂教堂"
+    },
+    {
+      "staged_name": "44_oia_bell_tower.jpg",
+      "source_relpath": "05-02/jpeg/P3610213.jpg",
+      "label": "愛琴海上的白鐘樓"
+    },
+    {
+      "staged_name": "45_oia_windmill_flag.jpg",
+      "source_relpath": "05-02/jpeg/P3610222.jpg",
+      "label": "伊亞風車與希臘國旗"
+    },
+    {
+      "staged_name": "46_oia_moonlit_night.jpg",
+      "source_relpath": "05-02/jpeg/R0521647.jpg",
+      "label": "月光下的湛藍伊亞"
+    },
+    {
+      "staged_name": "47_oia_breakfast_sparrow.jpg",
+      "source_relpath": "05-03/jpeg/P3610291.jpg",
+      "label": "懸崖海景雙人早餐"
+    },
+    {
+      "staged_name": "48_oia_blue_dress_bells.jpg",
+      "source_relpath": "05-03/jpeg/P3610359.jpg",
+      "label": "藍洋裝與三座小鐘"
+    },
+    {
+      "staged_name": "49_oia_blue_domes_view.jpg",
+      "source_relpath": "05-03/jpeg/R0521727.jpg",
+      "label": "經典明信片藍頂"
+    },
+    {
+      "staged_name": "50_oia_couple_yellow_blue.jpg",
+      "source_relpath": "05-03/jpeg/R0521743.jpg",
+      "label": "藍黃配色蜜月合照"
+    },
+    {
+      "staged_name": "51_oia_sunset_pano.jpg",
+      "source_relpath": "05-03/jpeg/R0521840-44.jpg",
+      "label": "伊亞金光全景夕陽"
+    },
+    {
+      "staged_name": "52_oia_twilight_lights.jpg",
+      "source_relpath": "05-03/jpeg/R0521909.jpg",
+      "label": "萬家燈火點亮懸崖"
+    },
+    {
+      "staged_name": "53_santorini_breakfast_duo.jpg",
+      "source_relpath": "05-04/jpeg/P3620320.jpg",
+      "label": "晨曦中的海景早餐"
+    },
+    {
+      "staged_name": "54_imerovigli_cheek_kiss.jpg",
+      "source_relpath": "05-04/jpeg/P3620535.jpg",
+      "label": "伊莫洛維里的親吻"
+    },
+    {
+      "staged_name": "55_fira_three_bells.jpg",
+      "source_relpath": "05-04/jpeg/P3620569.jpg",
+      "label": "費拉三鐘藍頂教堂"
+    },
+    {
+      "staged_name": "56_shadow_holding_hands.jpg",
+      "source_relpath": "05-04/jpeg/P3620611.jpg",
+      "label": "白牆上的牽手剪影"
+    },
+    {
+      "staged_name": "57_sunset_bell_arch.jpg",
+      "source_relpath": "05-04/jpeg/R0521937.jpg",
+      "label": "鐘樓拱門迎向夕陽"
+    },
+    {
+      "staged_name": "58_sunset_arch_caldera.jpg",
+      "source_relpath": "05-04/jpeg/R0521966.jpg",
+      "label": "拱窗框住的金色大海"
+    },
+    {
+      "staged_name": "59_caldera_bluehour_pool.jpg",
+      "source_relpath": "05-04/jpeg/R0521986.jpg",
+      "label": "湛藍時刻的懸崖燈火"
+    },
+    {
+      "staged_name": "60_pyrgos_pink_beetle.jpg",
+      "source_relpath": "05-05/jpeg/P3620733.jpg",
+      "label": "皮爾戈斯的粉紅金龜車"
+    },
+    {
+      "staged_name": "61_pyrgos_stairs_kiss.jpg",
+      "source_relpath": "05-05/jpeg/P3620841.jpg",
+      "label": "陽光階梯上的輕吻"
+    },
+    {
+      "staged_name": "62_pyrgos_blue_dome.jpg",
+      "source_relpath": "05-05/jpeg/P3620872.jpg",
+      "label": "靜謐山城藍頂教堂"
+    },
+    {
+      "staged_name": "63_final_aegean_sunset.jpg",
+      "source_relpath": "05-05/jpeg/R0523023-30.jpg",
+      "label": "最後一夜愛琴海霞光"
+    },
+    {
+      "staged_name": "64_farewell_husband.jpg",
+      "source_relpath": "05-06/jpeg/R0523050.jpg",
+      "label": "告別火山口遠眺"
+    },
+    {
+      "staged_name": "65_farewell_wife.jpg",
+      "source_relpath": "05-06/jpeg/R0523061.jpg",
+      "label": "珍藏愛琴海記憶"
+    },
+    {
+      "staged_name": "66_kissing_shadow_finale.jpg",
+      "source_relpath": "05-04/jpeg/R0521962.jpg",
+      "label": "夕陽牆面永恆擁吻"
+    }
+  ]
+}
