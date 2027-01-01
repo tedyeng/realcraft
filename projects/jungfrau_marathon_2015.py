@@ -579,12 +579,23 @@ PROJECT = ThemeProject(
             bgm_fade_out_sec=6.00,
             bgm_fade_out_curve="exp",
             youtube=YouTubePublishSpec(
-                title="2015 瑞士少女峰馬拉松 42.195km 紀實｜策馬特馬特洪峰・伯恩・阿爾卑斯長號 (4K)",
+                title="2015 瑞士少女峰馬拉松 42.195km 紀實｜Jungfrau Marathon & Swiss Alps Documentary (4K)",
                 description=(
                     "【正體中文】\n"
-                    "記錄 2015 年 9 月 4 日至 16 日，橫跨貝林佐納三城堡、策馬特馬特洪峰（含 4K 縮時）、伯恩天文鐘樓報時、"
+                    "記錄 2015 年 9 月 4 日至 16 日，橫跨貝林佐納三城堡、策馬特馬特洪峰（含 4K 縮時）、洛特峰、伯恩天文鐘樓整點報時、"
                     "少女峰歐洲之巔與格林德瓦菲斯特懸崖步道，並完整呈現 9 月 12 日「2015 少女峰馬拉松 42.195km / +1,829m」"
-                    "正賽熱血歷程與現場阿爾卑斯長號演奏原音！"
+                    "正賽熱血歷程、現場阿爾卑斯長號演奏原音與完賽榮耀，最後漫步琉森湖與蘇黎世。\n"
+                    "\n"
+                    "---\n"
+                    "\n"
+                    "【English】\n"
+                    "A 4K 60fps travel and race documentary capturing our 2015 journey across Switzerland (Sep 4–16, 2015), "
+                    "culminating in the iconic Jungfrau Marathon (42.195 km, +1,829 m elevation gain).\n"
+                    "From Bellinzona's medieval castles, Zermatt & the Matterhorn (featuring a 4K timelapse, Rothorn, Riffelsee reflection, "
+                    "alpenglow dawn, and star trails), Bern's Zytglogge clock tower (live chime audio), Jungfraujoch (Top of Europe), "
+                    "and Grindelwald First Cliff Walk — to race day starting with Team Taiwan in Interlaken, climbing past Lauterbrunnen, "
+                    "live Swiss alphorn ensemble echoing beneath the glaciers, the official AlphaFoto course shot, and crossing the finish line "
+                    "at Kleine Scheidegg, before unwinding in Lucerne and Zurich."
                 ),
                 tags=[
                     "少女峰馬拉松",
@@ -596,7 +607,9 @@ PROJECT = ThemeProject(
                     "策馬特",
                     "Zermatt",
                     "阿爾卑斯長號",
+                    "Alphorn",
                     "旅遊紀錄片",
+                    "Travel Documentary",
                 ],
                 category_id="19",
                 default_language="zh-Hant",
