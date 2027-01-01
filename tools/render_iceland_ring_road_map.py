@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFilter
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from reelcraft.gpx import (
+from reelcraft.gpx import (  # noqa: E402
     TILE_CACHE_DIR,
     alpha_blend_rgba,
     draw_tracked_text,
@@ -28,14 +28,14 @@ from reelcraft.gpx import (
     latlon_to_world_px,
     measure_tracked_text_simple,
 )
-from reelcraft.models import (
+from reelcraft.models import (  # noqa: E402
     FFMPEG_BIN,
     FONT_HELV,
     FONT_MINCHO,
     FONT_SANS_CJK,
     video_encoder_args,
 )
-from reelcraft.overlays import load_truetype_font
+from reelcraft.overlays import load_truetype_font  # noqa: E402
 
 WIDTH = 3840
 HEIGHT = 2160
@@ -325,7 +325,7 @@ def main():
         "-f", "rawvideo", "-vcodec", "rawvideo",
         "-pix_fmt", "bgr24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS),
         "-i", "-",
-        "-f", "lavfi", "-i", f"anullsrc=channel_layout=stereo:sample_rate=48000",
+        "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
         "-t", f"{TOTAL_SEC:.3f}",
         *enc,
         "-pix_fmt", "yuv420p",

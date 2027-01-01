@@ -86,8 +86,6 @@ def stabilize_clip(src: Path, out_name: str, start_s: float, end_s: float, rects
     ref_edge = sobel_norm(frames[ref_idx])
     criteria = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 60, 1e-4)
 
-    warps = []
-    prev_warp = np.eye(2, 3, dtype=np.float32)
     max_shift = 0.0
     fallback_cnt = 0
 
