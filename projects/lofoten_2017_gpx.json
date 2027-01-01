@@ -1,0 +1,41 @@
+{
+  "preset_id": "lofoten_ultra_trail_24k_2017",
+  "eyebrow": "THE ARCTIC TRIPLE",
+  "title": "LOFOTEN ULTRA-TRAIL 24K",
+  "subtitle": "BARSTRAND  -  GIMSOY  -  SNOW RIDGE  -  SVOLVAER",
+  "start_badge": "START 16:00",
+  "start_name": "Barstrand, Gimsoy",
+  "start_align": "left",
+  "finish_badge": "FINISH 22:21",
+  "finish_name": "Svolvaer Square",
+  "finish_align": "left",
+  "accent_rgb": [240, 88, 152],
+  "accent_soft_rgb": [255, 178, 212],
+  "glow_outer_bgr": [152.0, 88.0, 240.0],
+  "glow_inner_bgr": [182.0, 128.0, 255.0],
+  "glow_core_bgr": [245.0, 232.0, 255.0],
+  "preview_line_bgr": [235.0, 220.0, 228.0],
+  "badge_text": "24KM FINISHER",
+  "outro_text": "22.92 KM  ·  +1,156 M  ·  6:21:07",
+  "zoom": 13,
+  "tz_offset_hours": 2,
+  "tz_label": "CEST",
+  "default_date_label": "2017-06-03",
+  "bar_h": 0,
+  "metrics_mode": "run",
+  "route_card_value": "24K",
+  "route_card_unit": "TRAIL",
+  "hold_sec": 3.0,
+  "map_style": "esri_dark_gray",
+  "max_peak_override": "371 m",
+  "landmarks": [
+    {
+      "lat": 68.250195,
+      "lon": 14.419216,
+      "label": "SNOW RIDGE  371m",
+      "ox": 0,
+      "oy": -48,
+      "align": "left"
+    }
+  ]
+}
