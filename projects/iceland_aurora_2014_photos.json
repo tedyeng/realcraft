@@ -1,0 +1,877 @@
+{
+  "source_root": "/Volumes/photo/2014/冰島極光之旅",
+  "photos": [
+    {
+      "staged_name": "01_tpe_flight_wing.jpg",
+      "source_relpath": "10-04/jpeg/R0511652.jpg",
+      "day": "10-04",
+      "w": 604,
+      "h": 400,
+      "note": "EVA Air wing above sea of clouds"
+    },
+    {
+      "staged_name": "02_ams_schiphol_sign.jpg",
+      "source_relpath": "10-04/jpeg/R0511676.jpg",
+      "day": "10-04",
+      "w": 616,
+      "h": 408,
+      "note": "Amsterdam Schiphol Airport terminal"
+    },
+    {
+      "staged_name": "03_ams_citizenm.jpg",
+      "source_relpath": "10-05/jpeg/R0511692.jpg",
+      "day": "10-05",
+      "w": 616,
+      "h": 408,
+      "note": "citizenM Schiphol Airport"
+    },
+    {
+      "staged_name": "04_ams_iamsterdam.jpg",
+      "source_relpath": "10-05/jpeg/R0511727.jpg",
+      "day": "10-05",
+      "w": 616,
+      "h": 408,
+      "note": "I amsterdam at Schiphol"
+    },
+    {
+      "staged_name": "05_icelandair_approach.jpg",
+      "source_relpath": "10-05/jpeg/R0511767.jpg",
+      "day": "10-05",
+      "w": 616,
+      "h": 408,
+      "note": "Icelandair yellow winglet approaching Iceland"
+    },
+    {
+      "staged_name": "06_reykjavik_harpa_sunset.jpg",
+      "source_relpath": "10-05/jpeg/IMG_5436.jpg",
+      "day": "10-05",
+      "w": 702,
+      "h": 468,
+      "note": "Harpa Concert Hall golden sunset"
+    },
+    {
+      "staged_name": "07_reykjavik_tjornin.jpg",
+      "source_relpath": "10-05/jpeg/IMG_5446.jpg",
+      "day": "10-05",
+      "w": 692,
+      "h": 462,
+      "note": "Tjornin Pond & Free Church"
+    },
+    {
+      "staged_name": "08_reykjavik_hotdog.jpg",
+      "source_relpath": "10-05/jpeg/R0511784.jpg",
+      "day": "10-05",
+      "w": 616,
+      "h": 408,
+      "note": "Baejarins Beztu Pylsur hot dog"
+    },
+    {
+      "staged_name": "09_reykjavik_lobster_soup.jpg",
+      "source_relpath": "10-05/jpeg/R0511787.jpg",
+      "day": "10-05",
+      "w": 616,
+      "h": 408,
+      "note": "Saegreifinn lobster soup"
+    },
+    {
+      "staged_name": "10_hallgrimskirkja_night.jpg",
+      "source_relpath": "10-05/jpeg/IMG_5455.jpg",
+      "day": "10-05",
+      "w": 702,
+      "h": 468,
+      "note": "Hallgrimskirkja illuminated at night"
+    },
+    {
+      "staged_name": "11_sun_voyager_group.jpg",
+      "source_relpath": "10-06/jpeg/P3540448.jpg",
+      "day": "10-06",
+      "w": 572,
+      "h": 429,
+      "note": "4 friends group photo at Sun Voyager"
+    },
+    {
+      "staged_name": "12_reykjavik_esja_bay.jpg",
+      "source_relpath": "10-06/jpeg/P3540425.jpg",
+      "day": "10-06",
+      "w": 574,
+      "h": 431,
+      "note": "Snow-capped Mt. Esja across Faxafloi Bay"
+    },
+    {
+      "staged_name": "13_reykjavik_skyline_perlan.jpg",
+      "source_relpath": "10-06/jpeg/P3540583.jpg",
+      "day": "10-06",
+      "w": 565,
+      "h": 424,
+      "note": "Reykjavik rooftops & Hallgrimskirkja panorama"
+    },
+    {
+      "staged_name": "14_thingvellir_rift.jpg",
+      "source_relpath": "10-07/jpeg/IMG_5469.jpg",
+      "day": "10-07",
+      "w": 702,
+      "h": 468,
+      "note": "Thingvellir Almannagja tectonic rift walk"
+    },
+    {
+      "staged_name": "15_thingvellir_oxararfoss.jpg",
+      "source_relpath": "10-07/jpeg/IMG_5505.jpg",
+      "day": "10-07",
+      "w": 702,
+      "h": 468,
+      "note": "Oxararfoss waterfall in Thingvellir"
+    },
+    {
+      "staged_name": "16_icelandic_sheep.jpg",
+      "source_relpath": "10-07/jpeg/P3540711.jpg",
+      "day": "10-07",
+      "w": 574,
+      "h": 431,
+      "note": "Fluffy Icelandic sheep"
+    },
+    {
+      "staged_name": "17_gullfoss_wide.jpg",
+      "source_relpath": "10-07/jpeg/IMG_5547.jpg",
+      "day": "10-07",
+      "w": 702,
+      "h": 468,
+      "note": "Gullfoss Golden Waterfall canyon"
+    },
+    {
+      "staged_name": "18_geysir_eruption.jpg",
+      "source_relpath": "10-07/jpeg/IMG_5634.jpg",
+      "day": "10-07",
+      "w": 683,
+      "h": 456,
+      "note": "Strokkur Geysir erupting sky-high"
+    },
+    {
+      "staged_name": "19_skalholt_turf_church.jpg",
+      "source_relpath": "10-07/jpeg/P3540776.jpg",
+      "day": "10-07",
+      "w": 574,
+      "h": 431,
+      "note": "Skalholt traditional turf-roof chapel"
+    },
+    {
+      "staged_name": "20_kerid_crater_lake.jpg",
+      "source_relpath": "10-07/jpeg/IMG_5663.jpg",
+      "day": "10-07",
+      "w": 702,
+      "h": 468,
+      "note": "Kerid volcanic crater turquoise lake"
+    },
+    {
+      "staged_name": "21_hallgrimskirkja_sunset.jpg",
+      "source_relpath": "10-07/jpeg/IMG_5693.jpg",
+      "day": "10-07",
+      "w": 702,
+      "h": 468,
+      "note": "Hallgrimskirkja dramatic sunset rays"
+    },
+    {
+      "staged_name": "22_seljalandsfoss_behind.jpg",
+      "source_relpath": "10-08/jpeg/IMG_5844.jpg",
+      "day": "10-08",
+      "w": 702,
+      "h": 468,
+      "note": "Walking behind Seljalandsfoss waterfall"
+    },
+    {
+      "staged_name": "23_skogafoss_rainbow.jpg",
+      "source_relpath": "10-08/jpeg/IMG_5905.jpg",
+      "day": "10-08",
+      "w": 702,
+      "h": 468,
+      "note": "Skogafoss vivid full rainbow"
+    },
+    {
+      "staged_name": "24_blue_lagoon_turquoise.jpg",
+      "source_relpath": "10-08/jpeg/R0512430.jpg",
+      "day": "10-08",
+      "w": 616,
+      "h": 408,
+      "note": "Blue Lagoon milky turquoise geothermal waters"
+    },
+    {
+      "staged_name": "25_blue_lagoon_group.jpg",
+      "source_relpath": "10-08/jpeg/R0512450.jpg",
+      "day": "10-08",
+      "w": 616,
+      "h": 408,
+      "note": "4 friends group photo at Blue Lagoon"
+    },
+    {
+      "staged_name": "26_blue_lagoon_sunset_steam.jpg",
+      "source_relpath": "10-08/jpeg/P1160260.jpg",
+      "day": "10-08",
+      "w": 500,
+      "h": 375,
+      "note": "Blue Lagoon golden sunset steam"
+    },
+    {
+      "staged_name": "27_blue_lagoon_mud_mask.jpg",
+      "source_relpath": "10-08/jpeg/P1160274.jpg",
+      "day": "10-08",
+      "w": 500,
+      "h": 375,
+      "note": "Blue Lagoon silica mud mask fun"
+    },
+    {
+      "staged_name": "28_first_aurora_lava.jpg",
+      "source_relpath": "10-09/jpeg/IMG_5964.jpg",
+      "day": "10-09",
+      "w": 691,
+      "h": 461,
+      "note": "First Aurora Borealis over lava field"
+    },
+    {
+      "staged_name": "29_thorsmork_river_bus.jpg",
+      "source_relpath": "10-09/jpeg/P3550007.jpg",
+      "day": "10-09",
+      "w": 574,
+      "h": 431,
+      "note": "4x4 highland bus crossing glacial river"
+    },
+    {
+      "staged_name": "30_thorsmork_valahnukur_vista.jpg",
+      "source_relpath": "10-09/jpeg/P3550080.jpg",
+      "day": "10-09",
+      "w": 574,
+      "h": 431,
+      "note": "Valahnukur sweeping braided glacial valley"
+    },
+    {
+      "staged_name": "31_thorsmork_ridge_arms.jpg",
+      "source_relpath": "10-09/jpeg/R0512513.jpg",
+      "day": "10-09",
+      "w": 616,
+      "h": 408,
+      "note": "Arms wide on Valahnukur ridge"
+    },
+    {
+      "staged_name": "32_thorsmork_braided_valley.jpg",
+      "source_relpath": "10-09/jpeg/R0512516.jpg",
+      "day": "10-09",
+      "w": 616,
+      "h": 408,
+      "note": "Thorsmork snow peaks & river valley"
+    },
+    {
+      "staged_name": "33_volcano_huts_aurora_peak.jpg",
+      "source_relpath": "10-10/jpeg/IMG_8331.jpg",
+      "day": "10-10",
+      "w": 702,
+      "h": 468,
+      "note": "Exploding emerald aurora above Volcano Huts"
+    },
+    {
+      "staged_name": "34_seljalandsfoss_golden_sunset.jpg",
+      "source_relpath": "10-10/jpeg/IMG_8501.jpg",
+      "day": "10-10",
+      "w": 702,
+      "h": 468,
+      "note": "Seljalandsfoss blazing golden sunset behind falls"
+    },
+    {
+      "staged_name": "35_seljalandsfoss_sunset_silh.jpg",
+      "source_relpath": "10-10/jpeg/IMG_8517.jpg",
+      "day": "10-10",
+      "w": 468,
+      "h": 702,
+      "note": "Seljalandsfoss sunset silhouette"
+    },
+    {
+      "staged_name": "36_vik_church.jpg",
+      "source_relpath": "10-11/jpeg/R0520003.jpg",
+      "day": "10-11",
+      "w": 616,
+      "h": 408,
+      "note": "Vik iconic red-roof church on hill"
+    },
+    {
+      "staged_name": "37_reynisfjara_basalt.jpg",
+      "source_relpath": "10-11/jpeg/R0520015.jpg",
+      "day": "10-11",
+      "w": 616,
+      "h": 408,
+      "note": "Reynisfjara hexagonal basalt columns"
+    },
+    {
+      "staged_name": "38_reynisfjara_seastacks.jpg",
+      "source_relpath": "10-11/jpeg/R0520010.jpg",
+      "day": "10-11",
+      "w": 616,
+      "h": 408,
+      "note": "Reynisfjara black sand beach & Reynisdrangar"
+    },
+    {
+      "staged_name": "39_ring_road_sheep_herd.jpg",
+      "source_relpath": "10-11/jpeg/P3550269.jpg",
+      "day": "10-11",
+      "w": 574,
+      "h": 431,
+      "note": "Icelandic farmer herding sheep on Ring Road"
+    },
+    {
+      "staged_name": "40_skaftafell_glacier_overview.jpg",
+      "source_relpath": "10-11/jpeg/P3550338.jpg",
+      "day": "10-11",
+      "w": 574,
+      "h": 431,
+      "note": "Vatnajokull vast glacier tongue"
+    },
+    {
+      "staged_name": "41_skaftafell_blue_moulin.jpg",
+      "source_relpath": "10-11/jpeg/P3550375.jpg",
+      "day": "10-11",
+      "w": 574,
+      "h": 431,
+      "note": "Electric blue glacial ice moulin"
+    },
+    {
+      "staged_name": "42_skaftafell_crevasse_portrait.jpg",
+      "source_relpath": "10-11/jpeg/R0520081.jpg",
+      "day": "10-11",
+      "w": 616,
+      "h": 408,
+      "note": "Standing inside crystal-blue ice crevasse"
+    },
+    {
+      "staged_name": "43_skaftafell_glacier_jump.jpg",
+      "source_relpath": "10-11/jpeg/R0520091.jpg",
+      "day": "10-11",
+      "w": 616,
+      "h": 408,
+      "note": "Leaping joyfully on Vatnajokull glacier"
+    },
+    {
+      "staged_name": "44_jokulsarlon_blue_ice.jpg",
+      "source_relpath": "10-12/jpeg/P3550439.jpg",
+      "day": "10-12",
+      "w": 574,
+      "h": 431,
+      "note": "Jokulsarlon glowing cyan icebergs"
+    },
+    {
+      "staged_name": "45_jokulsarlon_ice_arch.jpg",
+      "source_relpath": "10-12/jpeg/P3550528.jpg",
+      "day": "10-12",
+      "w": 574,
+      "h": 431,
+      "note": "Jokulsarlon sculpted iceberg arch"
+    },
+    {
+      "staged_name": "46_jokulsarlon_hold_ice.jpg",
+      "source_relpath": "10-12/jpeg/P3550512.jpg",
+      "day": "10-12",
+      "w": 574,
+      "h": 431,
+      "note": "Holding thousand-year glacial ice on boat"
+    },
+    {
+      "staged_name": "47_jokulsarlon_push_pose.jpg",
+      "source_relpath": "10-12/jpeg/P3550605.jpg",
+      "day": "10-12",
+      "w": 574,
+      "h": 431,
+      "note": "Playful iceberg push pose at Jokulsarlon"
+    },
+    {
+      "staged_name": "48_eastfjords_horses.jpg",
+      "source_relpath": "10-12/jpeg/P3550615.jpg",
+      "day": "10-12",
+      "w": 520,
+      "h": 391,
+      "note": "Icelandic horses along Eastfjords"
+    },
+    {
+      "staged_name": "49_eastfjords_mirror_fjord.jpg",
+      "source_relpath": "10-12/jpeg/P3550637.jpg",
+      "day": "10-12",
+      "w": 574,
+      "h": 431,
+      "note": "Mirror-still Eastfjords mountain reflection"
+    },
+    {
+      "staged_name": "50_djupivogur_bulandstindur.jpg",
+      "source_relpath": "10-12/jpeg/P3550733.jpg",
+      "day": "10-12",
+      "w": 574,
+      "h": 431,
+      "note": "Djupivogur & Bulandstindur pyramid mountain"
+    },
+    {
+      "staged_name": "51_seydisfjordur_snow_pass.jpg",
+      "source_relpath": "10-12/jpeg/P3550849.jpg",
+      "day": "10-12",
+      "w": 574,
+      "h": 431,
+      "note": "Snowy Fjardarheidi pass descending to Seydisfjordur"
+    },
+    {
+      "staged_name": "52_seydisfjordur_harbor.jpg",
+      "source_relpath": "10-13/jpeg/P3550872.jpg",
+      "day": "10-13",
+      "w": 574,
+      "h": 431,
+      "note": "Seydisfjordur fjord village overlook"
+    },
+    {
+      "staged_name": "53_seydisfjordur_boats.jpg",
+      "source_relpath": "10-13/jpeg/R0520160.jpg",
+      "day": "10-13",
+      "w": 616,
+      "h": 408,
+      "note": "Colorful fishing boats in calm fjord"
+    },
+    {
+      "staged_name": "54_seydisfjordur_skateboard.jpg",
+      "source_relpath": "10-13/jpeg/P3550950.jpg",
+      "day": "10-13",
+      "w": 550,
+      "h": 398,
+      "note": "Walter Mitty skateboard tribute on fjord road"
+    },
+    {
+      "staged_name": "55_seydisfjordur_blue_church.jpg",
+      "source_relpath": "10-13/jpeg/P3550964.jpg",
+      "day": "10-13",
+      "w": 574,
+      "h": 431,
+      "note": "Seydisfjordur Blue Church autumn mirror reflection"
+    },
+    {
+      "staged_name": "56_seydisfjordur_aurora_corona.jpg",
+      "source_relpath": "10-13/jpeg/IMG_8608.jpg",
+      "day": "10-13",
+      "w": 702,
+      "h": 468,
+      "note": "Purple and emerald aurora corona overhead"
+    },
+    {
+      "staged_name": "57_seydisfjordur_aurora_village.jpg",
+      "source_relpath": "10-13/jpeg/IMG_8992.jpg",
+      "day": "10-13",
+      "w": 702,
+      "h": 468,
+      "note": "Emerald aurora curtains over Seydisfjordur village"
+    },
+    {
+      "staged_name": "58_snowy_ring_road.jpg",
+      "source_relpath": "10-14/jpeg/P3560082.jpg",
+      "day": "10-14",
+      "w": 574,
+      "h": 431,
+      "note": "Snow-blanketed Ring Road North"
+    },
+    {
+      "staged_name": "59_namafjall_mud_pool.jpg",
+      "source_relpath": "10-14/jpeg/R0520175.jpg",
+      "day": "10-14",
+      "w": 616,
+      "h": 408,
+      "note": "Namafjall Hverir boiling geothermal mud pool"
+    },
+    {
+      "staged_name": "60_myvatn_nature_baths.jpg",
+      "source_relpath": "10-14/jpeg/P1160356.jpg",
+      "day": "10-14",
+      "w": 500,
+      "h": 375,
+      "note": "4 friends soaking in snowy Myvatn Nature Baths"
+    },
+    {
+      "staged_name": "61_lofthellir_snow_trek.jpg",
+      "source_relpath": "10-15/jpeg/IMG_9680.jpg",
+      "day": "10-15",
+      "w": 702,
+      "h": 468,
+      "note": "Trekking snowy lava field toward Lofthellir"
+    },
+    {
+      "staged_name": "62_lofthellir_cave_entry.jpg",
+      "source_relpath": "10-15/jpeg/IMG_9710.jpg",
+      "day": "10-15",
+      "w": 702,
+      "h": 468,
+      "note": "Ladder descending into Lofthellir lava tube"
+    },
+    {
+      "staged_name": "63_lofthellir_ice_stalagmites.jpg",
+      "source_relpath": "10-15/jpeg/IMG_9762.jpg",
+      "day": "10-15",
+      "w": 702,
+      "h": 468,
+      "note": "Lofthellir glowing subterranean ice stalagmites"
+    },
+    {
+      "staged_name": "64_lofthellir_blue_cathedral.jpg",
+      "source_relpath": "10-15/jpeg/IMG_9827.jpg",
+      "day": "10-15",
+      "w": 702,
+      "h": 468,
+      "note": "Lofthellir electric blue frozen cavern"
+    },
+    {
+      "staged_name": "65_dimmuborgir_snow.jpg",
+      "source_relpath": "10-15/jpeg/P3560138.jpg",
+      "day": "10-15",
+      "w": 574,
+      "h": 431,
+      "note": "Dimmuborgir snow-dusted lava pillars"
+    },
+    {
+      "staged_name": "66_skutustadagigar_snow.jpg",
+      "source_relpath": "10-15/jpeg/P3560178.jpg",
+      "day": "10-15",
+      "w": 574,
+      "h": 431,
+      "note": "Skutustadagigar snowy pseudocraters"
+    },
+    {
+      "staged_name": "67_snow_icecream.jpg",
+      "source_relpath": "10-15/jpeg/P3560188.jpg",
+      "day": "10-15",
+      "w": 574,
+      "h": 431,
+      "note": "Eating ice cream outdoors in the snow"
+    },
+    {
+      "staged_name": "68_dettifoss_gorge.jpg",
+      "source_relpath": "10-16/jpeg/P3560205.jpg",
+      "day": "10-16",
+      "w": 574,
+      "h": 431,
+      "note": "Dettifoss massive waterfall in snowy basalt gorge"
+    },
+    {
+      "staged_name": "69_selfoss_waterfall.jpg",
+      "source_relpath": "10-16/jpeg/P3560250.jpg",
+      "day": "10-16",
+      "w": 574,
+      "h": 431,
+      "note": "Selfoss basalt curtain waterfall"
+    },
+    {
+      "staged_name": "70_krafla_viti_crater.jpg",
+      "source_relpath": "10-16/jpeg/IMG_0013.jpg",
+      "day": "10-16",
+      "w": 702,
+      "h": 468,
+      "note": "Krafla Viti turquoise crater lake in snow"
+    },
+    {
+      "staged_name": "71_godafoss_wide.jpg",
+      "source_relpath": "10-16/jpeg/P3560347.jpg",
+      "day": "10-16",
+      "w": 574,
+      "h": 431,
+      "note": "Godafoss Waterfall of the Gods"
+    },
+    {
+      "staged_name": "72_akureyri_brynja_cone.jpg",
+      "source_relpath": "10-16/jpeg/P3560397.jpg",
+      "day": "10-16",
+      "w": 431,
+      "h": 574,
+      "note": "Akureyri Brynja famous chocolate-dip soft serve"
+    },
+    {
+      "staged_name": "73_akureyri_brynja_sign.jpg",
+      "source_relpath": "10-16/jpeg/IMG_0038.jpg",
+      "day": "10-16",
+      "w": 702,
+      "h": 468,
+      "note": "Brynja Akureyri storefront"
+    },
+    {
+      "staged_name": "74_akureyri_christmas_house.jpg",
+      "source_relpath": "10-17/jpeg/P3560434.jpg",
+      "day": "10-17",
+      "w": 574,
+      "h": 431,
+      "note": "Jolahusid Christmas House near Akureyri"
+    },
+    {
+      "staged_name": "75_north_iceland_horses.jpg",
+      "source_relpath": "10-17/jpeg/P3560515.jpg",
+      "day": "10-17",
+      "w": 574,
+      "h": 431,
+      "note": "Icelandic horses in golden steppe with snowy peaks"
+    },
+    {
+      "staged_name": "76_west_fjord_mirror.jpg",
+      "source_relpath": "10-17/jpeg/R0520267.jpg",
+      "day": "10-17",
+      "w": 616,
+      "h": 408,
+      "note": "Mirror-still fjord clouds over crystal pebbles"
+    },
+    {
+      "staged_name": "77_ring_road_sunset_rays.jpg",
+      "source_relpath": "10-17/jpeg/R0520278.jpg",
+      "day": "10-17",
+      "w": 616,
+      "h": 408,
+      "note": "Radiating golden sunset rays over open Ring Road"
+    },
+    {
+      "staged_name": "28b_thorsmork_bus_seljalandsfoss.jpg",
+      "source_relpath": "10-09/jpeg/P3540982.jpg",
+      "day": "10-09",
+      "w": 4592,
+      "h": 3448,
+      "note": "4x4 Highland Bus boarding at Seljalandsfoss"
+    },
+    {
+      "staged_name": "28c_thorsmork_bus_offroad_river.jpg",
+      "source_relpath": "Clement/20141009/G0030785.JPG",
+      "day": "10-09",
+      "w": 4000,
+      "h": 3000,
+      "note": "GoPro roof POV 4x4 bus crossing F249 glacial river"
+    },
+    {
+      "staged_name": "11_sun_voyager_full.jpg",
+      "source_relpath": "Clement/20141006/IMG_0631.JPG",
+      "day": "10-06",
+      "w": 5616,
+      "h": 3744,
+      "note": "Full uncropped Sun Voyager sculpture with intact top spikes"
+    },
+    {
+      "staged_name": "74b_akureyri_icelandic_friend_chat.jpg",
+      "source_relpath": "10-17/jpeg/R0520220.jpg",
+      "day": "10-17",
+      "w": 4928,
+      "h": 3264,
+      "note": "Smiling conversation with Icelandic friend overlooking Akureyri"
+    },
+    {
+      "staged_name": "74c_akureyri_icelandic_friend_group.jpg",
+      "source_relpath": "10-17/jpeg/P3560600.jpg",
+      "day": "10-17",
+      "w": 4592,
+      "h": 3448,
+      "note": "5-person group photo with Icelandic friend at Akureyri harbor"
+    },
+    {
+      "staged_name": "f01_ams_citizenm.jpg",
+      "source_relpath": "10-04/jpeg/R0511670.jpg",
+      "day": "10-04",
+      "w": 4928,
+      "h": 3264,
+      "note": "citizenM Schiphol Airport overnight"
+    },
+    {
+      "staged_name": "f02_reykjavik_old_harbour.jpg",
+      "source_relpath": "10-06/jpeg/P3540471.jpg",
+      "day": "10-06",
+      "w": 4592,
+      "h": 3448,
+      "note": "Reykjavik Old Harbour colorful boats"
+    },
+    {
+      "staged_name": "f03_reykjavik_street_art.jpg",
+      "source_relpath": "10-06/jpeg/P3540483.jpg",
+      "day": "10-06",
+      "w": 4592,
+      "h": 3448,
+      "note": "Reykjavik colorful street art mural"
+    },
+    {
+      "staged_name": "f04_seltjarnarnes_church.jpg",
+      "source_relpath": "10-06/jpeg/P3540508.jpg",
+      "day": "10-06",
+      "w": 4592,
+      "h": 3448,
+      "note": "Seltjarnarneskirkja coastal church"
+    },
+    {
+      "staged_name": "f05_perlan_glass_dome.jpg",
+      "source_relpath": "10-06/jpeg/R0511836.jpg",
+      "day": "10-06",
+      "w": 4928,
+      "h": 3264,
+      "note": "Perlan glass dome at dusk"
+    },
+    {
+      "staged_name": "f06_thingvellir_touch_plates.jpg",
+      "source_relpath": "10-07/jpeg/P3540635.jpg",
+      "day": "10-07",
+      "w": 4592,
+      "h": 3448,
+      "note": "Touching Eurasian & North American tectonic plates"
+    },
+    {
+      "staged_name": "f07_thingvellir_church_cottages.jpg",
+      "source_relpath": "10-07/jpeg/P3540688.jpg",
+      "day": "10-07",
+      "w": 4592,
+      "h": 3448,
+      "note": "Thingvellir red-roof church & cottages"
+    },
+    {
+      "staged_name": "f08_kia_sportage_4x4.jpg",
+      "source_relpath": "10-07/jpeg/P3540771.jpg",
+      "day": "10-07",
+      "w": 4592,
+      "h": 3448,
+      "note": "White Kia Sportage 4x4 Ring Road companion"
+    },
+    {
+      "staged_name": "f09_skogafoss_top_overlook.jpg",
+      "source_relpath": "10-08/jpeg/IMG_5924.jpg",
+      "day": "10-08",
+      "w": 5616,
+      "h": 3744,
+      "note": "Climbing above Skogafoss waterfall overlook"
+    },
+    {
+      "staged_name": "f10_blue_lagoon_geothermal_dusk.jpg",
+      "source_relpath": "10-08/jpeg/IMG_5945.jpg",
+      "day": "10-08",
+      "w": 5616,
+      "h": 3744,
+      "note": "Svartsengi geothermal plant at blue hour"
+    },
+    {
+      "staged_name": "f11_volcano_huts_camp.jpg",
+      "source_relpath": "10-09/jpeg/P3550010.jpg",
+      "day": "10-09",
+      "w": 4438,
+      "h": 3332,
+      "note": "Thorsmork Volcano Huts highland camp"
+    },
+    {
+      "staged_name": "f12_vik_viking_beer_dinner.jpg",
+      "source_relpath": "10-10/jpeg/R0512541.jpg",
+      "day": "10-10",
+      "w": 4928,
+      "h": 3264,
+      "note": "Vik dinner & Viking beer toast"
+    },
+    {
+      "staged_name": "f13_skeidara_twisted_bridge.jpg",
+      "source_relpath": "10-11/jpeg/P3550306.jpg",
+      "day": "10-11",
+      "w": 4592,
+      "h": 3448,
+      "note": "Skeidara glacial flood twisted steel bridge"
+    },
+    {
+      "staged_name": "f14_jokulsarlon_amphibian_boat.jpg",
+      "source_relpath": "10-12/jpeg/P3550387.jpg",
+      "day": "10-12",
+      "w": 4592,
+      "h": 3448,
+      "note": "Jokulsarlon amphibian boat tour"
+    },
+    {
+      "staged_name": "f15_almannaskard_tunnel.jpg",
+      "source_relpath": "10-12/jpeg/P3550677.jpg",
+      "day": "10-12",
+      "w": 4592,
+      "h": 3448,
+      "note": "Almannaskard tunnel & Eastfjords road"
+    },
+    {
+      "staged_name": "f16_bistro_skaftfell_pizza.jpg",
+      "source_relpath": "10-12/jpeg/R0520110.jpg",
+      "day": "10-12",
+      "w": 4928,
+      "h": 3264,
+      "note": "Seydisfjordur Bistro Skaftfell pizza dinner"
+    },
+    {
+      "staged_name": "f17_tvisongur_sound_domes.jpg",
+      "source_relpath": "10-13/jpeg/P3550874.jpg",
+      "day": "10-13",
+      "w": 4592,
+      "h": 3448,
+      "note": "Tvisongur concrete acoustic domes"
+    },
+    {
+      "staged_name": "f18_hotel_aldan_walter_mitty.jpg",
+      "source_relpath": "10-14/jpeg/P3560036.jpg",
+      "day": "10-14",
+      "w": 4592,
+      "h": 3448,
+      "note": "Hotel Aldan from Secret Life of Walter Mitty"
+    },
+    {
+      "staged_name": "f19_krafla_pipe_arch.jpg",
+      "source_relpath": "10-14/jpeg/P3560113.jpg",
+      "day": "10-14",
+      "w": 4592,
+      "h": 3448,
+      "note": "Krafla geothermal pipeline arch over road"
+    },
+    {
+      "staged_name": "f20_grjotagja_lava_cave.jpg",
+      "source_relpath": "10-14/jpeg/R0520192.jpg",
+      "day": "10-14",
+      "w": 4928,
+      "h": 3264,
+      "note": "Grjotagja underground blue hot spring cave"
+    },
+    {
+      "staged_name": "f21_vogafjos_cowshed_cafe.jpg",
+      "source_relpath": "10-14/jpeg/R0520194.jpg",
+      "day": "10-14",
+      "w": 4928,
+      "h": 3264,
+      "note": "Vogafjos Cowshed Cafe cows"
+    },
+    {
+      "staged_name": "f22_lofthellir_super_jeep.jpg",
+      "source_relpath": "10-15/jpeg/IMG_9955.jpg",
+      "day": "10-15",
+      "w": 5616,
+      "h": 3744,
+      "note": "Saga Travel Super Jeep on snowy lava plains"
+    },
+    {
+      "staged_name": "f23_holtsel_farm_icecream.jpg",
+      "source_relpath": "10-17/jpeg/P3560455.jpg",
+      "day": "10-17",
+      "w": 4592,
+      "h": 3448,
+      "note": "Holtsel farm homemade berry ice cream"
+    },
+    {
+      "staged_name": "f24_holtsel_geese_portrait.jpg",
+      "source_relpath": "10-17/jpeg/P3560468.jpg",
+      "day": "10-17",
+      "w": 3448,
+      "h": 4592,
+      "note": "Feeding geese at Holtsel farm"
+    },
+    {
+      "staged_name": "f25_akureyri_church_steps.jpg",
+      "source_relpath": "10-17/jpeg/R0520215.jpg",
+      "day": "10-17",
+      "w": 3264,
+      "h": 4928,
+      "note": "Akureyri Church atop grand steps"
+    },
+    {
+      "staged_name": "f26_iceland_krona.jpg",
+      "source_relpath": "Clement/20141006/IMG_0604.JPG",
+      "day": "10-06",
+      "w": 5616,
+      "h": 3744,
+      "note": "Icelandic krona banknotes"
+    },
+    {
+      "staged_name": "f27_petting_icelandic_horse.jpg",
+      "source_relpath": "Clement/20141017/IMG_7305.JPG",
+      "day": "10-17",
+      "w": 5616,
+      "h": 3744,
+      "note": "Petting friendly Icelandic horse on Ring Road"
+    }
+  ]
+}
