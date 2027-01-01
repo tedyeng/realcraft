@@ -72,8 +72,18 @@ def _font_has_glyph(font, ch: str) -> bool:
 
 
 def _pick_glyph_font(font, ch: str):
-    """Use FONT_HELV for non-CJK Latin diacritics missing from CJK fonts (e.g., Ä, Ö, É, Č, Ě, Ý)."""
-    if ord(ch) >= 128 and ord(ch) < 0x2000 and not _font_has_glyph(font, ch):
+    """Use FONT_HELV uniformly for Latin letters & diacritics (A-Z, a-z, Ä, Ö, Þ, Ð, Ý, etc.)
+    when rendering with a CJK sans font so uppercase Latin and Icelandic/European diacritics
+    share one consistent baseline, x-height, and stroke weight."""
+    cp = ord(ch)
+    font_path = str(getattr(font, "path", "") or "")
+    if font_path == FONT_SANS_CJK and (
+        (65 <= cp <= 90) or (97 <= cp <= 122) or (0x00C0 <= cp <= 0x024F)
+    ):
+        fb = _get_latin_fallback_font(font)
+        if fb is not None:
+            return fb
+    if cp >= 128 and cp < 0x2000 and not _font_has_glyph(font, ch):
         fb = _get_latin_fallback_font(font)
         if fb is not None:
             return fb
