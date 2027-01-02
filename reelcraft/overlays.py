@@ -505,9 +505,9 @@ def create_lower_left_caption_png(
         bar_y2 = box_y2 - int(round(base_pad_y * 0.95))
     else:
         s = width / 3840.0
-        tracking = max(2, int(round(6 * s)))
+        tracking = max(2, int(round(6 * font_scale * s)))
         x_box = int(round(136 * s))
-        font = fit_font_size(FONT_SANS_CJK, 0, text, max(14, int(round(40 * s))), tracking, width * 0.70, min_size=max(10, int(round(28 * s))))
+        font = fit_font_size(FONT_SANS_CJK, 0, text, max(14, int(round(40 * font_scale * s))), tracking, width * 0.72, min_size=max(10, int(round(28 * font_scale * s))))
         y_pos = height - int(round(180 * s))
         pad_x, pad_y = max(10, int(round(32 * s))), max(6, int(round(18 * s)))
         bar_w = max(2, int(round(5 * s)))

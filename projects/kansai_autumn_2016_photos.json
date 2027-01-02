@@ -1,0 +1,583 @@
+{
+  "theme_id": "kansai_autumn_2016",
+  "source_root_default": "/Volumes/photo/2016/關西賞楓",
+  "photo_count": 64,
+  "photos": [
+    {
+      "staged_name": "01_saimyoji_red_bridge_hero.jpg",
+      "source_relpath": "11-11/jpeg/R0704078.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:11 12:47:54",
+      "model": "GR"
+    },
+    {
+      "staged_name": "02_jingoji_teahouse.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9005.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:11 10:24:09",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "03_jingoji_tanuki_umbrella.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9008.jpg",
+      "orient": "P",
+      "w": 3264,
+      "h": 4896,
+      "datetime_original": "2016:11:11 10:30:22",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "04_jingoji_sign.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9030.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:11 10:46:56",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "05_jingoji_maple_starburst.jpg",
+      "source_relpath": "11-11/jpeg/R0704049.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:11 10:51:42",
+      "model": "GR"
+    },
+    {
+      "staged_name": "06_jingoji_portrait.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9046.jpg",
+      "orient": "P",
+      "w": 3264,
+      "h": 4896,
+      "datetime_original": "2016:11:11 10:53:11",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "07_jingoji_hall_maples.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9057.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:11 11:19:44",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "08_jingoji_udon_portrait.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9107.jpg",
+      "orient": "P",
+      "w": 3264,
+      "h": 4896,
+      "datetime_original": "2016:11:11 12:03:56",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "09_jingoji_tiny_leaf.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9118.jpg",
+      "orient": "P",
+      "w": 3264,
+      "h": 4896,
+      "datetime_original": "2016:11:11 12:33:51",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "10_saimyoji_bridge_portrait.jpg",
+      "source_relpath": "11-11/jpeg/R0704075.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:11 12:47:39",
+      "model": "GR"
+    },
+    {
+      "staged_name": "11_saimyoji_hall_red.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9120.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:11 12:53:17",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "12_saimyoji_corridor.jpg",
+      "source_relpath": "11-11/jpeg/R0704086.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:11 13:00:53",
+      "model": "GR"
+    },
+    {
+      "staged_name": "13_saimyoji_tatami_window.jpg",
+      "source_relpath": "11-11/jpeg/R0704090.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:11 13:13:15",
+      "model": "GR"
+    },
+    {
+      "staged_name": "14_saimyoji_silhouette.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9148.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:11 13:22:43",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "15_higashi_honganji_roof.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9221.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:11 16:02:25",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "16_higashi_honganji_shadow_portrait.jpg",
+      "source_relpath": "11-11/jpeg/DSCF9224.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:11 16:05:15",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "17_kyoto_station_night.jpg",
+      "source_relpath": "11-11/jpeg/R0704122.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:11 17:47:11",
+      "model": "GR"
+    },
+    {
+      "staged_name": "18_eizan_cable_track.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9301.jpg",
+      "orient": "P",
+      "w": 3264,
+      "h": 4896,
+      "datetime_original": "2016:11:12 10:14:16",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "19_eizan_ropeway_maple.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9306.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 10:18:05",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "20_hiei_giant_cedar.jpg",
+      "source_relpath": "11-12/jpeg/R0704171.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:12 10:50:07",
+      "model": "GR"
+    },
+    {
+      "staged_name": "21_enryakuji_temizuya.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9322.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 11:06:35",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "22_enryakuji_crimson_canopy.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9335.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 11:19:15",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "23_enryakuji_arms_open.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9390.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 11:29:52",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "24_enryakuji_konpon_chudo.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9402.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 11:35:07",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "25_enryakuji_eaves_gold.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9423.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 11:38:20",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "26_enryakuji_bell_portrait.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9456.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 11:48:14",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "27_lake_biwa_panorama.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9560.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 12:57:00",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "28_sakamoto_cable_portrait.jpg",
+      "source_relpath": "11-12/jpeg/R0704231.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:12 13:11:13",
+      "model": "GR"
+    },
+    {
+      "staged_name": "29_hiyoshi_sanno_torii.jpg",
+      "source_relpath": "11-12/jpeg/R0704234.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:12 13:20:13",
+      "model": "GR"
+    },
+    {
+      "staged_name": "30_hiyoshi_sign.jpg",
+      "source_relpath": "11-12/jpeg/DSCF9578.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:12 13:34:03",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "31_hiyoshi_main_hall.jpg",
+      "source_relpath": "11-12/jpeg/R0704242.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:12 13:36:26",
+      "model": "GR"
+    },
+    {
+      "staged_name": "32_nara_park_carpet.jpg",
+      "source_relpath": "11-13/jpeg/R0704252.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:13 09:51:20",
+      "model": "GR"
+    },
+    {
+      "staged_name": "33_nara_deer_feeding.jpg",
+      "source_relpath": "11-13/jpeg/DSCF9622.jpg",
+      "orient": "P",
+      "w": 3264,
+      "h": 4896,
+      "datetime_original": "2016:11:13 09:55:13",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "34_todaiji_daibutsuden.jpg",
+      "source_relpath": "11-13/jpeg/R0704259.jpg",
+      "orient": "L",
+      "w": 4881,
+      "h": 3233,
+      "datetime_original": "2016:11:13 10:15:48",
+      "model": "GR"
+    },
+    {
+      "staged_name": "35_todaiji_pond_reflection.jpg",
+      "source_relpath": "11-13/jpeg/DSCF9649.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:13 10:35:25",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "36_nara_deer_maples_portrait.jpg",
+      "source_relpath": "11-13/jpeg/DSCF9686.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:13 10:50:33",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "37_nara_moss_leaves.jpg",
+      "source_relpath": "11-13/jpeg/DSCF9707.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:13 11:24:38",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "38_kasuga_taisha_gate.jpg",
+      "source_relpath": "11-13/jpeg/R0704278.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:13 13:22:08",
+      "model": "GR"
+    },
+    {
+      "staged_name": "39_kasuga_stag_light.jpg",
+      "source_relpath": "11-13/jpeg/DSCF9757.jpg",
+      "orient": "L",
+      "w": 3153,
+      "h": 2102,
+      "datetime_original": "2016:11:13 13:58:46",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "40_ukimido_reflection.jpg",
+      "source_relpath": "11-13/jpeg/DSCF9779.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:13 14:33:35",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "41_dotonbori_glico_night.jpg",
+      "source_relpath": "11-13/jpeg/R0704292.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:13 18:03:51",
+      "model": "GR"
+    },
+    {
+      "staged_name": "42_dotonbori_takoyaki.jpg",
+      "source_relpath": "11-13/jpeg/R0704297.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:13 18:22:30",
+      "model": "GR"
+    },
+    {
+      "staged_name": "43_kanahei_cafe_couple.jpg",
+      "source_relpath": "11-14/jpeg/R0704317.jpg",
+      "orient": "L",
+      "w": 4875,
+      "h": 3229,
+      "datetime_original": "2016:11:14 11:51:33",
+      "model": "GR"
+    },
+    {
+      "staged_name": "44_kanahei_pancake.jpg",
+      "source_relpath": "11-14/jpeg/DSCF9784.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:14 11:14:38",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "45_hoshino_souffle.jpg",
+      "source_relpath": "11-14/jpeg/DSCF9820.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:14 14:23:46",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "46_osaka_autumn_avenue.jpg",
+      "source_relpath": "11-14/jpeg/DSCF9835.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:14 15:47:34",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "47_osaka_autumn_portrait.jpg",
+      "source_relpath": "11-14/jpeg/DSCF9861.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:14 15:50:43",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "48_osaka_castle_moat_ginkgo.jpg",
+      "source_relpath": "11-15/jpeg/DSCF9873.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:15 13:06:30",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "49_osaka_ginkgo_avenue_portrait.jpg",
+      "source_relpath": "11-15/jpeg/DSCF9930.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:15 13:44:17",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "50_osaka_history_museum_pool.jpg",
+      "source_relpath": "11-15/jpeg/DSCF9937.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:15 15:14:01",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "51_fukutaro_okonomiyaki.jpg",
+      "source_relpath": "11-15/jpeg/R0704348.jpg",
+      "orient": "P",
+      "w": 3264,
+      "h": 4928,
+      "datetime_original": "2016:11:15 15:54:43",
+      "model": "GR"
+    },
+    {
+      "staged_name": "52_osaka_station_twilight.jpg",
+      "source_relpath": "11-15/jpeg/R0704351.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:15 17:00:04",
+      "model": "GR"
+    },
+    {
+      "staged_name": "53_kobe_arboretum_entrance.jpg",
+      "source_relpath": "11-16/jpeg/R0704382.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:16 10:27:52",
+      "model": "GR"
+    },
+    {
+      "staged_name": "54_kobe_arboretum_metasequoia_art.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0034.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:16 10:29:03",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "55_kobe_arboretum_canopy_pond.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0076.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:16 10:52:59",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "56_kobe_arboretum_crimson_garden.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0140.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:16 11:17:42",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "57_kobe_arboretum_pano.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0201-Pano.jpg",
+      "orient": "L",
+      "w": 5520,
+      "h": 2176,
+      "datetime_original": "2016:11:16 11:34:15",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "58_kobe_maple_heart_hands.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0262.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:16 12:25:44",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "59_kobe_maple_boots.jpg",
+      "source_relpath": "11-16/jpeg/R0704434.jpg",
+      "orient": "L",
+      "w": 4928,
+      "h": 3264,
+      "datetime_original": "2016:11:16 12:30:13",
+      "model": "GR"
+    },
+    {
+      "staged_name": "60_kobe_crimson_wave.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0321.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:16 12:52:01",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "61_kobe_pond_reflection.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0386.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:16 13:31:35",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "62_kobe_metasequoia_sun.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0396.jpg",
+      "orient": "L",
+      "w": 4896,
+      "h": 3264,
+      "datetime_original": "2016:11:16 13:47:43",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "63_grand_front_osaka_night.jpg",
+      "source_relpath": "11-16/jpeg/DSCF0404.jpg",
+      "orient": "L",
+      "w": 4869,
+      "h": 3246,
+      "datetime_original": "2016:11:16 17:24:23",
+      "model": "X-T10"
+    },
+    {
+      "staged_name": "64_tennoji_tsutenkaku_finale.jpg",
+      "source_relpath": "11-17/jpeg/DSCF0411.jpg",
+      "orient": "L",
+      "w": 4777,
+      "h": 3185,
+      "datetime_original": "2016:11:17 10:35:51",
+      "model": "X-T10"
+    }
+  ]
+}
