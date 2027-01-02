@@ -1,0 +1,49 @@
+{
+  "preset_id": "dubrovnik_half_marathon_2016",
+  "eyebrow": "DU MOTION  ·  CROATIA",
+  "title": "DUBROVNIK HALF MARATHON",
+  "subtitle": "STRADUN  -  GRUZ HARBOR  -  RIJEKA DUBROVACKA  -  OLD TOWN",
+  "start_badge": "START 09:30  ·  FINISH 11:55",
+  "start_name": "Stradun, Old Town",
+  "start_align": "left",
+  "finish_badge": "",
+  "finish_name": "",
+  "finish_align": "right",
+  "accent_rgb": [232, 118, 72],
+  "accent_soft_rgb": [255, 206, 168],
+  "glow_outer_bgr": [72.0, 118.0, 232.0],
+  "glow_inner_bgr": [118.0, 162.0, 255.0],
+  "glow_core_bgr": [210.0, 236.0, 255.0],
+  "preview_line_bgr": [220.0, 230.0, 240.0],
+  "badge_text": "21.1KM FINISHER",
+  "outro_text": "21.40 KM  ·  2:24:48  ·  MAY 1, 2016",
+  "zoom": 14,
+  "tz_offset_hours": 2,
+  "tz_label": "CEST",
+  "default_date_label": "2016-05-01",
+  "bar_h": 0,
+  "metrics_mode": "run",
+  "route_card_value": "21.1K",
+  "route_card_unit": "HALF",
+  "hold_sec": 3.0,
+  "map_style": "esri_dark_gray",
+  "max_peak_override": "60 m",
+  "landmarks": [
+    {
+      "lat": 42.65861,
+      "lon": 18.08646,
+      "label": "GRUZ HARBOR",
+      "ox": -18,
+      "oy": 24,
+      "align": "right"
+    },
+    {
+      "lat": 42.67446,
+      "lon": 18.13432,
+      "label": "RIJEKA DUBROVACKA",
+      "ox": 0,
+      "oy": -38,
+      "align": "right"
+    }
+  ]
+}

@@ -980,7 +980,7 @@ def _build_slate_backdrop(ref_rgb: np.ndarray, target_w: int, target_h: int, the
     overscan_h = max(target_h + 4, int(round(target_h * 1.08 / 2.0)) * 2)
     ref_pil = Image.fromarray(ref_rgb)
     bg = ImageOps.fit(ref_pil, (overscan_w, overscan_h), method=Image.Resampling.LANCZOS)
-    blur_r = max(4, int(round(58 * scale)))
+    blur_r = max(12, int(round(64 * scale)))
     bg = bg.filter(ImageFilter.GaussianBlur(radius=blur_r))
     tint_im = Image.new("RGB", bg.size, cfg["tint"])
     bg = Image.blend(tint_im, bg, cfg["sat_blend"])
@@ -996,13 +996,15 @@ def _render_framed_photo_rgba(
     scale_ratio: float,
     theme_name: str,
 ) -> np.ndarray:
-    """將原圖 100% 完整（ImageOps.contain 零裁切）繪入含細邊框與柔和陰影之透明 RGBA 圖層。"""
+    """將原圖 100% 完整（ImageOps.contain 零裁切）繪入含統一圓角、細邊框與柔和陰影之透明 RGBA 圖層。"""
     cfg = CARD_THEMES.get(theme_name, CARD_THEMES["alpine_slate"])
-    border_px = max(1, int(round(4 * scale_ratio)))
-    sh_pad = max(6, int(round(24 * scale_ratio)))
+    border_px = max(2, int(round(6 * scale_ratio)))
+    radius = max(5, int(round(18 * scale_ratio)))
+    inner_radius = max(3, radius - border_px)
+    sh_pad = max(12, int(round(36 * scale_ratio)))
     sh_off_x = max(1, int(round(4 * scale_ratio)))
-    sh_off_y = max(2, int(round(8 * scale_ratio)))
-    sh_blur = max(3, int(round(14 * scale_ratio)))
+    sh_off_y = max(3, int(round(10 * scale_ratio)))
+    sh_blur = max(6, int(round(22 * scale_ratio)))
 
     inner_w = max(2, slot_w - 2 * border_px)
     inner_h = max(2, slot_h - 2 * border_px)
@@ -1015,24 +1017,28 @@ def _render_framed_photo_rgba(
 
     sh = Image.new("RGBA", (layer_w, layer_h), (0, 0, 0, 0))
     sd = ImageDraw.Draw(sh)
-    sd.rectangle(
+    sd.rounded_rectangle(
         [
             sh_pad + sh_off_x,
             sh_pad + sh_off_y,
             sh_pad + fw + 2 * border_px - 1 + sh_off_x,
             sh_pad + fh + 2 * border_px - 1 + sh_off_y,
         ],
+        radius=radius,
         fill=(0, 0, 0, cfg["shadow_alpha"]),
     )
     sh = sh.filter(ImageFilter.GaussianBlur(radius=sh_blur))
     layer.alpha_composite(sh)
 
     draw = ImageDraw.Draw(layer)
-    draw.rectangle(
+    draw.rounded_rectangle(
         [sh_pad, sh_pad, sh_pad + fw + 2 * border_px - 1, sh_pad + fh + 2 * border_px - 1],
+        radius=radius,
         fill=cfg["border"] + (255,),
     )
-    layer.paste(fitted.convert("RGBA"), (sh_pad + border_px, sh_pad + border_px))
+    photo_mask = Image.new("L", (fw, fh), 0)
+    ImageDraw.Draw(photo_mask).rounded_rectangle([0, 0, fw - 1, fh - 1], radius=inner_radius, fill=255)
+    layer.paste(fitted.convert("RGBA"), (sh_pad + border_px, sh_pad + border_px), photo_mask)
     return np.asarray(layer)
 
 
