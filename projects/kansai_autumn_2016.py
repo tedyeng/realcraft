@@ -71,7 +71,7 @@ def ensure_custom_score() -> None:
         )
 
 
-ensure_custom_score()
+# Module import must stay side-effect free for CI/test discovery (~/Music unavailable on runners).
 
 
 def ensure_staged_photos() -> None:
@@ -703,4 +703,5 @@ PROJECT = ThemeProject(
 )
 
 if __name__ == "__main__":
+    ensure_custom_score()
     run_theme_cli(PROJECT)
