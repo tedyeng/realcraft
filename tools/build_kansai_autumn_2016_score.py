@@ -178,10 +178,10 @@ def build_score(
 
     fc_parts = [
         f"anullsrc=channel_layout=stereo:sample_rate=48000:d={total_dur:.2f}[bed]",
-        f"[0:a]aresample=48000[m1]",
+        "[0:a]aresample=48000[m1]",
         f"[1:a]adelay={m2_ms}|{m2_ms},aresample=48000[m2]",
         f"[2:a]adelay={m3_ms}|{m3_ms},aresample=48000[m3]",
-        f"[3:a]atrim=0:4.6,afade=t=in:st=0:d=0.5,afade=t=out:st=2.6:d=2.0,volume=-25dB,aresample=48000,asplit=2[cs1][cs2]",
+        "[3:a]atrim=0:4.6,afade=t=in:st=0:d=0.5,afade=t=out:st=2.6:d=2.0,volume=-25dB,aresample=48000,asplit=2[cs1][cs2]",
         f"[cs1]adelay={ch1_ms}|{ch1_ms}[ch1]",
         f"[cs2]adelay={ch2_ms}|{ch2_ms}[ch2]",
     ]
