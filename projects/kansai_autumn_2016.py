@@ -689,14 +689,14 @@ PROJECT = ThemeProject(
     thumbnails=[
         ThumbnailSpec(
             output_filename="YT縮圖_2016關西賞楓.jpg",
-            src_file=ph("35_todaiji_pond_reflection.jpg"),
+            src_file=ph("01_saimyoji_red_bridge_hero.jpg"),
             timestamp=0.0,
             hdr=False,
             badge="KANSAI AUTUMN  ·  2016",
             main_title="關西賞楓・秋色紀行",
             sub_title="京都・比叡山・奈良・大阪・神戶 七日紅葉紀實",
             en_footer="KYOTO · MT. HIEI · NARA · OSAKA · KOBE  ·  2016",
-            accent_rgba=(240, 128, 78, 255),
+            accent_rgba=(248, 178, 118, 255),
             use_mincho=True,
         ),
     ],
