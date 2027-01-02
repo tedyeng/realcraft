@@ -27,13 +27,13 @@ from cinematic_render_engine import EditionSpec, ThemeProject, ThumbnailSpec, cl
 DEFAULT_SSD = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2024/宮城、福島、東京賞櫻",
+        str(Path.home() / "Videos" / "Life" / "2024" / "宮城、福島、東京賞櫻"),
     )
 )
 PHOTO_DIR = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2024/宮城、福島、東京賞櫻",
+        str(Path.home() / "Photos" / "2024" / "宮城、福島、東京賞櫻"),
     )
 )
 LOCAL_PHOTO_CACHE = REPO_ROOT / "tmp" / "selected_photos_tohoku_2024"
@@ -55,7 +55,7 @@ PARALLAX_INTRO_24S = Path(
 
 
 def photo_path(day: str, filename: str) -> str:
-    """優先讀取本機已快取之 24MP Sony JPEG，若無則回退至唯讀 /Volumes/photo/ 路徑。"""
+    """優先讀取本機已快取之 24MP Sony JPEG，若無則回退至唯讀 ~/Photos/ 路徑。"""
     cached = LOCAL_PHOTO_CACHE / f"{day}_{filename}"
     if cached.is_file():
         return str(cached)

@@ -20,13 +20,13 @@ from cinematic_render_engine import EditionSpec, ThemeProject, ThumbnailSpec, cl
 DEFAULT_SSD = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2024/東京賞銀杏/12-05",
+        str(Path.home() / "Videos" / "Life" / "2024" / "東京賞銀杏" / "12-05"),
     )
 )
 PHOTO_DIR = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2024/東京賞銀杏/12-05/jpeg",
+        str(Path.home() / "Photos" / "2024" / "東京賞銀杏" / "12-05" / "jpeg"),
     )
 )
 LOCAL_PHOTO_CACHE = REPO_ROOT / "tmp" / "selected_photos_kadokawa_museum_2024"
@@ -34,7 +34,7 @@ DEFAULT_OUTPUT_DIR = Path(os.environ.get("VIDEO_OUTPUT_DIR", str(Path.home() / "
 
 
 def photo_path(filename: str) -> str:
-    """優先讀取本機已快取之 33MP Sony JPEG，若無則回退至唯讀 /Volumes/photo/ 路徑。"""
+    """優先讀取本機已快取之 33MP Sony JPEG，若無則回退至唯讀 ~/Photos/ 路徑。"""
     cached = LOCAL_PHOTO_CACHE / filename
     if cached.is_file():
         return str(cached)

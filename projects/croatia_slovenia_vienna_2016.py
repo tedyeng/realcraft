@@ -50,19 +50,19 @@ from reelcraft import (
 PHOTO_SOURCE_ROOT = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2016/Croatia, Slovenia & Vienna Trip",
+        str(Path.home() / "Photos" / "2016" / "Croatia, Slovenia & Vienna Trip"),
     )
 )
 VIDEO_SOURCE_ROOT = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2016/Croatia, Slovenia & Vienna Trip",
+        str(Path.home() / "Videos" / "Life" / "2016" / "Croatia, Slovenia & Vienna Trip"),
     )
 )
 TIMELAPSE_ROOT = Path(
     os.environ.get(
         "TIMELAPSE_SOURCE_DIR",
-        "/Volumes/video/Timelapse/2016",
+        str(Path.home() / "Videos" / "Timelapse" / "2016"),
     )
 )
 PHOTO_STAGE_DIR = REPO_ROOT / "tmp" / "selected_photos_croatia_slovenia_vienna_2016"

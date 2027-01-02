@@ -39,13 +39,13 @@ from reelcraft import (
 DEFAULT_SSD = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2022/京阪賞楓",
+        str(Path.home() / "Videos" / "Life" / "2022" / "京阪賞楓"),
     )
 )
 PHOTO_DIR = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2022/京阪賞楓",
+        str(Path.home() / "Photos" / "2022" / "京阪賞楓"),
     )
 )
 LOCAL_PHOTO_CACHE = REPO_ROOT / "tmp" / "selected_photos_keihan_autumn_2022"
@@ -66,7 +66,7 @@ DAY_FOLDER_MAP = {
 
 
 def photo_path(day: str, filename: str) -> str:
-    """優先讀取本機快取之精選 JPEG（含預合成 4K 無裁切雙拼與圓窗畫框），若無則回退至唯讀 /Volumes/photo/ 路徑。"""
+    """優先讀取本機快取之精選 JPEG（含預合成 4K 無裁切雙拼與圓窗畫框），若無則回退至唯讀 ~/Photos/ 路徑。"""
     cached = LOCAL_PHOTO_CACHE / f"{day}_{filename}"
     if cached.is_file():
         return str(cached)

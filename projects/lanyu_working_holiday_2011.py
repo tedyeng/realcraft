@@ -5,7 +5,7 @@
 自動偵測為「靜態照片主導紀錄片」，套用 ReelCraft 雙層人物零裁切自適應運鏡引擎：
   - 素材盤點：18 天（09/20–10/07）共 1,429 張照片（Nikon DSLR 3:2 ＋ Lumix 4:3/直式）
     ＋ 2 支 1080i 59.94fps .MTS 實拍影片（自動啟用 bwdif 去交錯）
-    ＋ 8 支蘭嶼夕陽縮時影片（/Volumes/video/Timelapse/2011，精選 4 段融入開場、轉場與片尾）。
+    ＋ 8 支蘭嶼夕陽縮時影片（~/Videos/Timelapse/2011，精選 4 段融入開場、轉場與片尾）。
   - 人物零裁切鐵律：全片人物照片啟用 `person_safe=True`，直式人像與緊湊 4:3 人物照自動／顯式
     採用 Tier 2 Living Floating Card 或 Narrative Diptych（原圖 100% 完整無裁切）。
   - 雙樂章全新未使用配樂（跨全 repo 所有本機與遠端 git ref 排重 0 次命中，經 Gemini 無提示盲測
@@ -40,19 +40,19 @@ from reelcraft import (
 DEFAULT_VIDEO_DIR = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2011/蘭嶼放空之旅",
+        str(Path.home() / "Videos" / "Life" / "2011" / "蘭嶼放空之旅"),
     )
 )
 PHOTO_SOURCE_ROOT = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2011/蘭嶼放空之旅",
+        str(Path.home() / "Photos" / "2011" / "蘭嶼放空之旅"),
     )
 )
 TIMELAPSE_ROOT = Path(
     os.environ.get(
         "TIMELAPSE_SOURCE_DIR",
-        "/Volumes/video/Timelapse/2011",
+        str(Path.home() / "Videos" / "Timelapse" / "2011"),
     )
 )
 PHOTO_STAGE_DIR = REPO_ROOT / "tmp" / "selected_photos_lanyu_working_holiday_2011"

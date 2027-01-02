@@ -35,7 +35,7 @@ from reelcraft import (
 DEFAULT_SOURCE = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2025/北陸賞雪",
+        str(Path.home() / "Videos" / "Life" / "2025" / "北陸賞雪"),
     )
 )
 PHOTO_CACHE = REPO_ROOT / "tmp" / "selected_photos_hokuriku_snow_2025_reel"

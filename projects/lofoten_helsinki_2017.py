@@ -49,13 +49,13 @@ from reelcraft import (
 PHOTO_SOURCE_ROOT = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2017/Lofoten & Helsinki Trip",
+        str(Path.home() / "Photos" / "2017" / "Lofoten & Helsinki Trip"),
     )
 )
 VIDEO_SOURCE_ROOT = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2017/Lofoten & Helsinki Trip",
+        str(Path.home() / "Videos" / "Life" / "2017" / "Lofoten & Helsinki Trip"),
     )
 )
 PHOTO_STAGE_DIR = REPO_ROOT / "tmp" / "selected_photos_lofoten_2017"

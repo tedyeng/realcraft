@@ -45,13 +45,13 @@ from reelcraft import (
 DEFAULT_VIDEO_DIR = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2014/台東 I See U",
+        str(Path.home() / "Videos" / "Life" / "2014" / "台東 I See U"),
     )
 )
 PHOTO_SOURCE_ROOT = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2014/台東 I See U/06-21/jpeg",
+        str(Path.home() / "Photos" / "2014" / "台東 I See U" / "06-21" / "jpeg"),
     )
 )
 PHOTO_STAGE_DIR = REPO_ROOT / "tmp" / "selected_photos_taitung_proposal_2014"
