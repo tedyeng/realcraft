@@ -1,0 +1,462 @@
+{
+  "theme_id": "kyoto-osaka-sakura-2016",
+  "source_root": "/Volumes/photo/2016/京都大阪賞櫻",
+  "total_selected": 65,
+  "photos": [
+    {
+      "staged_name": "01_osaka_castle_hero.jpg",
+      "source_relpath": "04-04/jpeg/DSCF9995.jpg",
+      "day": "04-04",
+      "orientation": "L",
+      "note": "大阪城天守閣櫻花特寫（片頭主標）"
+    },
+    {
+      "staged_name": "02_okawa_boats.jpg",
+      "source_relpath": "04-04/jpeg/DSCF9997.jpg",
+      "day": "04-04",
+      "orientation": "L",
+      "note": "大川遊船與櫻花橋景"
+    },
+    {
+      "staged_name": "03_osaka_moat_family3.jpg",
+      "source_relpath": "04-04/jpeg/R0675078.jpg",
+      "day": "04-04",
+      "orientation": "L",
+      "note": "大阪城護城河畔三人合影"
+    },
+    {
+      "staged_name": "04_osaka_couple_bench.jpg",
+      "source_relpath": "04-04/jpeg/DSCF9983.jpg",
+      "day": "04-04",
+      "orientation": "L",
+      "note": "護城河畔石椅情侶合影"
+    },
+    {
+      "staged_name": "05_osaka_sister_bench.jpg",
+      "source_relpath": "04-04/jpeg/DSCF9981.jpg",
+      "day": "04-04",
+      "orientation": "L",
+      "note": "護城河畔石椅合影（雙人）"
+    },
+    {
+      "staged_name": "06_okawa_cruise_top.jpg",
+      "source_relpath": "04-04/jpeg/R0675087.jpg",
+      "day": "04-04",
+      "orientation": "L",
+      "note": "大川水上巴士俯瞰"
+    },
+    {
+      "staged_name": "07_okawa_yatai_dusk.jpg",
+      "source_relpath": "04-04/jpeg/R0675090.jpg",
+      "day": "04-04",
+      "orientation": "L",
+      "note": "櫻花祭黃昏屋台街"
+    },
+    {
+      "staged_name": "08_kamogawa_stones.jpg",
+      "source_relpath": "04-05/jpeg/P3700624.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "鴨川跳烏龜踏石"
+    },
+    {
+      "staged_name": "09_takanogawa_corgi.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0025.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "高野川河堤櫻花與柯基"
+    },
+    {
+      "staged_name": "10_takanogawa_couple.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0039.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "櫻花草坡依偎合影"
+    },
+    {
+      "staged_name": "11_eizan_train_sakura.jpg",
+      "source_relpath": "04-05/jpeg/P3700657.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "叡山電車穿越櫻花隧道"
+    },
+    {
+      "staged_name": "12_philosopher_canal.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0063.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "哲學之道水道櫻花"
+    },
+    {
+      "staged_name": "13_philosopher_sign.jpg",
+      "source_relpath": "04-05/jpeg/R0675102.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "哲學之道牌樓合影"
+    },
+    {
+      "staged_name": "14_philosopher_group.jpg",
+      "source_relpath": "04-05/jpeg/R0675118.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "哲學之道櫻樹下團體照"
+    },
+    {
+      "staged_name": "15_keage_picnic.jpg",
+      "source_relpath": "04-05/jpeg/R0675121.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "櫻花樹下草地野餐"
+    },
+    {
+      "staged_name": "16_keage_rail_wide.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0098.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "蹴上傾斜鐵道櫻花大道"
+    },
+    {
+      "staged_name": "17_keage_rail_p1.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0112.jpg",
+      "day": "04-05",
+      "orientation": "P",
+      "note": "蹴上鐵道直式人像 A（雙拼左）"
+    },
+    {
+      "staged_name": "18_keage_rail_p2.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0137.jpg",
+      "day": "04-05",
+      "orientation": "P",
+      "note": "蹴上鐵道直式雙人像 B（雙拼右）"
+    },
+    {
+      "staged_name": "19_keage_blue_sky.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0197.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "藍天粉櫻仰望"
+    },
+    {
+      "staged_name": "20_shirakawa_machiya.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0212.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "祇園白川町家與櫻花"
+    },
+    {
+      "staged_name": "21_shirakawa_canal.jpg",
+      "source_relpath": "04-05/jpeg/P3700736.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "白川巽橋流水櫻景"
+    },
+    {
+      "staged_name": "22_maruyama_weeping.jpg",
+      "source_relpath": "04-05/jpeg/R0675152.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "圓山公園巨大枝垂櫻"
+    },
+    {
+      "staged_name": "23_cafe_moms.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0222.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "咖啡館午後微笑"
+    },
+    {
+      "staged_name": "24_cafe_guidebook.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0233.jpg",
+      "day": "04-05",
+      "orientation": "P",
+      "note": "翻閱京都旅遊書"
+    },
+    {
+      "staged_name": "25_yasaka_shrine.jpg",
+      "source_relpath": "04-05/jpeg/R0675157.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "八坂神社本殿與藍天"
+    },
+    {
+      "staged_name": "26_hokanji_pagoda_wide.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0290.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "法觀寺八坂之塔與櫻花"
+    },
+    {
+      "staged_name": "27_hokanji_alley.jpg",
+      "source_relpath": "04-05/jpeg/R0675161.jpg",
+      "day": "04-05",
+      "orientation": "P",
+      "note": "八坂通石板路望五重塔"
+    },
+    {
+      "staged_name": "28_kiyomizu_gate.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0306.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "清水寺仁王門與狛犬"
+    },
+    {
+      "staged_name": "29_kiyomizu_sunburst.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0311.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "清水寺夕陽星芒"
+    },
+    {
+      "staged_name": "30_kyoto_tower_sunset.jpg",
+      "source_relpath": "04-05/jpeg/P3700775.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "遠眺京都塔金色晚霞"
+    },
+    {
+      "staged_name": "31_kiyomizu_eave_gold.jpg",
+      "source_relpath": "04-05/jpeg/P3700786.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "清水舞台飛簷剪影"
+    },
+    {
+      "staged_name": "32_kiyomizu_night_stage.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0317.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "清水寺藍調點燈夜櫻"
+    },
+    {
+      "staged_name": "33_kiyomizu_pagoda_p.jpg",
+      "source_relpath": "04-05/jpeg/DSCF0330.jpg",
+      "day": "04-05",
+      "orientation": "P",
+      "note": "三重塔暮色點燈"
+    },
+    {
+      "staged_name": "34_kiyomizu_night_path.jpg",
+      "source_relpath": "04-05/jpeg/R0675215.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "清水寺夜間光影迴廊"
+    },
+    {
+      "staged_name": "35_kiyomizu_reflection.jpg",
+      "source_relpath": "04-05/jpeg/R0675221.jpg",
+      "day": "04-05",
+      "orientation": "L",
+      "note": "夜櫻鏡面倒影池"
+    },
+    {
+      "staged_name": "36_nonomiya_torii.jpg",
+      "source_relpath": "04-06/jpeg/R0675250.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "野宮神社青苔紅鳥居"
+    },
+    {
+      "staged_name": "37_tenryuji_petals.jpg",
+      "source_relpath": "04-06/jpeg/P3700799.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "天龍寺青苔落櫻"
+    },
+    {
+      "staged_name": "38_tenryuji_pond.jpg",
+      "source_relpath": "04-06/jpeg/P3700815.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "天龍寺曹源池庭園"
+    },
+    {
+      "staged_name": "39_tenryuji_group.jpg",
+      "source_relpath": "04-06/jpeg/R0675265.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "曹源池畔四人合影"
+    },
+    {
+      "staged_name": "40_okochi_rooftop.jpg",
+      "source_relpath": "04-06/jpeg/P3700844.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "大河內山莊櫻海屋瓦"
+    },
+    {
+      "staged_name": "41_bamboo_grove_wide.jpg",
+      "source_relpath": "04-06/jpeg/DSCF0382.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "嵐山竹林小徑全景"
+    },
+    {
+      "staged_name": "42_bamboo_canopy.jpg",
+      "source_relpath": "04-06/jpeg/DSCF0394.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "嵐山竹林仰望陽光"
+    },
+    {
+      "staged_name": "43_bamboo_friends.jpg",
+      "source_relpath": "04-06/jpeg/DSCF0373.jpg",
+      "day": "04-06",
+      "orientation": "P",
+      "note": "竹林柵欄四人合影"
+    },
+    {
+      "staged_name": "44_arashiyama_couple.jpg",
+      "source_relpath": "04-06/jpeg/DSCF0408.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "櫻樹草坡情侶合影"
+    },
+    {
+      "staged_name": "45_arashiyama_river.jpg",
+      "source_relpath": "04-06/jpeg/P3700910.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "嵐山渡月橋與粉櫻山景"
+    },
+    {
+      "staged_name": "46_hozu_boats.jpg",
+      "source_relpath": "04-06/jpeg/P3700924.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "保津川春日遊船"
+    },
+    {
+      "staged_name": "47_randen_tram.jpg",
+      "source_relpath": "04-06/jpeg/P3700951.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "嵐電小電車"
+    },
+    {
+      "staged_name": "48_blow_petals_1.jpg",
+      "source_relpath": "04-06/jpeg/DSCF0569.jpg",
+      "day": "04-06",
+      "orientation": "P",
+      "note": "吹櫻花花瓣瞬間 A（雙拼左）"
+    },
+    {
+      "staged_name": "49_blow_petals_2.jpg",
+      "source_relpath": "04-06/jpeg/DSCF0579.jpg",
+      "day": "04-06",
+      "orientation": "P",
+      "note": "吹櫻花花瓣瞬間 B（雙拼右）"
+    },
+    {
+      "staged_name": "50_sakura_picnic_4.jpg",
+      "source_relpath": "04-06/jpeg/DSCF0617.jpg",
+      "day": "04-06",
+      "orientation": "P",
+      "note": "大川公園櫻下野餐四人"
+    },
+    {
+      "staged_name": "51_okawa_red_bridge.jpg",
+      "source_relpath": "04-06/jpeg/P3710008.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "紅橋與大阪城櫻景黃昏"
+    },
+    {
+      "staged_name": "52_okawa_sunset_sakura.jpg",
+      "source_relpath": "04-06/jpeg/R0675281.jpg",
+      "day": "04-06",
+      "orientation": "L",
+      "note": "大阪城市天際線與逆光櫻花"
+    },
+    {
+      "staged_name": "53_shinsaibashi_rain.jpg",
+      "source_relpath": "04-07/jpeg/R0675302.jpg",
+      "day": "04-07",
+      "orientation": "L",
+      "note": "心齋橋筋雨日街景"
+    },
+    {
+      "staged_name": "54_wagyu_nabe.jpg",
+      "source_relpath": "04-07/jpeg/DSCF0728.jpg",
+      "day": "04-07",
+      "orientation": "L",
+      "note": "和牛壽喜燒／涮涮鍋盛宴"
+    },
+    {
+      "staged_name": "55_warabimochi.jpg",
+      "source_relpath": "04-07/jpeg/DSCF0731.jpg",
+      "day": "04-07",
+      "orientation": "L",
+      "note": "黑糖黃豆粉蕨餅甜點"
+    },
+    {
+      "staged_name": "56_nishiya_dinner.jpg",
+      "source_relpath": "04-07/jpeg/R0675305.jpg",
+      "day": "04-07",
+      "orientation": "L",
+      "note": "心齋橋にし家門前合影"
+    },
+    {
+      "staged_name": "57_himeji_petal_carpet.jpg",
+      "source_relpath": "04-08/jpeg/DSCF0740.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "姬路城粉櫻地毯晨景"
+    },
+    {
+      "staged_name": "58_himeji_gate_couple.jpg",
+      "source_relpath": "04-08/jpeg/R0675322.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "國寶姬路城木門合影"
+    },
+    {
+      "staged_name": "59_himeji_roof_overlook.jpg",
+      "source_relpath": "04-08/jpeg/P3710046.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "天守閣俯瞰城內櫻海"
+    },
+    {
+      "staged_name": "60_himeji_tenshu_sakura.jpg",
+      "source_relpath": "04-08/jpeg/DSCF0874.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "姬路城白鷺天守與櫻雲"
+    },
+    {
+      "staged_name": "61_himeji_group_sakura.jpg",
+      "source_relpath": "04-08/jpeg/DSCF0777.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "姬路城櫻雪草地四人合影"
+    },
+    {
+      "staged_name": "62_himeji_closeup_branch.jpg",
+      "source_relpath": "04-08/jpeg/P3710161.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "粉櫻前景襯白鷺城牆"
+    },
+    {
+      "staged_name": "63_himeji_couple_carpet.jpg",
+      "source_relpath": "04-08/jpeg/DSCF1044.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "櫻花地毯上的情侶合影"
+    },
+    {
+      "staged_name": "64_himeji_picnic_end.jpg",
+      "source_relpath": "04-08/jpeg/R0675380.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "花吹雪野餐四人時光"
+    },
+    {
+      "staged_name": "65_himeji_bridge_finale.jpg",
+      "source_relpath": "04-08/jpeg/P3710179.jpg",
+      "day": "04-08",
+      "orientation": "L",
+      "note": "櫻橋回望白鷺城（終章）"
+    }
+  ]
+}
