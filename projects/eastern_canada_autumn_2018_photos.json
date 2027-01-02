@@ -1,0 +1,432 @@
+{
+  "photos": [
+    {
+      "source_relpath": "09-26/jpeg/DSC02493.jpg",
+      "staged_name": "01_toronto_hero_skyline.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3066.jpg",
+      "staged_name": "02_toronto_union_station.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/R0783037.jpg",
+      "staged_name": "03_toronto_ttc_pass.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3121.jpg",
+      "staged_name": "04_toronto_casa_loma_up.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3138.jpg",
+      "staged_name": "05_toronto_casa_loma_fountain.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3084.jpg",
+      "staged_name": "06_toronto_casa_loma_library.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3097.jpg",
+      "staged_name": "07_toronto_casa_loma_glass.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSC02399.jpg",
+      "staged_name": "08_toronto_uoft_bench.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSC02431.jpg",
+      "staged_name": "09_toronto_uoft_college.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3167.jpg",
+      "staged_name": "10_toronto_uoft_tower.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3185.jpg",
+      "staged_name": "11_toronto_uoft_lawn.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3044.jpg",
+      "staged_name": "12_toronto_cn_tower_up.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF3059.jpg",
+      "staged_name": "13_toronto_cn_tower_portrait.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC03148_raw_4000.jpg",
+      "staged_name": "14_toronto_cn_tower_couple.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSC02529.jpg",
+      "staged_name": "15_toronto_skyline_sunset.jpg"
+    },
+    {
+      "source_relpath": "09-26/jpeg/DSCF4053.jpg",
+      "staged_name": "16_toronto_skyline_night.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02549.jpg",
+      "staged_name": "17_niagara_sunrise_hotel.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02569.jpg",
+      "staged_name": "18_niagara_incline_railway.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02573.jpg",
+      "staged_name": "19_niagara_horseshoe_wide.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02594.jpg",
+      "staged_name": "20_niagara_behind_falls_tunnel.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02632.jpg",
+      "staged_name": "21_niagara_boats_mist.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02615.jpg",
+      "staged_name": "22_niagara_dog_overlook.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02719.jpg",
+      "staged_name": "23_niagara_portrait_falls.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02732.jpg",
+      "staged_name": "24_niagara_skylon_view.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/R0783814.jpg",
+      "staged_name": "25_niagara_poutine.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02762.jpg",
+      "staged_name": "26_niagara_skylon_night.jpg"
+    },
+    {
+      "source_relpath": "09-27/jpeg/DSC02767.jpg",
+      "staged_name": "27_niagara_falls_illuminated.jpg"
+    },
+    {
+      "source_relpath": "09-28/jpeg/DSC02774.jpg",
+      "staged_name": "28_niagara_morning_clouds.jpg"
+    },
+    {
+      "source_relpath": "09-28/jpeg/DSC02833.jpg",
+      "staged_name": "29_niagara_golden_mist.jpg"
+    },
+    {
+      "source_relpath": "09-28/jpeg/DSC02901.jpg",
+      "staged_name": "30_quebec_frontenac_bastion.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC08891_raw_5000.jpg",
+      "staged_name": "31_quebec_frontenac_couple_grass.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC08896_raw_5000.jpg",
+      "staged_name": "32_quebec_frontenac_couple_v.jpg"
+    },
+    {
+      "source_relpath": "09-28/jpeg/DSC02928.jpg",
+      "staged_name": "33_quebec_arms_open.jpg"
+    },
+    {
+      "source_relpath": "09-28/jpeg/R0783832.jpg",
+      "staged_name": "34_quebec_shadow_trio.jpg"
+    },
+    {
+      "source_relpath": "09-28/jpeg/DSC03025.jpg",
+      "staged_name": "35_quebec_city_hall.jpg"
+    },
+    {
+      "source_relpath": "09-28/jpeg/DSC03093.jpg",
+      "staged_name": "36_quebec_petit_champlain_dusk.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC08975_raw_5000.jpg",
+      "staged_name": "37_quebec_beer_couple.jpg"
+    },
+    {
+      "source_relpath": "09-28/jpeg/DSC03110.jpg",
+      "staged_name": "38_quebec_frontenac_bluehour.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSC03142.jpg",
+      "staged_name": "39_quebec_tourny_fountain.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSC03168.jpg",
+      "staged_name": "40_quebec_st_jean_gate.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSC03203.jpg",
+      "staged_name": "41_quebec_frontenac_lobby.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSC03249.jpg",
+      "staged_name": "42_quebec_notre_dame_interior.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSC03284.jpg",
+      "staged_name": "43_quebec_harpist.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC09256_raw_5000.jpg",
+      "staged_name": "44_quebec_street_couple.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC09278_raw_5000.jpg",
+      "staged_name": "45_quebec_red_door.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSC03347.jpg",
+      "staged_name": "46_quebec_christmas_shop.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSC03466.jpg",
+      "staged_name": "47_quebec_vintage_truck.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSC03575.jpg",
+      "staged_name": "48_quebec_alley_night_v.jpg"
+    },
+    {
+      "source_relpath": "09-29/jpeg/DSCF6186.jpg",
+      "staged_name": "49_quebec_levis_night.jpg"
+    },
+    {
+      "source_relpath": "09-30/jpeg/DSC03581.jpg",
+      "staged_name": "50_maple_dawn_plains.jpg"
+    },
+    {
+      "source_relpath": "09-30/jpeg/DSC03592.jpg",
+      "staged_name": "51_maple_road_curve.jpg"
+    },
+    {
+      "source_relpath": "09-30/jpeg/DSC03598.jpg",
+      "staged_name": "52_maple_pond_reflection.jpg"
+    },
+    {
+      "source_relpath": "09-30/jpeg/DSC03640.jpg",
+      "staged_name": "53_maple_highway_hill.jpg"
+    },
+    {
+      "source_relpath": "09-30/jpeg/DSC03655.jpg",
+      "staged_name": "54_maple_stream_gold.jpg"
+    },
+    {
+      "source_relpath": "09-30/jpeg/DSC03684.jpg",
+      "staged_name": "55_orchard_cider_donut.jpg"
+    },
+    {
+      "source_relpath": "09-30/jpeg/DSC03686.jpg",
+      "staged_name": "56_orchard_apple_arms.jpg"
+    },
+    {
+      "source_relpath": "09-30/jpeg/DSC03710.jpg",
+      "staged_name": "57_orchard_pumpkins.jpg"
+    },
+    {
+      "source_relpath": "10-01/jpeg/DSCF6189.jpg",
+      "staged_name": "58_ste_anne_basilica_fountain.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC00196_raw_5000.jpg",
+      "staged_name": "59_ste_anne_couple_v.jpg"
+    },
+    {
+      "source_relpath": "10-01/jpeg/DSC03880.jpg",
+      "staged_name": "60_ste_anne_mosaic_dome.jpg"
+    },
+    {
+      "source_relpath": "10-01/jpeg/DSCF6207.jpg",
+      "staged_name": "61_ste_anne_red_maple.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC00279_raw_5000.jpg",
+      "staged_name": "62_canyon_bridge_couple.jpg"
+    },
+    {
+      "source_relpath": "10-01/jpeg/DSC03979.jpg",
+      "staged_name": "63_canyon_falls_portrait.jpg"
+    },
+    {
+      "source_relpath": "10-01/jpeg/DSC04023.jpg",
+      "staged_name": "64_canyon_waterfall.jpg"
+    },
+    {
+      "source_relpath": "10-01/jpeg/DSC04081.jpg",
+      "staged_name": "65_jacques_cartier_river.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC00369_raw_5000.jpg",
+      "staged_name": "66_jacques_cartier_couple.jpg"
+    },
+    {
+      "source_relpath": "10-01/jpeg/DSC04131.jpg",
+      "staged_name": "67_mont_ste_anne_gold.jpg"
+    },
+    {
+      "source_relpath": "10-01/jpeg/DSC04150.jpg",
+      "staged_name": "68_quebec_bastion_dusk.jpg"
+    },
+    {
+      "source_relpath": "10-02/jpeg/DSC04162.jpg",
+      "staged_name": "69_via_rail_train.jpg"
+    },
+    {
+      "source_relpath": "10-02/jpeg/DSCF7028.jpg",
+      "staged_name": "70_montreal_station_skylight.jpg"
+    },
+    {
+      "source_relpath": "10-03/jpeg/DSCF7067.jpg",
+      "staged_name": "71_montreal_notre_dame_wide.jpg"
+    },
+    {
+      "source_relpath": "10-03/jpeg/DSC04349.jpg",
+      "staged_name": "72_montreal_stained_glass.jpg"
+    },
+    {
+      "source_relpath": "10-03/jpeg/DSC04484.jpg",
+      "staged_name": "73_montreal_maple_leaf_eye.jpg"
+    },
+    {
+      "source_relpath": "10-03/jpeg/DSC04577.jpg",
+      "staged_name": "74_montreal_candles.jpg"
+    },
+    {
+      "source_relpath": "10-03/jpeg/DSCF7133.jpg",
+      "staged_name": "75_montreal_mary_queen_dome.jpg"
+    },
+    {
+      "source_relpath": "10-03/jpeg/DSC04656.jpg",
+      "staged_name": "76_montreal_notre_dame_night.jpg"
+    },
+    {
+      "source_relpath": "10-04/jpeg/DSC04667.jpg",
+      "staged_name": "77_montreal_market_berries.jpg"
+    },
+    {
+      "source_relpath": "10-04/jpeg/DSC04680.jpg",
+      "staged_name": "78_montreal_market_bakery.jpg"
+    },
+    {
+      "source_relpath": "10-04/jpeg/DSC04709.jpg",
+      "staged_name": "79_winery_barn.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC01707_raw_5000.jpg",
+      "staged_name": "80_winery_wine_couple.jpg"
+    },
+    {
+      "source_relpath": "10-04/jpeg/DSC04733.jpg",
+      "staged_name": "81_winery_bread_bowl.jpg"
+    },
+    {
+      "source_relpath": "10-04/jpeg/DSC04753.jpg",
+      "staged_name": "82_winery_goat.jpg"
+    },
+    {
+      "source_relpath": "10-04/jpeg/DSCF7885.jpg",
+      "staged_name": "83_montreal_oldport_night.jpg"
+    },
+    {
+      "source_relpath": "10-05/jpeg/DSC04982.jpg",
+      "staged_name": "84_tremblant_gondola_gold.jpg"
+    },
+    {
+      "source_relpath": "10-05/jpeg/DSC05197.jpg",
+      "staged_name": "85_tremblant_lake_fall.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC02329_raw_5000.jpg",
+      "staged_name": "86_tremblant_summit_couple.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC02351_raw_5000.jpg",
+      "staged_name": "87_tremblant_red_chair_couple.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC02405_raw_5000.jpg",
+      "staged_name": "88_tremblant_gondola_couple.jpg"
+    },
+    {
+      "source_relpath": "10-05/jpeg/DSC05217.jpg",
+      "staged_name": "89_tremblant_village.jpg"
+    },
+    {
+      "source_relpath": "10-05/jpeg/DSC05386.jpg",
+      "staged_name": "90_tremblant_deer.jpg"
+    },
+    {
+      "source_relpath": "10-05/jpeg/DSC05456.jpg",
+      "staged_name": "91_montreal_downtown_night.jpg"
+    },
+    {
+      "source_relpath": "10-06/jpeg/DSC05461.jpg",
+      "staged_name": "92_kingston_pier_cruise.jpg"
+    },
+    {
+      "source_relpath": "10-06/jpeg/DSC05498.jpg",
+      "staged_name": "93_thousand_islands_cottage.jpg"
+    },
+    {
+      "source_relpath": "10-06/jpeg/DSC05517.jpg",
+      "staged_name": "94_thousand_islands_window.jpg"
+    },
+    {
+      "source_relpath": "10-06/jpeg/DSC05586.jpg",
+      "staged_name": "95_kingston_red_trolley.jpg"
+    },
+    {
+      "source_relpath": "10-06/jpeg/DSC05610.jpg",
+      "staged_name": "96_kingston_sign.jpg"
+    },
+    {
+      "source_relpath": "10-07/jpeg/DSC05615.jpg",
+      "staged_name": "97_kingston_city_hall.jpg"
+    },
+    {
+      "source_relpath": "10-07/jpeg/DSC05696.jpg",
+      "staged_name": "98_kingston_maple_reach.jpg"
+    },
+    {
+      "source_relpath": "10-07/jpeg/DSC05737.jpg",
+      "staged_name": "99_kingston_queens_arch.jpg"
+    },
+    {
+      "source_relpath": "10-07/jpeg/DSC05747.jpg",
+      "staged_name": "100_kingston_church_interior.jpg"
+    },
+    {
+      "source_relpath": "10-08/jpeg/DSC05820.jpg",
+      "staged_name": "101_distillery_brick_plaza.jpg"
+    },
+    {
+      "source_relpath": "相機會壞掉系列/DSC04153_raw_5000.jpg",
+      "staged_name": "102_distillery_love_couple.jpg"
+    },
+    {
+      "source_relpath": "10-08/jpeg/DSC05868.jpg",
+      "staged_name": "103_distillery_locks.jpg"
+    },
+    {
+      "source_relpath": "10-08/jpeg/DSC05913.jpg",
+      "staged_name": "104_autumn_feet_leaves.jpg"
+    },
+    {
+      "source_relpath": "10-08/jpeg/DSC05972.jpg",
+      "staged_name": "105_toronto_harbour_twilight.jpg"
+    },
+    {
+      "source_relpath": "10-08/jpeg/DSC05983.jpg",
+      "staged_name": "106_toronto_tall_ship_night.jpg"
+    },
+    {
+      "source_relpath": "10-09/jpeg/DSC05989.jpg",
+      "staged_name": "107_air_canada_finale.jpg"
+    }
+  ]
+}
