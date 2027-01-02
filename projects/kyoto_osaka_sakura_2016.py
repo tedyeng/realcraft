@@ -46,7 +46,7 @@ from reelcraft import (
 PHOTO_SOURCE_ROOT = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2016/京都大阪賞櫻",
+        str(Path.home() / "Photos" / "2016" / "京都大阪賞櫻"),
     )
 )
 PHOTO_STAGE_DIR = REPO_ROOT / "tmp" / "selected_photos_kyoto_osaka_2016"

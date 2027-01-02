@@ -12,7 +12,7 @@
       - Act I–II（雅典・米克諾斯）：`romantic-2025-01-16-01-05-12-utc/Romantic.wav`（127.4s，溫柔鋼琴獨奏）
       - Act III（聖托里尼・夕陽擁吻終章）：`audiojungle-19872094-love-story/Love Story (Version 1).wav`（137.6s，全專案未使用）
   - 可重現性：若 `tmp/selected_photos_greece_honeymoon_2015/` 缺檔，載入時自動依清單 JSON
-    從唯讀 `/Volumes/photo/2015/希臘蜜月` 補複製。
+    從唯讀 `~/Photos/2015/希臘蜜月` 補複製。
 
 執行方式：
   .venv/bin/python projects/greece_honeymoon_2015.py --preflight
@@ -40,7 +40,7 @@ from reelcraft import (
 PHOTO_SOURCE_ROOT = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2015/希臘蜜月",
+        str(Path.home() / "Photos" / "2015" / "希臘蜜月"),
     )
 )
 PHOTO_STAGE_DIR = REPO_ROOT / "tmp" / "selected_photos_greece_honeymoon_2015"

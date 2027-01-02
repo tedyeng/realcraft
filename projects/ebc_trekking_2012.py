@@ -4,7 +4,7 @@
 
 首發實證 ReelCraft V1 (Rev 2)「靜態照片主導紀錄片之雙層人物零裁切自適應運鏡引擎」：
   - 素材盤點：18 天（09/26–10/13）共 3,849 張照片（Nikon D300 / Canon 5D II / Lumix G5 / Lumix TS3）
-    ＋ 12 支 1080i 50fps .MTS 實拍影片 ＋ 4 支 EBC 高海拔縮時影片（/Volumes/video/Timelapse/2012）。
+    ＋ 12 支 1080i 50fps .MTS 實拍影片 ＋ 4 支 EBC 高海拔縮時影片（~/Videos/Timelapse/2012）。
   - Preview v2 改版重點（依使用者與 Gemini Review 回饋）：
       1. 全片 Tier 1 靜態照片改用等速線性緩動 `motion_ease="linear"` 與微幅位移／縮放（`3.5%–4%`），
          複雜構圖／明確地平線改用極緩慢中心縮放（`push_in`/`pull_out`），重點與字幕畫面延長至 `3.6s–5.6s`。
@@ -21,7 +21,7 @@
       - Act I–II：`my-thoughts-are-with-you_zknYwZHd.mp3`（溫暖木吉他／電吉他健行啟程律動）
       - Act III–IV：`victory-is-mine_f1HUHXB_.mp3`（氣勢管弦樂攻頂高潮與返程收束）
   - 可重現性：若 `tmp/selected_photos_ebc_trekking_2012/` 被清空，載入時可依 `projects/ebc_trekking_2012_photos.json`
-    自動從唯讀 `/Volumes/photo/2012/EBC Trekking` 循序補複製重現。
+    自動從唯讀 `~/Photos/2012/EBC Trekking` 循序補複製重現。
 
 執行方式：
   .venv/bin/python projects/ebc_trekking_2012.py --preflight
@@ -48,19 +48,19 @@ from reelcraft import (
 DEFAULT_VIDEO_DIR = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2012/EBC Trekking",
+        str(Path.home() / "Videos" / "Life" / "2012" / "EBC Trekking"),
     )
 )
 PHOTO_SOURCE_ROOT = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2012/EBC Trekking",
+        str(Path.home() / "Photos" / "2012" / "EBC Trekking"),
     )
 )
 TIMELAPSE_ROOT = Path(
     os.environ.get(
         "TIMELAPSE_SOURCE_DIR",
-        "/Volumes/video/Timelapse/2012",
+        str(Path.home() / "Videos" / "Timelapse" / "2012"),
     )
 )
 PHOTO_STAGE_DIR = REPO_ROOT / "tmp" / "selected_photos_ebc_trekking_2012"

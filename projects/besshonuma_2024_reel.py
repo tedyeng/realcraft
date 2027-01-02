@@ -30,7 +30,7 @@ from cinematic_render_engine import EditionSpec, ThemeProject, ThumbnailSpec, cl
 DEFAULT_SOURCE = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2024/東京賞銀杏/12-01",
+        str(Path.home() / "Videos" / "Life" / "2024" / "東京賞銀杏" / "12-01"),
     )
 )
 

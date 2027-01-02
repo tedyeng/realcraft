@@ -30,10 +30,10 @@ from cinematic_render_engine import EditionSpec, ThemeProject, ThumbnailSpec, cl
 DEFAULT_SOURCE = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2024/東京賞銀杏/12-01",
+        str(Path.home() / "Videos" / "Life" / "2024" / "東京賞銀杏" / "12-01"),
     )
 )
-SONY_GAIEN_PHOTO = "/Volumes/photo/2024/東京賞銀杏/12-01/jpeg/DSC06609.jpg"
+SONY_GAIEN_PHOTO = str(Path.home() / "Photos" / "2024" / "東京賞銀杏" / "12-01" / "jpeg" / "DSC06609.jpg")
 
 # 開場 Hook 提亮陰影，減少與後續明亮銀杏畫面的亮度落差
 HDR_HOOK_GRADE = (

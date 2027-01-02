@@ -42,7 +42,7 @@ from reelcraft import (
 DEFAULT_SOURCE = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2025/奧捷之旅",
+        str(Path.home() / "Videos" / "Life" / "2025" / "奧捷之旅"),
     )
 )
 PHOTO_CACHE = REPO_ROOT / "tmp" / "selected_photos_austria_czechia_2025_reel"

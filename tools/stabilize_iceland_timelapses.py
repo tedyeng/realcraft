@@ -15,8 +15,8 @@ import numpy as np
 OUT_DIR = Path("tmp/stabilized_timelapses_iceland_aurora_2014")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-VIDEO_DIR = Path("/Volumes/video/Life/2014/冰島極光之旅")
-TL_DIR = Path("/Volumes/video/Timelapse/2014")
+VIDEO_DIR = Path.home() / "Videos" / "Life" / "2014" / "冰島極光之旅"
+TL_DIR = Path.home() / "Videos" / "Timelapse" / "2014"
 
 
 def find_video(prefix: str) -> Path:

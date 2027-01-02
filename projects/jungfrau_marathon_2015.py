@@ -39,19 +39,19 @@ from reelcraft import (
 PHOTO_SOURCE_ROOT = Path(
     os.environ.get(
         "PHOTO_SOURCE_DIR",
-        "/Volumes/photo/2015/少女峰馬拉松",
+        str(Path.home() / "Photos" / "2015" / "少女峰馬拉松"),
     )
 )
 VIDEO_SOURCE_ROOT = Path(
     os.environ.get(
         "VIDEO_SOURCE_DIR",
-        "/Volumes/video/Life/2015/少女峰馬拉松",
+        str(Path.home() / "Videos" / "Life" / "2015" / "少女峰馬拉松"),
     )
 )
 TIMELAPSE_ZERMATT = Path(
     os.environ.get(
         "TIMELAPSE_ZERMATT",
-        "/Volumes/video/Timelapse/2015/09-07_策馬特縮時.mp4",
+        str(Path.home() / "Videos" / "Timelapse" / "2015" / "09-07_策馬特縮時.mp4"),
     )
 )
 PHOTO_STAGE_DIR = REPO_ROOT / "tmp" / "selected_photos_jungfrau_marathon_2015"
